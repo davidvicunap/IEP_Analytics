@@ -467,6 +467,43 @@ await test("your companies: each row says the next thing to know (a new filing, 
   await p.context().close();
 });
 
+await test("your companies: a fair value typed on a row is saved to the notebook, fills the difference and is watched; zero is refused, Escape cancels, an empty box removes it", async () => {
+  const p = await page({ watchlist: ["AAPL", "GOOGL"], lang: "en" }); // the demo's own notebook store, not a stub
+  await p.goto(base + "/");
+  const row = p.getByTestId("company-GOOGL");
+  const label = "Your fair value for GOOGL, in dollars";
+  await row.getByRole("button", { name: label }).filter({ visible: true }).click();
+  const box = row.getByRole("textbox", { name: label });
+  await box.fill("0");
+  await box.press("Enter");
+  await row.getByRole("alert").getByText("Type a number above zero.").waitFor();
+  await axe(p);
+  await box.press("Escape");
+  await row.getByRole("button", { name: label }).filter({ visible: true }).waitFor(); // back, nothing saved
+  // Saved with Enter: the value, how far the price is from it, and the thesis is now watched.
+  await row.getByRole("button", { name: label }).filter({ visible: true }).click();
+  await row.getByRole("textbox", { name: label }).fill("192.5");
+  await row.getByRole("textbox", { name: label }).press("Enter");
+  await p.getByText("Your fair value for GOOGL: $192.50. You'll see here when the price crosses it.").waitFor();
+  await row.getByRole("button", { name: /Change your fair value for GOOGL \(\$192\.50\)/ }).filter({ visible: true }).waitFor();
+  await row.getByText(/\+10(\.0)?%/).filter({ visible: true }).first().waitFor(); // the demo price is $175
+  await row.getByText("On track").waitFor();
+  // In the notebook: after a reload, and in the stock page's header.
+  await p.reload();
+  await p.getByTestId("company-GOOGL").getByRole("button", { name: /Change your fair value for GOOGL \(\$192\.50\)/ }).filter({ visible: true }).waitFor();
+  await p.goto(base + "/stock/GOOGL");
+  await p.getByTestId("fair-value-line").getByText("Your fair value: $192.50").waitFor();
+  // Emptying the box removes it.
+  await p.goto(base + "/");
+  await p.getByTestId("company-GOOGL").getByRole("button", { name: /Change your fair value for GOOGL/ }).filter({ visible: true }).click();
+  await p.getByTestId("company-GOOGL").getByRole("textbox", { name: label }).fill("");
+  await p.getByTestId("company-GOOGL").getByRole("button", { name: "Save" }).filter({ visible: true }).click();
+  await p.getByText("Fair value for GOOGL removed.").waitFor();
+  await p.getByTestId("company-GOOGL").getByRole("button", { name: label }).filter({ visible: true }).waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("your companies: a phone keeps the page from scrolling sideways", async () => {
   const p = await hubWithFollowed({ watchlist: ["AAPL", "MSFT", "KO"], width: 320, height: 640, touch: true });
   await p.goto(base + "/");
@@ -979,10 +1016,11 @@ await test("research notebook: write a thesis and fair value, add a note, find i
   await p.getByRole("tab", { name: "Overview" }).click();
   await p.locator("#research-card").getByText(thesisText).waitFor();
   await p.goto(base + "/research");
-  const row = p.getByRole("link", { name: /KO/ });
+  const row = p.getByTestId("company-KO");
   // One fair value on screen: a column on wide screens, a line under the name on phones.
   await row.getByText("$75.00").filter({ visible: true }).waitFor();
   assert((await row.getByText("$75.00").filter({ visible: true }).count()) === 1, "fair value shown twice");
+  await row.getByRole("link", { name: "KO", exact: true }).waitFor(); // the row opens the stock
   await axe(p);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
@@ -1434,7 +1472,7 @@ await test("live thesis: a stop and a condition raise alerts in the tab, on the 
   await status.getByText(/Hit your stop of \$250\.00 \(price \$240\.00\).*· Seen/).waitFor();
   await status.getByText("At risk").waitFor(); // seen, but still true
   await p.goto(base + "/research");
-  await p.getByRole("link", { name: /JPM/ }).getByText("At risk").waitFor();
+  await p.getByTestId("company-JPM").getByText("At risk").waitFor();
   // Close it with an outcome and a lesson, then reopen it.
   await p.goto(base + "/stock/JPM?tab=research");
   await status.getByRole("button", { name: "Close thesis" }).click();
@@ -1446,7 +1484,7 @@ await test("live thesis: a stop and a condition raise alerts in the tab, on the 
   await p.getByText(/Closed: Partly · price \$240\.00/).waitFor();
   assert((await p.getByText(/^No longer true/).count()) === 0, "closing listed its alerts as no longer true");
   await p.goto(base + "/research");
-  await p.getByRole("link", { name: /JPM/ }).getByText("Closed").waitFor();
+  await p.getByTestId("company-JPM").getByText("Closed").waitFor();
   await p.goto(base + "/stock/JPM?tab=research");
   await p.getByRole("button", { name: "Reopen thesis" }).click();
   await status.getByText("At risk").waitFor();
