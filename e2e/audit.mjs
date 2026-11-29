@@ -148,6 +148,13 @@ function targetProbe() {
     // A checkbox inside its label: the label is what's tapped, so measure that instead.
     const label = el.tagName === "INPUT" ? el.closest("label") : null;
     if (label && label.getBoundingClientRect().height >= 43.5) continue;
+    // A stretched link (its ::after covers the row it sits in, like the hub's companies): what's
+    // tapped is that row, so measure it instead of the link's own text.
+    const after = getComputedStyle(el, "::after");
+    if (el.tagName === "A" && after.position === "absolute" && after.content !== "none" && el.offsetParent) {
+      const row = el.offsetParent.getBoundingClientRect();
+      if (row.height >= 43.5 && row.width >= 24) continue;
+    }
     // The chart library's attribution logo is required by its licence and isn't ours to resize.
     if (el.id === "tv-attr-logo") continue;
     // Disclosure summaries ("What is this?") are secondary: 24×24 minimum (WCAG 2.5.8).
