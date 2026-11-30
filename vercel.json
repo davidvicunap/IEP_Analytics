@@ -11,6 +11,10 @@
       "schedule": "41 7 * * *"
     },
     {
+      "path": "/api/cron/insiders",
+      "schedule": "7 11 * * *"
+    },
+    {
       "path": "/api/cron/theses",
       "schedule": "13 15 * * 1-5"
     },

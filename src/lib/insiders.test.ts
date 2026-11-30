@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db/client";
+import { eq } from "drizzle-orm";
 import { buildInsiders, filingIndexUrl, refreshInsiders } from "./insiders";
 
 const SALE = readFileSync("src/lib/__fixtures__/form4/aapl-sale-10b5-1.xml", "utf8");
@@ -82,6 +83,23 @@ describe("buildInsiders", () => {
     expect(summary.otherCount).toBe(3); // exercise, withholding, gift
     expect(recent[0]).toMatchObject({ accn: "acc-sale", code: "S", url: filingIndexUrl(320193, "acc-sale") });
     expect(recent.every((t) => t.code === "S" || t.code === "P")).toBe(true);
+  });
+
+  it("a stale company answers from what's stored at once and finishes reading after the response", async () => {
+    await db.update(schema.insiderChecks).set({ checkedAt: new Date(Date.now() - 7 * 3_600_000) }).where(eq(schema.insiderChecks.issuerCik, 320193));
+    let lists = 0;
+    const countingJson = async () => (lists++, submissions);
+    const later: (() => Promise<unknown>)[] = [];
+    const r = await buildInsiders(db, "AAPL", 320193, { today: "2026-11-07", fetchJson: countingJson, fetchText, background: (w) => later.push(w) });
+    expect(r.ok && r.data.summary.purchases.count).toBe(1); // the stored data
+    expect([lists, later.length]).toEqual([0, 1]); // nothing asked of the SEC yet; one read scheduled
+    // Asked again before it ran: no second read for the same company.
+    await buildInsiders(db, "AAPL", 320193, { today: "2026-11-07", fetchJson: countingJson, fetchText, background: (w) => later.push(w) });
+    expect(later.length).toBe(1);
+    await later[0]();
+    expect(lists).toBe(1);
+    const [check] = await db.select().from(schema.insiderChecks).where(eq(schema.insiderChecks.issuerCik, 320193));
+    expect(Date.now() - check.checkedAt.getTime()).toBeLessThan(60_000); // fresh again
   });
 
   it("reports an error when the issuer has never been read and the SEC fails", async () => {

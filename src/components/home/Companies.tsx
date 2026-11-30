@@ -21,6 +21,7 @@ import { CanvasIcon } from "../icons";
 import SyncNote from "../SyncNote";
 import { signedPct } from "../research/ResearchPanel";
 import { StatusBadge } from "../research/Thesis";
+import FairValueEdit from "./FairValueEdit";
 import { Change, IssueNote, Provenance, Skeleton, StatusMessage } from "../ui";
 
 type Lang = "es" | "en";
@@ -153,34 +154,36 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
           const canvasLabel = canvas ? fill(H.openCanvasTitle, { s }) : fill(H.newCanvasFor, { s });
           return (
             <li key={s} className="group flex items-start gap-2" data-testid={`company-${s}`}>
-              <Link
-                href={n || pos ? `/stock/${encodeURIComponent(s)}?tab=research` : `/stock/${encodeURIComponent(s)}`}
-                prefetch={false}
-                className="-ml-2 flex min-w-0 flex-1 items-start gap-4 rounded-lg px-2 py-3 hover:bg-panel-2"
-              >
+              {/* The whole row opens the stock (the ticker's link stretches over it); your fair value is its own control on top. */}
+              <div className="relative -ml-2 flex min-w-0 flex-1 items-start gap-4 rounded-lg px-2 py-3 hover:bg-panel-2">
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-semibold">{s}</span>
+                    <Link
+                      href={n || pos ? `/stock/${encodeURIComponent(s)}?tab=research` : `/stock/${encodeURIComponent(s)}`}
+                      prefetch={false}
+                      className="font-semibold after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-accent"
+                    >
+                      {s}
+                    </Link>
                     {status && <StatusBadge status={status} />}
                     {!n && !pos && isFollowed && <span className="text-xs text-muted">{H.following}</span>}
                   </span>
                   <span className={`mt-0.5 block line-clamp-2 text-sm leading-relaxed ${n?.thesis ? "" : "text-muted"}`}>
-                    {n?.thesis || (n || pos ? R.noThesis : (quote?.name ?? H.noThesisYet))}
+                    {/* Your thesis; else the company's name, or, for a stock you hold, the nudge to write one. */}
+                    {n?.thesis || (pos ? R.noThesis : (quote?.name ?? (n ? R.noThesis : H.noThesisYet)))}
                   </span>
-                  {/* Phones: your fair value, when you set one, sits under the name instead of a column. */}
-                  {n?.fairValue != null && (
-                    <span className="num mt-1 block text-[13px] text-muted sm:hidden">
-                      {R.cols.fair} {fmtPrice(n.fairValue, lang)}
-                      {gap !== null && ` · ${signedPct(gap, lang)}`}
-                    </span>
-                  )}
+                  {/* Phones: your fair value sits under the name, with how far the price is from it. */}
+                  <span className="num mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted sm:hidden">
+                    {n?.fairValue != null && <span>{R.cols.fair}</span>}
+                    <FairValueEdit symbol={s} note={n} price={p} layout="line" after={gap !== null && <span>· {signedPct(gap, lang)}</span>} />
+                  </span>
                   {pos && <Holding p={pos} price={p} reasons={reasonsOf(pos)} lang={lang} />}
                   {next && <NextLine event={next} lang={lang} />}
                 </span>
                 <span className="num flex shrink-0 gap-4 text-right text-sm">
-                  <span className="hidden w-24 sm:block">
+                  <span className="hidden w-24 justify-end sm:flex">
                     <span className="sr-only">{R.cols.fair}: </span>
-                    {n?.fairValue == null ? <span className="text-muted">—</span> : fmtPrice(n.fairValue, lang)}
+                    <FairValueEdit symbol={s} note={n} price={p} layout="cell" />
                   </span>
                   <span className="w-24">
                     <span className="sr-only">{R.cols.price}: </span>
@@ -192,7 +195,7 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
                     {gap === null ? <span className="text-muted">—</span> : signedPct(gap, lang)}
                   </span>
                 </span>
-              </Link>
+              </div>
               {/* Into its canvas. With a mouse it shows on the row you're on; on touch it's always there. */}
               <Link
                 href={canvas ? `/canvas?c=${encodeURIComponent(canvas.id)}` : `/canvas?new=1&s=${encodeURIComponent(s)}`}

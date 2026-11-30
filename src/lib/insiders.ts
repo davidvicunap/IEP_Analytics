@@ -1,6 +1,8 @@
 // Insider transactions (SEC Form 4) for an issuer: read incrementally into Postgres, then
-// summarized. Only filings not read before are downloaded, under a time budget, so the first
-// visit to a busy company may take a couple of requests to complete (the UI says so).
+// summarized. Only filings not read before are downloaded, under a time budget. A company is read
+// on the spot only the first time anyone asks for it; after that the stored data answers at once
+// and a stale or unfinished read continues in the background. Companies people follow, hold or
+// research are kept fresh by the daily sync (insiderSync.ts), so their page never waits.
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { getDb, type Db } from "@/db/client";
 import { insiderChecks, insiderFilings, insiderTransactions } from "@/db/schema";
@@ -11,7 +13,7 @@ import type { DataIssue, Result } from "./types";
 
 export const WINDOW_DAYS = 365;
 const LOOKBACK_DAYS = WINDOW_DAYS + 45; // filings arrive up to 2 business days after the trade, plus late filers
-const STALE_MS = 6 * 60 * 60 * 1000;
+export const STALE_MS = 6 * 60 * 60 * 1000;
 const REQUEST_BUDGET_MS = 15_000;
 const CHUNK = 200;
 
@@ -130,24 +132,40 @@ export function filingIndexUrl(cik: number, accn: string): string {
   return `https://www.sec.gov/Archives/edgar/data/${cik}/${accn.replace(/-/g, "")}/${accn}-index.htm`;
 }
 
+/** Runs work after the response is sent (the route passes Next's `after`). */
+export type Background = (work: () => Promise<unknown>) => void;
+
+// One background read per company at a time on this server.
+const reading = new Set<number>();
+
 export async function buildInsiders(
   db: Db,
   symbol: string,
   cik: number,
-  opts: Parameters<typeof refreshInsiders>[2] = {},
+  opts: Parameters<typeof refreshInsiders>[2] & { background?: Background } = {},
 ): Promise<Result<InsidersPayload>> {
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const { background, ...refreshOpts } = opts;
+  const today = refreshOpts.today ?? new Date().toISOString().slice(0, 10);
   const [check] = await db.select().from(insiderChecks).where(eq(insiderChecks.issuerCik, cik)).limit(1);
   let refreshError: DataIssue | null = null;
-  if (!check || check.pending > 0 || Date.now() - check.checkedAt.getTime() > STALE_MS) {
+  const refresh = async () => {
     try {
-      await refreshInsiders(db, cik, { ...opts, today });
+      await refreshInsiders(db, cik, { ...refreshOpts, today });
     } catch (e) {
       const status = (e as { status?: number }).status;
       refreshError = status === 429 ? "rate_limited" : status === 404 ? "not_found" : "upstream";
       console.error(JSON.stringify({ event: "insiders_refresh_error", symbol, status: status ?? null, message: e instanceof Error ? e.message : String(e) }));
     }
-  }
+  };
+  const stale = !!check && (check.pending > 0 || Date.now() - check.checkedAt.getTime() > STALE_MS);
+  if (!check) await refresh(); // never read: there's nothing to show until it is
+  else if (stale && background) {
+    // What's stored answers now (its time is shown); the read continues after the response.
+    if (!reading.has(cik)) {
+      reading.add(cik);
+      background(() => refresh().finally(() => reading.delete(cik)));
+    }
+  } else if (stale) await refresh();
   const [state] = await db.select().from(insiderChecks).where(eq(insiderChecks.issuerCik, cik)).limit(1);
   if (!state) return { ok: false, error: refreshError ?? "upstream" }; // never read anything
 
@@ -169,13 +187,13 @@ export async function buildInsiders(
   };
 }
 
-export async function getInsiders(symbol: string): Promise<Result<InsidersPayload>> {
+export async function getInsiders(symbol: string, opts: { background?: Background } = {}): Promise<Result<InsidersPayload>> {
   const db = getDb();
   if (!db) return { ok: false, error: "not_configured" };
   try {
     const security = await getSecurity(db, symbol);
     if (!security) return { ok: false, error: "not_found" };
-    return await buildInsiders(db, security.symbol, security.cik);
+    return await buildInsiders(db, security.symbol, security.cik, opts);
   } catch (e) {
     console.error(JSON.stringify({ event: "insiders_error", symbol, message: e instanceof Error ? e.message : String(e) }));
     return { ok: false, error: "upstream" };
