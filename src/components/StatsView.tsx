@@ -3,7 +3,7 @@
 // The admin funnel (/stats): people, activity and each step of the path the product is built on.
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtNum } from "@/lib/format";
-import { FUNNEL_STEPS, type Funnel } from "@/lib/funnel";
+import { FUNNEL_STEPS, PATH_STEPS, type Funnel } from "@/lib/funnel";
 import type { ProviderUsage } from "@/lib/quota";
 import { EmptyState, Panel, StatusMessage } from "./ui";
 
@@ -51,6 +51,26 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
                   <li key={k}>
                     <div className="flex items-baseline justify-between gap-3 text-sm">
                       <span>{S.steps[k]}</span>
+                      <span className="num font-semibold">{n}</span>
+                    </div>
+                    <div className="mt-1 h-2 rounded-full bg-panel-2" aria-hidden="true">
+                      <div className="h-2 rounded-full bg-[var(--series-1)]" style={{ width: `${data.people ? (n / data.people) * 100 : 0}%` }} />
+                    </div>
+                    {i > 0 && <p className="mt-0.5 text-xs text-muted">{fill(S.ofPrev, { p: pct(n, prev) })}</p>}
+                  </li>
+                );
+              })}
+            </ol>
+          </Panel>
+          <Panel title={S.path} id="path" description={S.pathNote}>
+            <ol className="space-y-3" data-testid="stats-path">
+              {PATH_STEPS.map((k, i) => {
+                const n = data.path[k];
+                const prev = i === 0 ? data.people : data.path[PATH_STEPS[i - 1]];
+                return (
+                  <li key={k}>
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span>{S.pathSteps[k]}</span>
                       <span className="num font-semibold">{n}</span>
                     </div>
                     <div className="mt-1 h-2 rounded-full bg-panel-2" aria-hidden="true">

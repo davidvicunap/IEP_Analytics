@@ -1,6 +1,7 @@
 // Insider transactions (SEC Form 4) for an issuer: read incrementally into Postgres, then
-// summarized. Only filings not read before are downloaded, under a time budget. A company is read
-// on the spot only the first time anyone asks for it; after that the stored data answers at once
+// summarized. Only filings not read before are downloaded, under a time budget. The first time
+// anyone asks for a company, a few seconds of reading answer (marked partial when filings are
+// left) and the rest continues after the response; after that the stored data answers at once
 // and a stale or unfinished read continues in the background. Companies people follow, hold or
 // research are kept fresh by the daily sync (insiderSync.ts), so their page never waits.
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
@@ -15,6 +16,8 @@ export const WINDOW_DAYS = 365;
 const LOOKBACK_DAYS = WINDOW_DAYS + 45; // filings arrive up to 2 business days after the trade, plus late filers
 export const STALE_MS = 6 * 60 * 60 * 1000;
 const REQUEST_BUDGET_MS = 15_000;
+/** A company never read: this long on the request, the rest after it (the page asks again while partial). */
+export const FIRST_READ_MS = 3_000;
 const CHUNK = 200;
 
 export type FetchJson = (url: string) => Promise<unknown>;
@@ -142,15 +145,15 @@ export async function buildInsiders(
   db: Db,
   symbol: string,
   cik: number,
-  opts: Parameters<typeof refreshInsiders>[2] & { background?: Background } = {},
+  opts: Parameters<typeof refreshInsiders>[2] & { background?: Background; firstReadMs?: number } = {},
 ): Promise<Result<InsidersPayload>> {
-  const { background, ...refreshOpts } = opts;
+  const { background, firstReadMs = FIRST_READ_MS, ...refreshOpts } = opts;
   const today = refreshOpts.today ?? new Date().toISOString().slice(0, 10);
   const [check] = await db.select().from(insiderChecks).where(eq(insiderChecks.issuerCik, cik)).limit(1);
   let refreshError: DataIssue | null = null;
-  const refresh = async () => {
+  const refresh = async (budgetMs = refreshOpts.budgetMs) => {
     try {
-      await refreshInsiders(db, cik, { ...refreshOpts, today });
+      await refreshInsiders(db, cik, { ...refreshOpts, budgetMs, today });
     } catch (e) {
       const status = (e as { status?: number }).status;
       refreshError = status === 429 ? "rate_limited" : status === 404 ? "not_found" : "upstream";
@@ -158,16 +161,16 @@ export async function buildInsiders(
     }
   };
   const stale = !!check && (check.pending > 0 || Date.now() - check.checkedAt.getTime() > STALE_MS);
-  if (!check) await refresh(); // never read: there's nothing to show until it is
-  else if (stale && background) {
-    // What's stored answers now (its time is shown); the read continues after the response.
-    if (!reading.has(cik)) {
-      reading.add(cik);
-      background(() => refresh().finally(() => reading.delete(cik)));
-    }
-  } else if (stale) await refresh();
+  // Never read: there's nothing to show until some of it is (with a way to continue, only a few seconds of it).
+  if (!check) await refresh(background ? firstReadMs : undefined);
+  else if (stale && !background) await refresh();
   const [state] = await db.select().from(insiderChecks).where(eq(insiderChecks.issuerCik, cik)).limit(1);
   if (!state) return { ok: false, error: refreshError ?? "upstream" }; // never read anything
+  // What's stored answers now (its time is shown); what's stale or left to read continues after the response.
+  if (background && (stale || state.pending > 0) && !reading.has(cik)) {
+    reading.add(cik);
+    background(() => refresh().finally(() => reading.delete(cik)));
+  }
 
   const since = new Date(Date.parse(today) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10);
   const rows = await db

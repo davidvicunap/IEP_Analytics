@@ -7,6 +7,7 @@ import { fmtAsOf, fmtPct, fmtPrice } from "@/lib/format";
 import type { Level } from "@/lib/scoring";
 import { isRetryable, type ViewIssue } from "@/lib/resource";
 import type { DataSource } from "@/lib/types";
+import { track } from "@/lib/track";
 import { useWatchlist, WATCHLIST_LIMIT } from "@/lib/watchlist";
 import { AlertIcon, ClockIcon, CloseIcon, DirectionGlyph, InfoIcon, StarIcon } from "./icons";
 
@@ -341,6 +342,7 @@ export function WatchButton({ symbol, className = "", inHeader = false }: { symb
       toast({ message: fill(t.ux.listFull, { n: WATCHLIST_LIMIT }) });
     } else {
       add(symbol);
+      track("company_followed");
       toast({ message: fill(t.ux.added, { s: symbol }), link: { label: t.ux.viewList, href: "/" } });
     }
   };

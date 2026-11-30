@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fill, useI18n } from "@/lib/i18n";
 import { PAGES, commandsFor, hrefFor, parse, type Command } from "@/lib/commands";
+import { track } from "@/lib/track";
 import { SearchController, normalizeTerm, type SearchState } from "@/lib/search";
 import { useRecent, useWatchlist } from "@/lib/watchlist";
 import { ChevronRightIcon, GridIcon, MoonIcon, SearchIcon, StarIcon, SunIcon } from "./icons";
@@ -92,8 +93,10 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
       if (c.setting === "dark" || c.setting === "light") applyTheme(c.setting);
       else if (c.setting !== lang) setLang(c.setting);
     } else {
-      if (c.on) watch.add(c.symbol);
-      else watch.remove(c.symbol);
+      if (c.on) {
+        watch.add(c.symbol);
+        track("company_followed");
+      } else watch.remove(c.symbol);
       toast({ message: fill(c.on ? P.followed : P.unfollowed, { s: c.symbol }) });
     }
   };

@@ -1,9 +1,11 @@
 // First-party measurement: a short list of named events (what people do in the app, never amounts
 // or tickers they hold) and the funnel the product plan asks about: did people come back, add
-// what they own, set an exit, turn alerts on, receive alerts and open them. Pure and tested.
+// what they own, set an exit, turn alerts on, receive alerts and open them; and the path from
+// following a stock to a fair value of their own and a plan. Pure and tested.
 
 export const EVENT_NAMES = [
   "visit", // once per day per device
+  "company_followed", // followed a stock (from its page or the command palette); never which one
   "position_added",
   "import_done", // retired with the broker import; kept so earlier rows still count
   "plan_saved", // the guided plan saved a watched thesis
@@ -38,12 +40,18 @@ export interface EventRow {
 export const FUNNEL_STEPS = ["visit", "position", "exit", "alertsOn", "alertSent", "alertOpened"] as const;
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];
 
+/** From following to your own work: followed a stock, then set a fair value on the hub, then saved a guided plan. */
+export const PATH_STEPS = ["followed", "fairValue", "plan"] as const;
+export type PathStep = (typeof PATH_STEPS)[number];
+
 export interface Funnel {
   people: number;
   active7: number;
   active30: number;
   /** How many people reached each step at least once. */
   steps: Record<FunnelStep, number>;
+  /** Nested: each step counts only people who also did the ones before it. */
+  path: Record<PathStep, number>;
   /** People whose first visit was 14+ days ago, and how many of them came back in days 7–14 after it. */
   week2: { eligible: number; returned: number };
 }
@@ -56,6 +64,7 @@ export function funnel(rows: EventRow[], now: Date): Funnel {
   const t = now.getTime();
   const has = (list: EventRow[], ...names: EventName[]) => list.some((r) => names.includes(r.name));
   const steps: Record<FunnelStep, number> = { visit: 0, position: 0, exit: 0, alertsOn: 0, alertSent: 0, alertOpened: 0 };
+  const path: Record<PathStep, number> = { followed: 0, fairValue: 0, plan: 0 };
   let active7 = 0;
   let active30 = 0;
   const week2 = { eligible: 0, returned: 0 };
@@ -70,6 +79,13 @@ export function funnel(rows: EventRow[], now: Date): Funnel {
     if (has(list, "alerts_push_on", "alerts_telegram_on")) steps.alertsOn++;
     if (has(list, "alert_sent")) steps.alertSent++;
     if (has(list, "alert_opened")) steps.alertOpened++;
+    if (has(list, "company_followed")) {
+      path.followed++;
+      if (has(list, "fair_value_set")) {
+        path.fairValue++;
+        if (has(list, "plan_saved")) path.plan++;
+      }
+    }
     const visits = list.filter((r) => r.name === "visit").map((r) => Date.parse(r.at)).sort((a, b) => a - b);
     const first = visits[0];
     if (first !== undefined && t - first >= 14 * DAY) {
@@ -77,5 +93,5 @@ export function funnel(rows: EventRow[], now: Date): Funnel {
       if (visits.some((v) => v - first >= 7 * DAY && v - first < 14 * DAY)) week2.returned++;
     }
   }
-  return { people: by.size, active7, active30, steps, week2 };
+  return { people: by.size, active7, active30, steps, path, week2 };
 }

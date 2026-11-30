@@ -826,7 +826,7 @@ await test("stock: tabs are history entries; keyboard Home/End; old tab links la
   // Links from before the merge land on the new place, without an extra history entry.
   await p.goto(base + "/stock/AAPL?tab=news");
   await p.waitForURL(/tab=filings&view=news/);
-  assert((await p.getByRole("tab", { name: "Filings" }).getAttribute("aria-selected")) === "true", "old news link");
+  assert((await p.getByRole("tab", { name: "Informes" }).getAttribute("aria-selected")) === "true", "old news link");
   await p.goto(base + "/stock/AAPL?tab=chart");
   await p.waitForURL((u) => !u.search.includes("tab="));
   await p.context().close();
@@ -1391,11 +1391,20 @@ await test("stats: the admin funnel counts first-party events (here, the demo's 
   const recorded = p.waitForResponse((r) => r.url().endsWith("/api/events") && r.request().method() === "POST");
   await p.goto(base + "/");
   await recorded;
+  // Following a stock is recorded too (never which one): the path from following to your own value starts there.
+  await p.goto(base + "/stock/PEP");
+  const followed = p.waitForResponse((r) => r.url().endsWith("/api/events") && r.request().postData()?.includes("company_followed"));
+  await p.getByRole("button", { name: "Follow", exact: true }).click();
+  assert(!(await followed).request().postData().includes("PEP"), "an event named the ticker");
   await p.goto(base + "/stats");
   await p.getByRole("heading", { name: "How IEP is used" }).waitFor();
   const funnelBox = p.getByTestId("stats-funnel");
   await funnelBox.getByText("Came in").waitFor();
   await funnelBox.getByText("Added what they own").waitFor();
+  const path = p.getByTestId("stats-path");
+  await path.getByText("Followed a stock").waitFor();
+  assert(Number(await path.locator("li").first().locator(".num").innerText()) >= 1, "the follow was counted");
+  await path.getByText("…then set a fair value on the home page").waitFor();
   await axe(p);
   await p.context().close();
 });

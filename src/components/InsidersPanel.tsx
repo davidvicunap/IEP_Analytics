@@ -8,7 +8,9 @@ import { useResource } from "@/lib/useResource";
 import { Explain, IssueNote, Panel } from "./ui";
 
 type Lang = "es" | "en";
-const MAX_CONTINUES = 6; // first visits to busy filers take a few passes
+// A first visit answers after a few seconds of reading and the rest continues on the server:
+// ask again every 2 s while filings are left, for up to about 40 s.
+const MAX_CONTINUES = 20;
 const money = (v: number) => (v < 0 ? `−$${fmtBig(-v)}` : `$${fmtBig(v)}`);
 
 export default function InsidersPanel({ symbol }: { symbol: string }) {
@@ -17,6 +19,7 @@ export default function InsidersPanel({ symbol }: { symbol: string }) {
   const { state, retry } = useResource<InsidersPayload>(`/api/sec/insiders/${encodeURIComponent(symbol)}`, {
     again: (d) => d.pending > 0,
     maxPasses: MAX_CONTINUES,
+    againMs: 2_000,
   });
 
   if (state.status === "loading") {
