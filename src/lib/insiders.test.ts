@@ -102,6 +102,24 @@ describe("buildInsiders", () => {
     expect(Date.now() - check.checkedAt.getTime()).toBeLessThan(60_000); // fresh again
   });
 
+  it("a company never read answers after a short first read, marked partial, and the rest is read after the response", async () => {
+    const recent = { form: ["4", "4", "4"], filingDate: ["2026-11-05", "2026-11-04", "2026-11-03"], accessionNumber: ["b-1", "b-2", "b-3"], primaryDocument: ["f.xml", "f.xml", "f.xml"] };
+    const slowJson = async () => ({ filings: { recent } });
+    const slowText = async () => {
+      await new Promise((r) => setTimeout(r, 40));
+      return SALE;
+    };
+    const later: (() => Promise<unknown>)[] = [];
+    const r = await buildInsiders(db, "BUSY", 777, { today: "2026-11-07", fetchJson: slowJson, fetchText: slowText, firstReadMs: 50, background: (w) => later.push(w) });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.data.pending).toBeGreaterThan(0); // answered before everything was read
+    expect(later.length).toBe(1); // and the rest is on its way
+    await later[0]();
+    const done = await buildInsiders(db, "BUSY", 777, { today: "2026-11-07", fetchJson: slowJson, fetchText: slowText, background: (w) => later.push(w) });
+    expect(done.ok && done.data.pending).toBe(0);
+    expect(later.length).toBe(1); // fresh and complete: nothing more to do
+  });
+
   it("reports an error when the issuer has never been read and the SEC fails", async () => {
     const down = async () => {
       throw Object.assign(new Error("503"), { status: 503 });

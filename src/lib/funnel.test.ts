@@ -35,7 +35,22 @@ describe("the funnel", () => {
       active7: 2,
       active30: 2,
       steps: { visit: 3, position: 2, exit: 1, alertsOn: 1, alertSent: 1, alertOpened: 1 },
+      path: { followed: 0, fairValue: 0, plan: 0 },
       week2: { eligible: 2, returned: 1 },
     });
+  });
+
+  it("follows people from following a stock to their own fair value and plan, each step among those who did the one before", () => {
+    const rows: EventRow[] = [
+      { owner: "ana", name: "company_followed", at: daysAgo(5) },
+      { owner: "ana", name: "fair_value_set", at: daysAgo(4) },
+      { owner: "ana", name: "plan_saved", at: daysAgo(2) },
+      { owner: "luis", name: "company_followed", at: daysAgo(5) },
+      { owner: "luis", name: "fair_value_set", at: daysAgo(5) },
+      { owner: "eva", name: "company_followed", at: daysAgo(1) },
+      { owner: "noa", name: "fair_value_set", at: daysAgo(1) }, // on a stock she holds, never followed one: not on this path
+      { owner: "noa", name: "plan_saved", at: daysAgo(1) },
+    ];
+    expect(funnel(rows, now).path).toEqual({ followed: 3, fairValue: 2, plan: 1 });
   });
 });

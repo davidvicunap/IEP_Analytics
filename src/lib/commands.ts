@@ -12,7 +12,7 @@ export const SECTIONS = {
   comps: { words: ["comparables", "comps", "peers", "pares"], path: "?tab=valuation&view=comps" },
   history: { words: ["historia", "history", "multiplos", "multiples"], path: "?tab=valuation&view=history" },
   dcf: { words: ["dcf", "descontado", "discounted", "expectativas", "expectations", "implied", "implicito"], path: "?tab=valuation" },
-  filings: { words: ["filings", "presentaciones", "sec"], path: "?tab=filings" },
+  filings: { words: ["filings", "informes", "presentaciones", "sec"], path: "?tab=filings" },
   insiders: { words: ["insiders", "directivos", "form4"], path: "?tab=filings&view=insiders" },
   news: { words: ["noticias", "news"], path: "?tab=filings&view=news" },
   research: { words: ["analisis", "research", "tesis", "thesis", "notas", "notes"], path: "?tab=research" },
