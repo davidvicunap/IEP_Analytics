@@ -179,7 +179,7 @@ function Bars({ values, labels, format }: { values: (number | null)[]; labels: s
                 y={v >= 0 ? zero - (v / span) * H : zero}
                 width={bw}
                 height={Math.max(0.75, (Math.abs(v) / span) * H)}
-                fill={v < 0 ? "var(--down)" : "var(--series-1)"}
+                fill={v < 0 ? "var(--down)" : "var(--chart-1)"}
                 opacity={i === values.length - 1 ? 1 : 0.4}
               />
             )}

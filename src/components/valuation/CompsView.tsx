@@ -402,8 +402,8 @@ function FootballField({ ranges, price, lang }: { ranges: ReturnType<typeof impl
                 <td className="px-2">
                   <div className="relative h-4" aria-hidden="true">
                     <div className="absolute left-0 right-0 top-1.5 h-1 rounded bg-panel-2" />
-                    {!flat && <div className="absolute top-0.5 h-3 rounded bg-series-1/35" style={{ left: x(r.low), width: `calc(${x(r.high)} - ${x(r.low)})` }} />}
-                    <div className="absolute top-0 h-4 w-1 rounded bg-series-1" style={{ left: `calc(${x(r.mid)} - 2px)` }} />
+                    {!flat && <div className="absolute top-0.5 h-3 rounded bg-chart-1/35" style={{ left: x(r.low), width: `calc(${x(r.high)} - ${x(r.low)})` }} />}
+                    <div className="absolute top-0 h-4 w-1 rounded bg-chart-1" style={{ left: `calc(${x(r.mid)} - 2px)` }} />
                     <div className="absolute -top-1 h-6 w-px bg-fg" style={{ left: x(price) }} />
                   </div>
                 </td>

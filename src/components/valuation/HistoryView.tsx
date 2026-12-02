@@ -166,7 +166,7 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
               />
               <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" aria-hidden="true">
                 <li className="inline-flex items-center gap-1.5">
-                  <span className="h-0.5 w-4 rounded bg-series-1" />
+                  <span className="h-0.5 w-4 rounded bg-chart-1" />
                   {h.short[key]}
                 </li>
                 <li className="inline-flex items-center gap-1.5">

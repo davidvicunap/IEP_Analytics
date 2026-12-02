@@ -376,7 +376,7 @@ function Spark({ values }: { values: (number | null)[] }) {
             width={bw}
             height={Math.max(1, (Math.abs(v) / span) * H)}
             rx={1}
-            fill={v < 0 ? "var(--down)" : "var(--series-1)"}
+            fill={v < 0 ? "var(--down)" : "var(--chart-1)"}
             opacity={i === values.length - 1 ? 1 : 0.45}
           />
         ),

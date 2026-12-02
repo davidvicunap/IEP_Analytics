@@ -54,7 +54,7 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
                       <span className="num font-semibold">{n}</span>
                     </div>
                     <div className="mt-1 h-2 rounded-full bg-panel-2" aria-hidden="true">
-                      <div className="h-2 rounded-full bg-[var(--series-1)]" style={{ width: `${data.people ? (n / data.people) * 100 : 0}%` }} />
+                      <div className="h-2 rounded-full bg-chart-1" style={{ width: `${data.people ? (n / data.people) * 100 : 0}%` }} />
                     </div>
                     {i > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{fill(S.ofPrev, { p: pct(n, prev) })}</p>}
                   </li>
@@ -74,7 +74,7 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
                       <span className="num font-semibold">{n}</span>
                     </div>
                     <div className="mt-1 h-2 rounded-full bg-panel-2" aria-hidden="true">
-                      <div className="h-2 rounded-full bg-[var(--series-1)]" style={{ width: `${data.people ? (n / data.people) * 100 : 0}%` }} />
+                      <div className="h-2 rounded-full bg-chart-1" style={{ width: `${data.people ? (n / data.people) * 100 : 0}%` }} />
                     </div>
                     {i > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{fill(S.ofPrev, { p: pct(n, prev) })}</p>}
                   </li>
