@@ -9,6 +9,7 @@ import { ExploreMenu } from "./ExploreMenu";
 import TickerSearch from "./TickerSearch";
 import { CloseIcon, LogoMark, SearchIcon } from "./icons";
 import { LangToggle, ThemeToggle } from "./Toggles";
+import { Kbd, KbdGroup } from "./ui/kbd";
 
 /** True when the event comes from a place where typing "/" or "k" means text. */
 export function isTypingTarget(e: KeyboardEvent): boolean {
@@ -19,7 +20,7 @@ export function isTypingTarget(e: KeyboardEvent): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable || !!el.closest?.("[contenteditable]:not([contenteditable=false])");
 }
 
-const iconBtn = "grid h-11 w-11 place-items-center rounded-lg text-muted hover:text-fg hover:bg-panel-2";
+const iconBtn = "grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:text-fg hover:bg-panel-2";
 
 export default function Header({ demo }: { demo: boolean }) {
   const { t } = useI18n();
@@ -87,7 +88,7 @@ export default function Header({ demo }: { demo: boolean }) {
           <LogoMark size={26} />
           {/* The short name always; the full one where there's room. */}
           <span className="hidden sm:inline">
-            IEP<span className="hidden xl:inline font-medium text-muted"> Investment Edge Platform</span>
+            IEP<span className="hidden xl:inline font-medium text-muted-foreground"> Investment Edge Platform</span>
           </span>
         </Link>
         <div className="flex-1 min-w-0">
@@ -126,13 +127,14 @@ export default function Header({ demo }: { demo: boolean }) {
           <button
             type="button"
             onClick={() => setPalette(true)}
-            className="hidden lg:inline-flex h-9 items-center gap-2 rounded-lg border border-line px-2.5 text-[13px] text-muted hover:text-fg hover:bg-panel-2 mr-1"
+            className="mr-1 hidden h-9 items-center gap-2 rounded-lg border border-border px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:inline-flex"
             aria-keyshortcuts="Control+K Meta+K"
           >
             {t.palette.open}
-            <kbd className="rounded border border-line px-1 text-[10px]" aria-hidden="true">
-              {mac ? "⌘K" : "Ctrl K"}
-            </kbd>
+            <KbdGroup aria-hidden="true">
+              <Kbd>{mac ? "⌘" : "Ctrl"}</Kbd>
+              <Kbd>K</Kbd>
+            </KbdGroup>
           </button>
           <LangToggle />
           <ThemeToggle />
@@ -161,7 +163,7 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
       href={href}
       aria-current={active ? "page" : undefined}
       className={`inline-flex items-center h-9 px-3 rounded-md text-[14px] transition-colors ${
-        active ? "bg-panel-2 text-fg font-medium" : "text-muted hover:text-fg"
+        active ? "bg-panel-2 text-fg font-medium" : "text-muted-foreground hover:text-fg"
       }`}
     >
       {children}

@@ -38,7 +38,7 @@ export default function ResearchHub() {
         <h1 id="hub-title" className="text-[30px] font-semibold leading-tight tracking-[-0.02em] sm:text-[36px]">
           {H.title}
         </h1>
-        <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-muted">{H.intro}</p>
+        <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-muted-foreground">{H.intro}</p>
         <div className="mt-5">
           <TickerSearch large />
         </div>
@@ -68,7 +68,7 @@ export default function ResearchHub() {
             {!hydrated ? (
               <Skeleton className="mt-3 h-24" />
             ) : sorted.length === 0 ? (
-              <p className="mt-3 max-w-[60ch] text-sm leading-relaxed text-muted">{H.canvasesEmpty}</p>
+              <p className="mt-3 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">{H.canvasesEmpty}</p>
             ) : (
               <ul className="mt-2 divide-y divide-line border-y border-line">
                 {sorted.map((c) => (
@@ -81,7 +81,7 @@ export default function ResearchHub() {
       </div>
 
       <AlertChannels />
-      <p className="text-xs text-muted">{t.research.disclaimer}</p>
+      <p className="text-xs text-muted-foreground">{t.research.disclaimer}</p>
     </div>
   );
 }
@@ -94,10 +94,10 @@ function CanvasRow({ canvas }: { canvas: CanvasDoc }) {
   return (
     <li>
       <Link href={`/canvas?c=${encodeURIComponent(canvas.id)}`} prefetch={false} className="-mx-2 flex min-h-11 items-start gap-3 rounded-lg px-2 py-3 hover:bg-panel-2">
-        <CanvasIcon size={16} className="mt-0.5 shrink-0 text-muted" />
+        <CanvasIcon size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{canvas.name}</span>
-          <span className="num mt-0.5 block truncate text-xs text-muted">
+          <span className="num mt-0.5 block truncate text-xs text-muted-foreground">
             {[syms.slice(0, 4).join(" · "), n === 1 ? H.windowsOne : fill(H.windows, { n }), fmtAsOf(canvas.updatedAt, lang)].filter(Boolean).join(" — ")}
           </span>
         </span>

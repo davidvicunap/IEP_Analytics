@@ -20,10 +20,10 @@ export function FairValueLine({ symbol, price, onOpen }: { symbol: string; price
   const up = upside(note.fairValue, price);
   return (
     <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="fair-value-line">
-      <NotebookIcon size={15} className="text-muted" />
+      <NotebookIcon size={15} className="text-muted-foreground" />
       <span className="font-medium">{fill(R.yourValue, { v: fmtPrice(note.fairValue, lang) })}</span>
       {up !== null && (
-        <span className="text-muted">
+        <span className="text-muted-foreground">
           · {up >= 0 ? fill(R.above, { p: signedPct(up, lang).replace("+", "") }) : fill(R.below, { p: signedPct(-up, lang).replace("+", "") })}
         </span>
       )}
@@ -66,15 +66,15 @@ export function ResearchCard({ symbol, price, onOpen }: { symbol: string; price:
   return (
     <Panel bare className="border-t border-line pt-5" title={R.title} id="research-card" action={note.closed ? <StatusBadge status="closed" /> : isWatched(note) ? <CardStatus symbol={symbol} /> : undefined}>
       <div className="space-y-2 text-sm">
-          {note.thesis ? <p className="line-clamp-4 whitespace-pre-wrap">{note.thesis}</p> : <p className="text-muted">{R.noThesis}</p>}
+          {note.thesis ? <p className="line-clamp-4 whitespace-pre-wrap">{note.thesis}</p> : <p className="text-muted-foreground">{R.noThesis}</p>}
           {note.fairValue !== null && (
             <p>
               <span className="font-medium">{fill(R.yourValue, { v: fmtPrice(note.fairValue, lang) })}</span>
-              {up !== null && <span className="text-muted"> · {signedPct(up, lang)}</span>}
+              {up !== null && <span className="text-muted-foreground"> · {signedPct(up, lang)}</span>}
             </p>
           )}
           {isWatched(note) && <CardAlert symbol={symbol} />}
-          {lastNote && <p className="text-xs text-muted">{fill(R.lastNote, { d: fmtAsOf(lastNote.at, lang) })}</p>}
+          {lastNote && <p className="text-xs text-muted-foreground">{fill(R.lastNote, { d: fmtAsOf(lastNote.at, lang) })}</p>}
           <button type="button" onClick={onOpen} className="link text-[13px]">
             {R.open}
           </button>
@@ -97,7 +97,7 @@ function CardAlert({ symbol }: { symbol: string }) {
   return (
     <p className="num">
       {alertText(a, t.thesis, lang)}
-      {state.status === "ok" && state.data.alerts.length > 1 && <span className="text-muted"> · +{state.data.alerts.length - 1}</span>}
+      {state.status === "ok" && state.data.alerts.length > 1 && <span className="text-muted-foreground"> · +{state.data.alerts.length - 1}</span>}
     </p>
   );
 }

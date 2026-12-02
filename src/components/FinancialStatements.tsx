@@ -104,7 +104,7 @@ export default function FinancialStatements({ symbol, statement: fixed }: { symb
   if (state.status === "loading") {
     return (
       <div className="space-y-3">
-        <p role="status" className="text-sm text-muted">{t.fin.loading}</p>
+        <p role="status" className="text-sm text-muted-foreground">{t.fin.loading}</p>
         <Skeleton className="h-10 w-full max-w-md" />
         <Skeleton className="h-80" />
       </div>
@@ -166,7 +166,7 @@ export default function FinancialStatements({ symbol, statement: fixed }: { symb
         lang={lang}
       />
 
-      <div className="max-w-[80ch] space-y-1 text-[11px] leading-relaxed text-muted">
+      <div className="max-w-[80ch] space-y-1 text-[11px] leading-relaxed text-muted-foreground">
         <p>{t.fin.derivedNote}</p>
         {period === "annual" && extra.some((c) => c.kind === "ttm") && <p>{t.fin.ttmNote}</p>}
         {statement === "income" && mode === "values" && <p>{fill(t.fin.verifyNote, { list: [t.fin.checks.gross, t.fin.checks.balance].join("; ") })}</p>}
@@ -246,7 +246,7 @@ function StatementTable({
 
   return (
     <Panel>
-      <p className="mb-3 text-[12px] text-muted">
+      <p className="mb-3 text-[12px] text-muted-foreground">
         {unitLine ?? fill(t.fin.unitLine, { unit: t.fin.units[scale.unit] })}
       </p>
       <div ref={scroller} className="relative overflow-x-auto -mx-4" tabIndex={0} role="region" aria-label={caption}>
@@ -254,19 +254,19 @@ function StatementTable({
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr>
-              <th scope="col" className={`${sticky} font-normal text-muted border-b border-line-strong`}>
+              <th scope="col" className={`${sticky} font-normal text-muted-foreground border-b border-line-strong`}>
                 <span className="sr-only">{t.fin.lineItem}</span>
               </th>
               {columns.map((c) => (
                 <ColumnHeader key={`${c.kind}-${c.period.label}-${c.period.end}`} c={c} cik={cik} byAccn={byAccn} lang={lang} />
               ))}
               {summary && annual && (
-                <th scope="col" className="text-right font-medium text-muted pl-6 pb-2 align-bottom border-b border-line-strong whitespace-nowrap" title={t.fin.cagrTitle}>
+                <th scope="col" className="text-right font-medium text-muted-foreground pl-6 pb-2 align-bottom border-b border-line-strong whitespace-nowrap" title={t.fin.cagrTitle}>
                   {t.fin.cagrHead}
                 </th>
               )}
               {summary && (
-                <th scope="col" className="text-left font-medium text-muted pl-4 pb-2 align-bottom border-b border-line-strong">
+                <th scope="col" className="text-left font-medium text-muted-foreground pl-4 pb-2 align-bottom border-b border-line-strong">
                   {t.fin.trendHead}
                 </th>
               )}
@@ -284,9 +284,9 @@ function StatementTable({
                   <th scope="row" className={`${sticky} ${rule} py-2 font-sans ${r.total ? "font-semibold" : "font-medium"}`}>
                     <span className="block w-36 sm:w-52 whitespace-normal leading-snug">
                       {t.fin.lines[r.key]}
-                      {unit && <span className="block text-[11px] font-normal text-muted">{unit}</span>}
+                      {unit && <span className="block text-[11px] font-normal text-muted-foreground">{unit}</span>}
                       {since && (
-                        <span className="block text-[11px] font-normal text-muted" title={t.fin.notReportedTitle}>
+                        <span className="block text-[11px] font-normal text-muted-foreground" title={t.fin.notReportedTitle}>
                           {fill(t.fin.notReported, { p: since })}
                         </span>
                       )}
@@ -298,7 +298,7 @@ function StatementTable({
                     return (
                       <td key={i} className={`${cellBase} ${rule} ${weight} ${tone(col.kind)}`} title={c && mode === "values" ? cellTitle(c, (x) => fmtValue(r, x), t.fin.altTitle, t.fin.splitTitle) : undefined}>
                         {fmtValue(r, v)}
-                        {mode === "values" && c?.derived && c.derived !== "projection" && <span className="text-muted" aria-label={t.fin.derivedMark}>*</span>}
+                        {mode === "values" && c?.derived && c.derived !== "projection" && <span className="text-muted-foreground" aria-label={t.fin.derivedMark}>*</span>}
                         {mode === "values" && c?.alt && (
                           <span className="text-warn" aria-label={fill(t.fin.altTitle, { v: fmtValue(r, c.alt.value), concept: c.alt.concept })}>†</span>
                         )}
@@ -306,7 +306,7 @@ function StatementTable({
                     );
                   })}
                   {summary && annual && (
-                    <td className={`${cellBase} ${rule} pl-6 ${weight}`}>{g === null ? <span className="text-muted">—</span> : fmtPct(g, lang)}</td>
+                    <td className={`${cellBase} ${rule} pl-6 ${weight}`}>{g === null ? <span className="text-muted-foreground">—</span> : fmtPct(g, lang)}</td>
                   )}
                   {summary && (
                     <td className={`pl-4 py-2 ${rule}`}>
@@ -319,11 +319,11 @@ function StatementTable({
             {statement === "income" && mode === "values" &&
               (["gross", "operating", "net"] as Margin[]).map((m, k) => (
                 <tr key={m}>
-                  <th scope="row" className={`${sticky} py-2 font-sans font-normal text-muted ${k === 0 ? "border-t border-line-strong" : "border-t border-line"}`}>
+                  <th scope="row" className={`${sticky} py-2 font-sans font-normal text-muted-foreground ${k === 0 ? "border-t border-line-strong" : "border-t border-line"}`}>
                     {t.fin.margins[m]}*
                   </th>
                   {columns.map((col, i) => (
-                    <td key={i} className={`${cellBase} text-muted ${k === 0 ? "border-t border-line-strong" : "border-t border-line"} ${tone(col.kind)}`}>
+                    <td key={i} className={`${cellBase} text-muted-foreground ${k === 0 ? "border-t border-line-strong" : "border-t border-line"} ${tone(col.kind)}`}>
                       {fmtPct(marginOf(col.cells, m), lang)}
                     </td>
                   ))}
@@ -333,7 +333,7 @@ function StatementTable({
               ))}
             {statement === "income" && mode === "values" && (
               <tr>
-                <th scope="row" className={`${sticky} py-2 font-sans font-normal text-muted border-t border-line`}>
+                <th scope="row" className={`${sticky} py-2 font-sans font-normal text-muted-foreground border-t border-line`}>
                   {t.fin.verify}
                 </th>
                 {columns.map((col, i) => (
@@ -348,7 +348,7 @@ function StatementTable({
           </tbody>
         </table>
       </div>
-      {splitText && <p className="mt-3 text-[12px] text-muted">{fill(t.fin.splitNote, { list: splitText })}</p>}
+      {splitText && <p className="mt-3 text-[12px] text-muted-foreground">{fill(t.fin.splitNote, { list: splitText })}</p>}
     </Panel>
   );
 }
@@ -356,7 +356,7 @@ function StatementTable({
 /** A row's shape over the years shown: decorative (the figures are in the row itself). */
 function Spark({ values }: { values: (number | null)[] }) {
   const nums = values.filter((v): v is number => v !== null);
-  if (nums.length < 2) return <span className="text-muted">—</span>;
+  if (nums.length < 2) return <span className="text-muted-foreground">—</span>;
   const max = Math.max(0, ...nums);
   const min = Math.min(0, ...nums);
   const span = max - min || 1;
@@ -399,7 +399,7 @@ function ColumnHeader({ c, cik, byAccn, lang }: { c: DisplayColumn; cik: number;
         <span title={fmtDate(c.period.end, lang)}>{c.period.label}</span>
       )}
       {/* The date lives in the title; the second line is the filing itself (or the TTM span). */}
-      <span className="block text-[11px] font-normal text-muted">
+      <span className="block text-[11px] font-normal text-muted-foreground">
         {c.kind === "ttm" ? (
           fill(t.fin.ttmSub, { d: fmtDate(c.period.end, lang) })
         ) : f?.inlineXbrl ? (
@@ -416,7 +416,7 @@ function ColumnHeader({ c, cik, byAccn, lang }: { c: DisplayColumn; cik: number;
 
 function CheckMark({ checks, lang }: { checks: DisplayColumn["checks"]; lang: Lang }) {
   const { t } = useI18n();
-  if (!checks || checks.checked === 0) return <span className="text-muted" title={t.fin.verifyNone}>—</span>;
+  if (!checks || checks.checked === 0) return <span className="text-muted-foreground" title={t.fin.verifyNone}>—</span>;
   const money = (v: number) => `${v < 0 ? "−" : ""}$${fmtBig(Math.abs(v), lang)}`;
   const describe = (i: CheckIssue) =>
     i.kind === "gross"

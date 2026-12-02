@@ -160,7 +160,7 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
   };
 
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
-  const field = "w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm leading-relaxed placeholder:text-muted focus:border-line-strong";
+  const field = "w-full rounded-lg border border-input bg-card px-3 py-2 text-sm leading-relaxed placeholder:text-muted-foreground focus:border-input";
 
   if (mode === "guided") {
     return (
@@ -183,7 +183,7 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
         </Suspense>
         {started && <Trades symbol={symbol} price={price} note={note} />}
         {started && <DatedNotes symbol={symbol} note={note} />}
-        <p className="text-xs text-muted">{R.disclaimer}</p>
+        <p className="text-xs text-muted-foreground">{R.disclaimer}</p>
       </div>
     );
   }
@@ -251,7 +251,7 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
           <button type="submit" disabled={!dirty || status.kind === "saving"} className={buttonClass("primary", true)} aria-keyshortcuts="Control+S Meta+S">
             {status.kind === "saving" ? R.saving : R.save}
           </button>
-          <p className="text-xs text-muted" role="status">
+          <p className="text-xs text-muted-foreground" role="status">
             {status.kind === "error" ? null : dirty ? R.unsaved : note.updatedAt ? fill(R.saved, { t: fmtAsOf(note.updatedAt, lang) }) : R.notSaved}
           </p>
           {status.kind === "error" && (
@@ -276,7 +276,7 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
       {started && <DatedNotes symbol={symbol} note={note} />}
       <ThesisHistory symbol={symbol} note={note} />
       <FairValueHistory note={note} lang={lang} />
-      <p className="text-xs text-muted">{R.disclaimer}</p>
+      <p className="text-xs text-muted-foreground">{R.disclaimer}</p>
     </div>
   );
 }
@@ -288,7 +288,7 @@ function TextArea({ label, hint, value, onChange, rows, className }: { label: st
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <p id={`${id}-hint`} className="text-xs text-muted mb-1.5">
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground mb-1.5">
         {hint}
       </p>
       <textarea id={id} aria-describedby={`${id}-hint`} value={value} onChange={(e) => onChange(e.target.value)} rows={rows} maxLength={4000} className={className} />
@@ -301,7 +301,7 @@ function PlanSummary({ form, lang }: { form: Form; price: number | null; lang: L
   const { t } = useI18n();
   const { entry, stop, target } = form;
   if (!(entry && stop && target && entry > stop && target > entry)) return null;
-  return <p className="mt-3 text-sm text-muted">{fill(t.research.riskReward, { r: fmtNum((target - entry) / (entry - stop), lang, 1) })}</p>;
+  return <p className="mt-3 text-sm text-muted-foreground">{fill(t.research.riskReward, { r: fmtNum((target - entry) / (entry - stop), lang, 1) })}</p>;
 }
 
 function FairValueHistory({ note, lang }: { note: ResearchNote; lang: Lang }) {
@@ -314,7 +314,7 @@ function FairValueHistory({ note, lang }: { note: ResearchNote; lang: Lang }) {
       <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={R.history}>
         <table className="num w-full text-sm">
           <thead>
-            <tr className="text-xs text-muted">
+            <tr className="text-xs text-muted-foreground">
               <th scope="col" className="py-1.5 pr-3 text-left font-normal">{R.historyCols.date}</th>
               <th scope="col" className="py-1.5 px-2 text-right font-normal">{R.historyCols.value}</th>
               <th scope="col" className="py-1.5 px-2 text-right font-normal">{R.historyCols.price}</th>
@@ -326,13 +326,13 @@ function FairValueHistory({ note, lang }: { note: ResearchNote; lang: Lang }) {
               const gap = upside(e.value, e.price);
               return (
                 <tr key={e.id} className="border-t border-line">
-                  <td className="py-2 pr-3 text-muted">{fmtAsOf(e.at, lang)}</td>
+                  <td className="py-2 pr-3 text-muted-foreground">{fmtAsOf(e.at, lang)}</td>
                   <td className="py-2 px-2 text-right font-medium">{e.value === null ? R.cleared : fmtPrice(e.value, lang)}</td>
                   <td className="py-2 px-2 text-right">
                     {e.price === null ? "—" : fmtPrice(e.price, lang)}
-                    {gap !== null && <span className="ml-1.5 text-xs text-muted">({signedPct(gap, lang)})</span>}
+                    {gap !== null && <span className="ml-1.5 text-xs text-muted-foreground">({signedPct(gap, lang)})</span>}
                   </td>
-                  <td className="py-2 pl-2 text-muted">{R.sources[e.source]}</td>
+                  <td className="py-2 pl-2 text-muted-foreground">{R.sources[e.source]}</td>
                 </tr>
               );
             })}

@@ -10,7 +10,7 @@ export function RecentlyViewed() {
   if (list.length === 0) return null;
   return (
     <nav aria-label={t.ux.recent} className="mt-3 flex flex-wrap items-center gap-1.5 text-sm">
-      <span className="mr-1 text-[13px] text-muted">{t.ux.recent}</span>
+      <span className="mr-1 text-[13px] text-muted-foreground">{t.ux.recent}</span>
       {list.map((s) => (
         <Link
           key={s}

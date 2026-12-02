@@ -30,7 +30,7 @@ const localToday = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const signedUsd = (v: number, lang: Lang) => `${v > 0 ? "+" : ""}${fmtMoney(v, "USD", lang)}`;
-const REASON_TONE: Record<Light, string> = { red: "text-down", amber: "text-warn", green: "text-muted", gray: "text-muted" };
+const REASON_TONE: Record<Light, string> = { red: "text-down", amber: "text-warn", green: "text-muted-foreground", gray: "text-muted-foreground" };
 
 /**
  * Your companies: every notebook, every stock you hold and every one you follow, in one list.
@@ -76,12 +76,12 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
   if (symbols.length === 0)
     return (
       <div className="mt-3 max-w-[64ch]">
-        <p className="text-sm text-muted">{R.pageEmpty}</p>
+        <p className="text-sm text-muted-foreground">{R.pageEmpty}</p>
         <h3 className="mt-5 text-sm font-semibold">{H.howTitle}</h3>
         <ol className="mt-2 space-y-2 text-[15px] leading-relaxed">
           {H.how.map((step, i) => (
             <li key={i} className="flex gap-3">
-              <span className="num w-5 shrink-0 text-muted">{i + 1}.</span>
+              <span className="num w-5 shrink-0 text-muted-foreground">{i + 1}.</span>
               <span>{step}</span>
             </li>
           ))}
@@ -115,21 +115,21 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
       {open.length > 0 && (
         <p className="num mt-2 text-sm" data-testid="holdings-total">
           {q.loading ? (
-            <span className="text-muted">{t.ux.loading}</span>
+            <span className="text-muted-foreground">{t.ux.loading}</span>
           ) : (
             <>
               {fill(open.length === 1 ? H.heldOne : H.held, { n: open.length, v: fmtMoney(sum.value, "USD", lang) })}{" "}
-              <span className={sum.gain > 0 ? "text-up" : sum.gain < 0 ? "text-down" : "text-muted"}>
+              <span className={sum.gain > 0 ? "text-up" : sum.gain < 0 ? "text-down" : "text-muted-foreground"}>
                 {signedUsd(sum.gain, lang)} ({pricedCost > 0 ? signedPct(sum.gain / pricedCost, lang) : "—"})
               </span>
-              {sum.unpriced > 0 && <span className="text-muted"> · {fill(t.portfolio.unpriced, { n: sum.unpriced })}</span>}
+              {sum.unpriced > 0 && <span className="text-muted-foreground"> · {fill(t.portfolio.unpriced, { n: sum.unpriced })}</span>}
             </>
           )}
         </p>
       )}
       {tradesRes.state.status === "error" && <IssueNote issue={tradesRes.state.issue} onRetry={tradesRes.retry} className="mt-2" />}
       {/* Column names once, above the list; each value also carries its name for screen readers. */}
-      <div className="mt-3 hidden items-end gap-2 pb-2 text-xs text-muted sm:flex" aria-hidden="true">
+      <div className="mt-3 hidden items-end gap-2 pb-2 text-xs text-muted-foreground sm:flex" aria-hidden="true">
         <span className="flex-1" />
         <span className="num flex gap-4 pr-2 text-right">
           <span className="w-24">{R.cols.fair}</span>
@@ -161,19 +161,19 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
                     <Link
                       href={n || pos ? `/stock/${encodeURIComponent(s)}?tab=research` : `/stock/${encodeURIComponent(s)}`}
                       prefetch={false}
-                      className="font-semibold after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-accent"
+                      className="font-semibold after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary"
                     >
                       {s}
                     </Link>
                     {status && <StatusBadge status={status} />}
-                    {!n && !pos && isFollowed && <span className="text-xs text-muted">{H.following}</span>}
+                    {!n && !pos && isFollowed && <span className="text-xs text-muted-foreground">{H.following}</span>}
                   </span>
-                  <span className={`mt-0.5 block line-clamp-2 text-sm leading-relaxed ${n?.thesis ? "" : "text-muted"}`}>
+                  <span className={`mt-0.5 block line-clamp-2 text-sm leading-relaxed ${n?.thesis ? "" : "text-muted-foreground"}`}>
                     {/* Your thesis; else the company's name, or, for a stock you hold, the nudge to write one. */}
                     {n?.thesis || (pos ? R.noThesis : (quote?.name ?? (n ? R.noThesis : H.noThesisYet)))}
                   </span>
                   {/* Phones: your fair value sits under the name, with how far the price is from it. */}
-                  <span className="num mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted sm:hidden">
+                  <span className="num mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground sm:hidden">
                     {n?.fairValue != null && <span>{R.cols.fair}</span>}
                     <FairValueEdit symbol={s} note={n} price={p} layout="line" after={gap !== null && <span>· {signedPct(gap, lang)}</span>} />
                   </span>
@@ -187,12 +187,12 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
                   </span>
                   <span className="w-24">
                     <span className="sr-only">{R.cols.price}: </span>
-                    {p === null ? <span className="text-muted">—</span> : <span className="font-medium">{fmtPrice(p, lang)}</span>}
+                    {p === null ? <span className="text-muted-foreground">—</span> : <span className="font-medium">{fmtPrice(p, lang)}</span>}
                     {quote && <span className="block"><Change pct={quote.changePercent} className="text-xs" /></span>}
                   </span>
                   <span className="hidden w-16 sm:block">
                     <span className="sr-only">{R.cols.gap}: </span>
-                    {gap === null ? <span className="text-muted">—</span> : signedPct(gap, lang)}
+                    {gap === null ? <span className="text-muted-foreground">—</span> : signedPct(gap, lang)}
                   </span>
                 </span>
               </div>
@@ -202,7 +202,7 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
                 prefetch={false}
                 title={canvasLabel}
                 aria-label={canvasLabel}
-                className="mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted transition-opacity duration-150 hover:bg-panel-2 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 pointer-fine:opacity-0 sm:mt-1.5 sm:h-9 sm:w-9"
+                className="mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition-opacity duration-150 hover:bg-panel-2 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 pointer-fine:opacity-0 sm:mt-1.5 sm:h-9 sm:w-9"
               >
                 <CanvasIcon size={16} />
               </Link>
@@ -220,14 +220,14 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
           )}
         </StatusMessage>
       ) : (
-        missing > 0 && <p className="mt-2 text-xs text-muted">{fill(t.ux.partial, { n: missing, total: symbols.length })}</p>
+        missing > 0 && <p className="mt-2 text-xs text-muted-foreground">{fill(t.ux.partial, { n: missing, total: symbols.length })}</p>
       )}
       <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         {q.source && <Provenance source={q.source} asOf={asOf} stale={q.items.some((i) => i.stale)} />}
         {/* The followed list is saved to your account: say where it is right now. */}
         {followed.length > 0 && <SyncNote className="text-xs" />}
       </div>
-      {open.length === 0 && <p className="mt-3 max-w-[64ch] text-xs text-muted">{H.addHolding}</p>}
+      {open.length === 0 && <p className="mt-3 max-w-[64ch] text-xs text-muted-foreground">{H.addHolding}</p>}
     </>
   );
 }
@@ -249,7 +249,7 @@ function NextLine({ event: e, lang }: { event: NextEvent; lang: Lang }) {
             ? N.resultsTomorrow
             : fill(N.results, { d: fmtDate(e.date, lang), n: e.days });
   return (
-    <span className={`mt-1 block text-[13px] ${e.kind === "alert" ? "text-warn" : "text-muted"}`} data-next={e.kind}>
+    <span className={`mt-1 block text-[13px] ${e.kind === "alert" ? "text-warn" : "text-muted-foreground"}`} data-next={e.kind}>
       {text}
     </span>
   );
@@ -264,7 +264,7 @@ function Holding({ p, price, reasons, lang }: { p: Position; price: number | nul
   const light = holdingLight(reasons);
   return (
     <span className="mt-1 block text-[13px]" data-testid={`holding-${p.symbol}`}>
-      <span className="num block text-muted">
+      <span className="num block text-muted-foreground">
         {fill(P.position, { n: fmtNum(p.shares, lang, 6), w: p.shares === 1 ? P.shareWord.one : P.shareWord.many, c: fmtMoney(p.avgPrice, "USD", lang) })}
         {price !== null && (
           <>

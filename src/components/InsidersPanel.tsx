@@ -25,7 +25,7 @@ export default function InsidersPanel({ symbol }: { symbol: string }) {
   if (state.status === "loading") {
     return (
       <Panel title={t.insiders.title}>
-        <p role="status" className="text-sm text-muted">{t.insiders.loading}</p>
+        <p role="status" className="text-sm text-muted-foreground">{t.insiders.loading}</p>
         <div className="mt-3 grid gap-3 grid-cols-2 lg:grid-cols-4" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-24 rounded-lg bg-panel-2 animate-pulse" />)}
         </div>
@@ -57,8 +57,8 @@ export default function InsidersPanel({ symbol }: { symbol: string }) {
         <SummaryCard label={t.insiders.cards.purchases} bucket={s.purchases} tone="up" />
         <SummaryCard label={t.insiders.cards.sales} bucket={s.sales} tone="down" />
         <SummaryCard label={t.insiders.cards.planned} bucket={s.plannedSales} tone="muted" />
-        <article className="rounded-lg border border-line bg-panel p-3">
-          <h3 className="text-xs text-muted">{t.insiders.cards.net}</h3>
+        <article className="rounded-xl border border-line bg-panel p-3">
+          <h3 className="text-xs text-muted-foreground">{t.insiders.cards.net}</h3>
           <p className={`num text-xl font-semibold mt-1 ${s.net > 0 ? "text-up" : s.net < 0 ? "text-down" : ""}`}>{money(s.net)}</p>
         </article>
       </div>
@@ -73,7 +73,7 @@ export default function InsidersPanel({ symbol }: { symbol: string }) {
       {s.people.length > 0 && <PeopleTable people={s.people} />}
       {recent.length > 0 && <LatestTable rows={recent} lang={lang} />}
 
-      <div className="space-y-1 text-[11px] text-muted">
+      <div className="space-y-1 text-[11px] text-muted-foreground">
         {s.otherCount > 0 && <p>{fill(t.insiders.other, { n: s.otherCount })}</p>}
         <p>{t.insiders.method}</p>
         <p>
@@ -88,10 +88,10 @@ function SummaryCard({ label, bucket, tone }: { label: string; bucket: InsiderSu
   const { t } = useI18n();
   const color = bucket.value === 0 ? "" : tone === "up" ? "text-up" : tone === "down" ? "text-down" : "";
   return (
-    <article className="rounded-lg border border-line bg-panel p-3">
-      <h3 className="text-xs text-muted">{label}</h3>
+    <article className="rounded-xl border border-line bg-panel p-3">
+      <h3 className="text-xs text-muted-foreground">{label}</h3>
       <p className={`num text-xl font-semibold mt-1 ${color}`}>{money(bucket.value)}</p>
-      <p className="text-[11px] text-muted">
+      <p className="text-[11px] text-muted-foreground">
         {bucket.insiders === 1 ? t.insiders.person : fill(t.insiders.people, { n: bucket.insiders })}
       </p>
     </article>
@@ -110,7 +110,7 @@ function PeopleTable({ people }: { people: InsiderSummary["people"] }) {
         <table className="num text-sm w-full min-w-[34rem]">
           <caption className="sr-only">{t.insiders.whoTitle}</caption>
           <thead>
-            <tr className="text-muted text-xs">
+            <tr className="text-muted-foreground text-xs">
               <th scope="col" className="text-left font-normal pl-4 py-1">{t.insiders.cols.name}</th>
               <th scope="col" className="text-left font-normal">{t.insiders.cols.role}</th>
               <th scope="col" className="text-right font-normal">{t.insiders.cols.bought}</th>
@@ -122,10 +122,10 @@ function PeopleTable({ people }: { people: InsiderSummary["people"] }) {
             {people.slice(0, 15).map((p) => (
               <tr key={p.name} className="border-t border-line">
                 <th scope="row" className="text-left font-sans font-medium pl-4 py-1.5">{p.name}</th>
-                <td className="font-sans text-muted text-xs">{roleLabel(p.role, p.title, t)}</td>
-                <td className={`text-right ${p.bought ? "text-up" : "text-muted"}`}>{p.bought ? money(p.bought) : "—"}</td>
-                <td className={`text-right ${p.sold ? "text-down" : "text-muted"}`}>{p.sold ? money(p.sold) : "—"}</td>
-                <td className="text-right pr-4 text-muted">{p.planned ? money(p.planned) : "—"}</td>
+                <td className="font-sans text-muted-foreground text-xs">{roleLabel(p.role, p.title, t)}</td>
+                <td className={`text-right ${p.bought ? "text-up" : "text-muted-foreground"}`}>{p.bought ? money(p.bought) : "—"}</td>
+                <td className={`text-right ${p.sold ? "text-down" : "text-muted-foreground"}`}>{p.sold ? money(p.sold) : "—"}</td>
+                <td className="text-right pr-4 text-muted-foreground">{p.planned ? money(p.planned) : "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -143,7 +143,7 @@ function LatestTable({ rows, lang }: { rows: InsiderRow[]; lang: Lang }) {
         <table className="num text-sm w-full min-w-[46rem]">
           <caption className="sr-only">{t.insiders.latestTitle}</caption>
           <thead>
-            <tr className="text-muted text-xs">
+            <tr className="text-muted-foreground text-xs">
               <th scope="col" className="text-left font-normal pl-4 py-1">{t.insiders.cols.date}</th>
               <th scope="col" className="text-left font-normal">{t.insiders.cols.name}</th>
               <th scope="col" className="text-left font-normal">{t.insiders.cols.type}</th>
@@ -163,10 +163,10 @@ function LatestTable({ rows, lang }: { rows: InsiderRow[]; lang: Lang }) {
                   <td className="pl-4 py-1.5 whitespace-nowrap">{fmtDate(r.date, lang)}</td>
                   <th scope="row" className="text-left font-sans font-medium">
                     {r.ownerName}
-                    {r.otherOwners > 0 && <span className="text-muted font-normal"> {fill(t.insiders.andOthers, { n: r.otherOwners })}</span>}
-                    <span className="block text-[11px] font-normal text-muted">{roleLabel(r.isOfficer ? "officer" : r.isDirector ? "director" : r.isTenPct ? "tenPct" : "other", r.officerTitle, t)}</span>
+                    {r.otherOwners > 0 && <span className="text-muted-foreground font-normal"> {fill(t.insiders.andOthers, { n: r.otherOwners })}</span>}
+                    <span className="block text-[11px] font-normal text-muted-foreground">{roleLabel(r.isOfficer ? "officer" : r.isDirector ? "director" : r.isTenPct ? "tenPct" : "other", r.officerTitle, t)}</span>
                   </th>
-                  <td className={`font-sans ${buy ? "text-up" : r.planned ? "text-muted" : "text-down"}`}>{type}</td>
+                  <td className={`font-sans ${buy ? "text-up" : r.planned ? "text-muted-foreground" : "text-down"}`}>{type}</td>
                   <td className="text-right">{fmtNum(r.shares, lang, 0)}</td>
                   <td className="text-right">{r.price !== null ? fmtPrice(r.price, lang) : "—"}</td>
                   <td className="text-right">{r.price !== null ? money(r.shares * r.price) : "—"}</td>

@@ -33,7 +33,7 @@ export interface WindowActions {
   open(id: string, kind: WidgetKind): void;
 }
 
-const iconBtn = "grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted hover:bg-panel-2 hover:text-fg sm:h-7 sm:w-7";
+const iconBtn = "grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-7 sm:w-7";
 
 function CanvasWindow({
   widget: w,
@@ -146,7 +146,7 @@ function CanvasWindow({
             <LinkSwatch link={w.link} />
           </button>
           <Popover open={menu === "link"} onClose={() => setMenu(null)} label={C.linkTitle} className="left-0 w-56 p-1.5">
-            <p className="px-2 pb-1 pt-0.5 text-xs text-muted">{C.linkTitle}</p>
+            <p className="px-2 pb-1 pt-0.5 text-xs text-muted-foreground">{C.linkTitle}</p>
             {LINKS.map((l) => (
               <button
                 key={l}
@@ -172,7 +172,7 @@ function CanvasWindow({
             aria-label={symbolLabel ? `${C.changeSymbol}: ${symbolLabel}` : C.chooseCompany}
             aria-expanded={menu === "symbol"}
             onClick={() => setMenu(menu === "symbol" ? null : "symbol")}
-            className={`inline-flex h-11 items-center rounded-md px-2 text-[13px] hover:bg-panel-2 sm:h-7 ${symbolLabel ? "num font-semibold" : "text-muted underline decoration-dotted underline-offset-4"}`}
+            className={`inline-flex h-11 items-center rounded-md px-2 text-[13px] hover:bg-panel-2 sm:h-7 ${symbolLabel ? "num font-semibold" : "text-muted-foreground underline decoration-dotted underline-offset-4"}`}
           >
             {symbolLabel ?? C.chooseCompany}
           </button>
@@ -193,7 +193,7 @@ function CanvasWindow({
           aria-label={`${kindName}. ${C.move}`}
           onKeyDown={onKey}
           onFocus={() => actions.focus(w.id)}
-          className="h-11 min-w-0 flex-1 cursor-grab truncate px-1.5 text-left text-[13px] text-muted active:cursor-grabbing sm:h-7"
+          className="h-11 min-w-0 flex-1 cursor-grab truncate px-1.5 text-left text-[13px] text-muted-foreground active:cursor-grabbing sm:h-7"
         >
           {kindName}
         </button>
@@ -203,7 +203,7 @@ function CanvasWindow({
             aria-label={C.interval}
             value={w.interval ?? "D"}
             onChange={(e) => actions.interval(w.id, e.target.value as Interval)}
-            className="num h-11 shrink-0 rounded-md border border-line bg-panel px-1.5 text-xs sm:h-7"
+            className="num h-11 shrink-0 rounded-lg border border-input bg-card px-1.5 text-xs sm:h-7"
           >
             {INTERVALS.map((i) => (
               <option key={i} value={i}>
@@ -228,7 +228,7 @@ function CanvasWindow({
               }}
               className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm hover:bg-panel-2 sm:min-h-9"
             >
-              <CopyIcon size={16} className="text-muted" />
+              <CopyIcon size={16} className="text-muted-foreground" />
               {C.duplicateWindow}
             </button>
             {symbolLabel && (
@@ -237,7 +237,7 @@ function CanvasWindow({
                 prefetch={false}
                 className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm hover:bg-panel-2 sm:min-h-9"
               >
-                <ExternalIcon size={16} className="text-muted" />
+                <ExternalIcon size={16} className="text-muted-foreground" />
                 {fill(C.openStock, { s: symbolLabel })}
               </Link>
             )}
@@ -263,7 +263,7 @@ function CanvasWindow({
         <div
           aria-hidden="true"
           title={C.resize}
-          className="absolute -bottom-px -right-px z-10 grid h-6 w-6 cursor-nwse-resize touch-none place-items-end p-1 text-muted [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+          className="absolute -bottom-px -right-px z-10 grid h-6 w-6 cursor-nwse-resize touch-none place-items-end p-1 text-muted-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
           onPointerDown={(e) => begin(e, "resize")}
           onPointerMove={moveTo}
           onPointerUp={end}

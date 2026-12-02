@@ -62,7 +62,7 @@ export default function DatedNotes({ symbol, note }: { symbol: string; note: Res
               maxLength={LIMITS.note}
               placeholder={R.notePlaceholder}
               aria-keyshortcuts="Control+Enter Meta+Enter"
-              className="block w-full resize-y rounded-lg border border-line bg-panel px-3 py-2 text-sm leading-relaxed placeholder:text-muted"
+              className="block w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-sm leading-relaxed placeholder:text-muted-foreground"
             />
           </div>
           <button type="submit" disabled={busy || !text.trim()} className={buttonClass("secondary", true, "self-start @md:self-auto")}>
@@ -75,12 +75,12 @@ export default function DatedNotes({ symbol, note }: { symbol: string; note: Res
           </StatusMessage>
         )}
         {notes.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">{R.noNotes}</p>
+          <p className="mt-3 text-sm text-muted-foreground">{R.noNotes}</p>
         ) : (
           <ul className="mt-3 divide-y divide-line border-y border-line">
             {notes.map((e) => (
               <li key={e.id} className="flex flex-col gap-1 py-2.5 @md:flex-row @md:items-start @md:gap-3">
-                <time dateTime={e.at} className="num shrink-0 pt-0.5 text-xs text-muted @md:w-28">
+                <time dateTime={e.at} className="num shrink-0 pt-0.5 text-xs text-muted-foreground @md:w-28">
                   {fmtAsOf(e.at, lang)}
                 </time>
                 <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -89,7 +89,7 @@ export default function DatedNotes({ symbol, note }: { symbol: string; note: Res
                     type="button"
                     disabled={busy}
                     onClick={() => run({ removeNote: e.id })}
-                    className="-my-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted hover:bg-panel-2 hover:text-fg sm:-my-1.5 sm:h-9 sm:w-9"
+                    className="-my-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-panel-2 hover:text-fg sm:-my-1.5 sm:h-9 sm:w-9"
                     aria-label={fill(R.deleteNote, { d: fmtAsOf(e.at, lang) })}
                   >
                     <TrashIcon size={16} />

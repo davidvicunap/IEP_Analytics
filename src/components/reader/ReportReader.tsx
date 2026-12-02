@@ -44,10 +44,10 @@ export default function ReportReader({ symbol }: { symbol: string }) {
         {fill(R.back, { s: symbol })}
       </Link>
       <header className="space-y-1">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">{R.title}</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{R.title}</p>
         <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{fill(R.heading, { n: data?.name || symbol })}</h1>
         {data && (
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted-foreground">
             {data.filing.reportDate && <>{fill(R.fiscal, { d: fmtDate(data.filing.reportDate, lang) })} · </>}
             {fill(R.filed, { d: fmtDate(data.filing.filed, lang) })}
           </p>
@@ -64,7 +64,7 @@ export default function ReportReader({ symbol }: { symbol: string }) {
           </a>
         )}
       </div>
-      <p className="text-sm text-muted">{R.sectionHelp[section]}</p>
+      <p className="text-sm text-muted-foreground">{R.sectionHelp[section]}</p>
 
       {state.status === "error" ? (
         <Panel>
@@ -72,7 +72,7 @@ export default function ReportReader({ symbol }: { symbol: string }) {
         </Panel>
       ) : !data || (busy && data.section !== section) ? (
         <Panel>
-          <p role="status" className="mb-3 text-sm text-muted">{R.loading}</p>
+          <p role="status" className="mb-3 text-sm text-muted-foreground">{R.loading}</p>
           <div className="space-y-3" aria-hidden="true">
             {Array.from({ length: 8 }, (_, i) => (
               <Skeleton key={i} className={`h-4 ${i % 3 === 2 ? "w-2/3" : "w-full"}`} />
@@ -96,7 +96,7 @@ function YearSelect({ data, onChange, lang }: { data: ReaderPayload; onChange: (
       <label htmlFor={id} className="control-label mb-1 block">
         {t.reader.year}
       </label>
-      <select id={id} value={data.filing.accn} onChange={(e) => onChange(e.target.value)} className="h-11 sm:h-9 rounded-lg border border-line bg-panel px-3 text-sm">
+      <select id={id} value={data.filing.accn} onChange={(e) => onChange(e.target.value)} className="h-11 sm:h-9 rounded-lg border border-input bg-card px-3 text-sm">
         {data.reports.map((r) => (
           <option key={r.accn} value={r.accn}>
             {fill(t.reader.yearOption, { d: fmtDate(r.filed, lang) })}
@@ -129,7 +129,7 @@ function SectionView({ data, lang }: { data: ReaderPayload; lang: Lang }) {
     <div className="space-y-4">
       {data.section === "risks" && <RiskChanges data={data} lang={lang} onlyChanged={onlyChanged} onOnlyChanged={setOnlyChanged} />}
       <Panel>
-        <p className="mb-3 text-xs text-muted num">{fill(R.words, { n: fmtNum(words, lang, 0), m: Math.max(1, Math.round(words / 230)) })}</p>
+        <p className="mb-3 text-xs text-muted-foreground num">{fill(R.words, { n: fmtNum(words, lang, 0), m: Math.max(1, Math.round(words / 230)) })}</p>
         {titles.length >= 3 && (
           <details className="mb-4 rounded-lg border border-line px-3 py-1">
             <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium">{fill(R.contents, { n: titles.length })}</summary>
@@ -164,7 +164,7 @@ function SectionView({ data, lang }: { data: ReaderPayload; lang: Lang }) {
           </StatusMessage>
         )}
       </Panel>
-      <p className="text-xs text-muted">{fill(R.source, { d: fmtDate(data.filing.filed, lang) })}</p>
+      <p className="text-xs text-muted-foreground">{fill(R.source, { d: fmtDate(data.filing.filed, lang) })}</p>
     </div>
   );
 }
@@ -196,7 +196,7 @@ function BlockView({ b }: { b: Block }) {
             const pad = width - r.length;
             const header = pad > 0 && (i < 2 || NUMERIC.test(r[0]));
             return (
-              <tr key={i} className={`border-b border-line last:border-0 ${header && i < 2 ? "text-muted" : ""}`}>
+              <tr key={i} className={`border-b border-line last:border-0 ${header && i < 2 ? "text-muted-foreground" : ""}`}>
                 {header && <td colSpan={pad} />}
                 {r.map((c, j) => (
                   <td
@@ -223,7 +223,7 @@ function RiskChanges({ data, lang, onlyChanged, onOnlyChanged }: { data: ReaderP
     if (!data.risksNote) return null;
     return (
       <Panel title={C.title}>
-        <p className="text-sm text-muted">{C[data.risksNote]}</p>
+        <p className="text-sm text-muted-foreground">{C[data.risksNote]}</p>
       </Panel>
     );
   }
@@ -246,13 +246,13 @@ function RiskChanges({ data, lang, onlyChanged, onOnlyChanged }: { data: ReaderP
           <DiffList title={C.removedTitle} items={d.removed.map((x) => ({ now: x }))} />
           {(d.added.length > 0 || d.changed.length > 0) && (
             <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" className="h-5 w-5 accent-[var(--text)]" checked={onlyChanged} onChange={(e) => onOnlyChanged(e.target.checked)} />
+              <input type="checkbox" className="h-5 w-5 accent-[var(--foreground)]" checked={onlyChanged} onChange={(e) => onOnlyChanged(e.target.checked)} />
               {C.onlyChanged}
             </label>
           )}
         </div>
       )}
-      <p className="mt-2 text-xs leading-relaxed text-muted">{C.method}</p>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{C.method}</p>
     </Panel>
   );
 }
@@ -270,7 +270,7 @@ function DiffList({ title, items, open = false }: { title: string; items: { now:
           <li key={x.now} className="leading-6">
             {x.now}
             {x.before && (
-              <span className="mt-0.5 block text-xs text-muted">
+              <span className="mt-0.5 block text-xs text-muted-foreground">
                 {t.reader.changes.before} {x.before}
               </span>
             )}

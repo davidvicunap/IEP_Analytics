@@ -126,7 +126,7 @@ export default function PlanBuilder({
           <li key={k}>
             <button type="button" onClick={() => go(i)} aria-current={i === step ? "step" : undefined} className="group flex w-full min-h-11 flex-col items-start gap-1.5 text-left">
               <span className={`block h-1 w-full rounded-full ${i <= step ? "bg-fg" : "bg-line-strong"}`} aria-hidden="true" />
-              <span className={`inline-flex items-center gap-1 text-xs leading-tight ${i === step ? "font-medium text-fg" : "text-muted group-hover:text-fg"}`}>
+              <span className={`inline-flex items-center gap-1 text-xs leading-tight ${i === step ? "font-medium text-fg" : "text-muted-foreground group-hover:text-fg"}`}>
                 {/* Three steps, then the review (a check, not a fourth step). */}
                 {k === "review" ? <CheckIcon size={12} /> : `${i + 1}.`}
                 <span className="sr-only sm:not-sr-only">{P.steps[k]}</span>
@@ -136,7 +136,7 @@ export default function PlanBuilder({
         ))}
       </ol>
 
-      {step < 3 && <p className="text-xs text-muted">{fill(P.stepOf, { n: step + 1, t: 3 })}</p>}
+      {step < 3 && <p className="text-xs text-muted-foreground">{fill(P.stepOf, { n: step + 1, t: 3 })}</p>}
       <h3 ref={heading} tabIndex={-1} className="mb-4 text-lg font-semibold outline-none">
         {titles[step]}
       </h3>
@@ -235,7 +235,7 @@ function Reasons({ symbol, draft, set }: { symbol: string; draft: Draft; set: Se
     body = (
       <div className="space-y-2">
         <IssueNote issue={state.issue} onRetry={retry} />
-        <p className="text-sm text-muted">{P.dataMissing}</p>
+        <p className="text-sm text-muted-foreground">{P.dataMissing}</p>
       </div>
     );
   } else {
@@ -251,7 +251,7 @@ function Reasons({ symbol, draft, set }: { symbol: string; draft: Draft; set: Se
         <div>
           <p className="mb-1.5 text-sm font-medium">{title}</p>
           {points.length === 0 ? (
-            <p className="text-sm text-muted">{empty}</p>
+            <p className="text-sm text-muted-foreground">{empty}</p>
           ) : (
             <ul className="space-y-1.5">
               {points.map((p) => {
@@ -268,7 +268,7 @@ function Reasons({ symbol, draft, set }: { symbol: string; draft: Draft; set: Se
                       <Mark level={p.level} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm leading-snug">{sentence(p)}</span>
-                        <span className="num mt-0.5 block text-xs text-muted">{verdictEvidence(p, G, lang)}</span>
+                        <span className="num mt-0.5 block text-xs text-muted-foreground">{verdictEvidence(p, G, lang)}</span>
                       </span>
                       <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${on ? "border-fg bg-fg text-bg" : "border-line-strong"}`} aria-hidden="true">
                         {on && <CheckIcon size={12} />}
@@ -294,7 +294,7 @@ function Reasons({ symbol, draft, set }: { symbol: string; draft: Draft; set: Se
       <h4 id="plan-data-title" className="text-sm font-semibold">
         {P.dataTitle}
       </h4>
-      <p className="mb-3 text-xs text-muted">{P.dataHint}</p>
+      <p className="mb-3 text-xs text-muted-foreground">{P.dataHint}</p>
       {body}
     </section>
   );
@@ -308,7 +308,7 @@ function LevelsStep({ symbol, draft, set, price }: { symbol: string; draft: Draf
   const R = t.research;
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted">{P.levelsIntro}</p>
+      <p className="text-sm text-muted-foreground">{P.levelsIntro}</p>
       <Explain className="-mt-4">{P.levelsHow}</Explain>
       <div className="flex flex-wrap items-end gap-3">
         <NumberField label={R.entry} value={draft.entry} onChange={set("entry")} suffix="$" className="w-40" />
@@ -321,7 +321,7 @@ function LevelsStep({ symbol, draft, set, price }: { symbol: string; draft: Draf
       <LevelPickers symbol={symbol} draft={draft} set={set} />
       <div>
         <p className="text-sm font-medium">{P.fairValueTitle}</p>
-        <p className="mb-1.5 text-xs text-muted">
+        <p className="mb-1.5 text-xs text-muted-foreground">
           {P.fairValueHint}{" "}
           <Link href={`/stock/${encodeURIComponent(symbol)}?tab=valuation`} prefetch={false} className="link">
             {P.dcfLink}
@@ -355,7 +355,7 @@ function LevelPickers({ symbol, draft, set }: { symbol: string; draft: Draft; se
         </div>
       )}
       {state.status === "error" && <IssueNote issue={state.issue} onRetry={retry} />}
-      {candles && !stops.length && !targets.length && <p className="text-sm text-muted">{P.noLevels}</p>}
+      {candles && !stops.length && !targets.length && <p className="text-sm text-muted-foreground">{P.noLevels}</p>}
       <LevelChoice title={P.stopTitle} label={R.stop} value={draft.stop} options={stops} describe={(o) => basisText(o, "stop", P, lang)} onChange={set("stop")} />
       <LevelChoice title={P.targetTitle} label={R.target} value={draft.target} options={targets} describe={(o) => basisText(o, "target", P, lang)} onChange={set("target")} />
     </>
@@ -401,9 +401,9 @@ function LevelChoice({ title, label, value, options, describe, onChange }: { tit
                   className={`flex h-full w-full min-h-11 flex-col items-start rounded-lg border px-3 py-2 text-left transition-colors ${on ? "border-fg bg-panel-2" : "border-line hover:bg-panel-2"}`}
                 >
                   <span className="num text-sm font-semibold">
-                    {fmtPrice(o.level, lang)} <span className="font-normal text-muted">· {fill(P.fromEntry, { p: pctText(o.pct, lang) })}</span>
+                    {fmtPrice(o.level, lang)} <span className="font-normal text-muted-foreground">· {fill(P.fromEntry, { p: pctText(o.pct, lang) })}</span>
                   </span>
-                  <span className="mt-0.5 text-xs text-muted">{describe(o)}</span>
+                  <span className="mt-0.5 text-xs text-muted-foreground">{describe(o)}</span>
                 </button>
               </li>
             );
@@ -442,17 +442,17 @@ function ReviewPicker({ symbol, value, onChange }: { symbol: string; value: stri
                 className={`flex min-h-11 flex-col items-start rounded-lg border px-3 py-1.5 text-left transition-colors ${on ? "border-fg bg-panel-2" : "border-line hover:bg-panel-2"}`}
               >
                 <span className="text-sm">{label}</span>
-                <span className="num text-xs text-muted">{fmtDate(o.date, lang)}</span>
+                <span className="num text-xs text-muted-foreground">{fmtDate(o.date, lang)}</span>
               </button>
             </li>
           );
         })}
       </ul>
-      {state.status === "error" && <p className="mb-2 text-xs text-muted">{P.resultsUnknown}</p>}
+      {state.status === "error" && <p className="mb-2 text-xs text-muted-foreground">{P.resultsUnknown}</p>}
       <label htmlFor={id} className="control-label mb-1.5 block">
         {T.reviewBy}
       </label>
-      <input id={id} type="date" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} className="h-11 rounded-lg border border-line bg-panel px-3 text-sm sm:h-9" />
+      <input id={id} type="date" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} className="h-11 rounded-lg border border-input bg-card px-3 text-sm sm:h-9" />
     </section>
   );
 }
@@ -486,12 +486,12 @@ function SizeStep({ draft }: { draft: Draft }) {
           <p className="font-medium">{fill(P.shares, { n: fmtNum(s.shares, lang, 3), w: word(s.shares), c: usd(s.cost), s: usd(draft.stop), r: usd(s.risk), p: pct(risk.pct) })}</p>
         )}
         {s.shares > 0 && s.reward !== null && s.ratio !== null && draft.target !== null && <p>{fill(P.reward, { t: usd(draft.target), v: usd(s.reward), r: fmtNum(s.ratio, lang, 1) })}</p>}
-        {s.shares > 0 && <p className={s.weight > 0.25 ? "text-warn" : "text-muted"}>{s.weight > 0.25 ? P.concentrated : fill(P.weight, { x: pct(s.weight) })}</p>}
+        {s.shares > 0 && <p className={s.weight > 0.25 ? "text-warn" : "text-muted-foreground"}>{s.weight > 0.25 ? P.concentrated : fill(P.weight, { x: pct(s.weight) })}</p>}
       </>
     );
   return (
     <div className="space-y-5">
-      <p className="text-sm text-muted">{P.sizeIntro}</p>
+      <p className="text-sm text-muted-foreground">{P.sizeIntro}</p>
       <div className="flex flex-wrap items-end gap-4">
         <NumberField label={fill(P.accountIn, { c: risk.currency })} value={risk.account} onChange={(v) => riskStore.write({ ...risk, account: v !== null && v > 0 ? v : null })} className="w-52" />
         <MoneySettings />
@@ -501,13 +501,13 @@ function SizeStep({ draft }: { draft: Draft }) {
         </div>
       </div>
       {capital.rate && capital.usd !== null && (
-        <p className="num -mt-3 text-xs text-muted">{fill(P.converted, { v: usd(capital.usd), r: fmtNum(capital.rate.perUsd, lang, 2), c: risk.currency, src: t.portfolio.fxSource[capital.rate.source], t: fmtAsOf(capital.rate.asOf, lang) })}</p>
+        <p className="num -mt-3 text-xs text-muted-foreground">{fill(P.converted, { v: usd(capital.usd), r: fmtNum(capital.rate.perUsd, lang, 2), c: risk.currency, src: t.portfolio.fxSource[capital.rate.source], t: fmtAsOf(capital.rate.asOf, lang) })}</p>
       )}
-      <p className="-mt-3 text-xs text-muted">{P.accountHint}</p>
+      <p className="-mt-3 text-xs text-muted-foreground">{P.accountHint}</p>
       <div data-testid="sizing" aria-live="polite" className="space-y-1.5 rounded-lg bg-panel-2 p-4 text-sm">
         {result}
       </div>
-      <p className="text-xs text-muted">{P.sizeNote}</p>
+      <p className="text-xs text-muted-foreground">{P.sizeNote}</p>
     </div>
   );
 }
@@ -532,7 +532,7 @@ function Summary({ draft }: { draft: Draft }) {
       "—"
     );
   const rows: [string, React.ReactNode, boolean?][] = [
-    [R.thesis, draft.thesis.trim() || <span className="text-muted">{P.noThesis}</span>, true],
+    [R.thesis, draft.thesis.trim() || <span className="text-muted-foreground">{P.noThesis}</span>, true],
     [R.bull, list(draft.bull), true],
     [R.bear, list(draft.bear), true],
     [P.expect, T.directions[draft.direction]],
@@ -546,7 +546,7 @@ function Summary({ draft }: { draft: Draft }) {
     <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2" data-testid="plan-summary">
       {rows.map(([k, v, wide]) => (
         <div key={k} className={wide ? "sm:col-span-2" : ""}>
-          <dt className="text-xs text-muted">{k}</dt>
+          <dt className="text-xs text-muted-foreground">{k}</dt>
           <dd className="num mt-0.5 break-words">{v}</dd>
         </div>
       ))}
@@ -562,7 +562,7 @@ function TextField({ label, hint, value, onChange, rows }: { label: string; hint
         {label}
       </label>
       {hint && (
-        <p id={`${id}-hint`} className="mb-1.5 text-xs text-muted">
+        <p id={`${id}-hint`} className="mb-1.5 text-xs text-muted-foreground">
           {hint}
         </p>
       )}
@@ -573,7 +573,7 @@ function TextField({ label, hint, value, onChange, rows }: { label: string; hint
         onChange={(e) => onChange(e.target.value)}
         rows={rows}
         maxLength={4000}
-        className={`w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm leading-relaxed placeholder:text-muted focus:border-line-strong ${hint ? "" : "mt-1.5"}`}
+        className={`w-full rounded-lg border border-input bg-card px-3 py-2 text-sm leading-relaxed placeholder:text-muted-foreground focus:border-input ${hint ? "" : "mt-1.5"}`}
       />
     </div>
   );

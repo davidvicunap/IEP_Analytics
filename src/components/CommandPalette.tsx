@@ -131,12 +131,12 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center px-3 pt-[12vh] sm:pt-[15vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="absolute inset-0 bg-black/30" aria-hidden="true" />
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} className="relative w-full max-w-xl overflow-hidden rounded-lg border border-line bg-panel shadow-pop">
+      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} className="relative w-full max-w-xl overflow-hidden rounded-xl border border-line bg-panel shadow-pop">
         <h2 id={`${id}-title`} className="sr-only">
           {P.title}
         </h2>
         <div className="relative border-b border-line">
-          <SearchIcon size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
+          <SearchIcon size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             ref={inputRef}
             autoFocus
@@ -158,7 +158,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            className="h-14 w-full bg-transparent pl-11 pr-4 text-base outline-none placeholder:text-muted"
+            className="h-14 w-full bg-transparent pl-11 pr-4 text-base outline-none placeholder:text-muted-foreground"
           />
         </div>
         <span id={`${id}-hint`} className="sr-only">
@@ -181,21 +181,21 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
                 onMouseMove={() => active !== i && setActive(i)}
                 className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${i === active ? "bg-panel-2" : ""}`}
               >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-line text-muted" aria-hidden="true">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-line text-muted-foreground" aria-hidden="true">
                   <KindIcon c={c} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{l.main}</span>
-                  {l.sub && <span className="block truncate text-xs text-muted">{l.sub}</span>}
+                  {l.sub && <span className="block truncate text-xs text-muted-foreground">{l.sub}</span>}
                 </span>
-                <span className="shrink-0 text-[11px] text-muted">{P.kinds[c.type]}</span>
-                {i === active && <ChevronRightIcon size={14} className="shrink-0 text-muted" aria-hidden="true" />}
+                <span className="shrink-0 text-[11px] text-muted-foreground">{P.kinds[c.type]}</span>
+                {i === active && <ChevronRightIcon size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />}
               </li>
             );
           })}
         </ul>
         {items.length === 0 && (
-          <div className="px-4 pb-4 pt-2 text-sm text-muted">
+          <div className="px-4 pb-4 pt-2 text-sm text-muted-foreground">
             {searching ? (
               P.searching
             ) : q.trim() ? (
@@ -206,7 +206,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
             ) : null}
           </div>
         )}
-        <p className="hidden border-t border-line px-4 py-2 text-[11px] text-muted sm:block" aria-hidden="true">
+        <p className="hidden border-t border-line px-4 py-2 text-[11px] text-muted-foreground sm:block" aria-hidden="true">
           {P.hint}
         </p>
       </div>

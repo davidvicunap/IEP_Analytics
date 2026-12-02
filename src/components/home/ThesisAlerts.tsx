@@ -41,7 +41,7 @@ export function ThesisAlerts({ title }: { title?: string } = {}) {
           <Skeleton className="h-4 w-1/2" />
         </div>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted">{data.items.length === 1 ? T.briefEmptyOne : fill(T.briefEmpty, { n: data.items.length })}</p>
+        <p className="text-sm text-muted-foreground">{data.items.length === 1 ? T.briefEmptyOne : fill(T.briefEmpty, { n: data.items.length })}</p>
       ) : (
         <ul className="-mx-2 -my-1">
           {rows.slice(0, THESIS_ROWS).map((a) => (
@@ -57,13 +57,13 @@ export function ThesisAlerts({ title }: { title?: string } = {}) {
         </p>
       )}
       {seen > 0 && (
-        <p className="mt-3 text-xs text-muted">
+        <p className="mt-3 text-xs text-muted-foreground">
           <Link href="/" prefetch={false} className="link">
             {seen === 1 ? T.briefSeenOne : fill(T.briefSeen, { n: seen })}
           </Link>
         </p>
       )}
-      {data && data.skipped > 0 && <p className="mt-3 text-xs text-muted">{fill(T.skipped, { n: data.skipped })}</p>}
+      {data && data.skipped > 0 && <p className="mt-3 text-xs text-muted-foreground">{fill(T.skipped, { n: data.skipped })}</p>}
     </Panel>
   );
 }
@@ -94,7 +94,7 @@ function AlertRow({ symbol, alertKey, text, tone }: { symbol: string; alertKey: 
           const r = await dismissAlert(symbol, alertKey);
           setState(r.ok ? "idle" : "failed");
         }}
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-panel-2 hover:text-fg"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-panel-2 hover:text-fg"
         aria-label={fill(T.dismissLabel, { a: `${symbol}: ${text}` })}
         title={T.dismiss}
       >

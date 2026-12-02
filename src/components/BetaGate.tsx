@@ -62,15 +62,15 @@ export default function BetaGate({ next }: { next: string }) {
         <ThemeToggle />
       </header>
       <main id="main" className="flex-1 flex items-center justify-center py-10">
-        <div className="w-full max-w-md rounded-lg border border-line bg-panel p-6 sm:p-8">
+        <div className="w-full max-w-md rounded-xl border border-line bg-panel p-6 sm:p-8">
           <div className="flex items-center gap-2 font-semibold tracking-tight text-lg">
             <LogoMark size={28} />
             <span>
-              IEP <span className="font-normal text-muted">Investment Edge Platform</span>
+              IEP <span className="font-normal text-muted-foreground">Investment Edge Platform</span>
             </span>
           </div>
           <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">{t.beta.title}</h1>
-          <p className="mt-2 text-sm text-muted">{t.beta.text}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{t.beta.text}</p>
           <form onSubmit={submit} className="mt-6 space-y-3" noValidate>
             <label htmlFor={`${id}-code`} className="block text-sm font-medium">
               {t.beta.label}
@@ -92,7 +92,7 @@ export default function BetaGate({ next }: { next: string }) {
               }}
               aria-invalid={status === "invalid"}
               aria-describedby={message ? `${id}-msg` : undefined}
-              className="num w-full h-12 rounded-lg border border-line bg-bg px-3 text-base tracking-wider placeholder:text-muted focus:border-accent outline-none"
+              className="num w-full h-12 rounded-lg border border-input bg-card px-3 text-base tracking-wider placeholder:text-muted-foreground focus:border-ring outline-none"
             />
             {message && (
               <p id={`${id}-msg`} role="alert" className="text-sm text-down">
@@ -103,7 +103,7 @@ export default function BetaGate({ next }: { next: string }) {
               type="submit"
               disabled={status === "checking" || !code.trim()}
               aria-busy={status === "checking"}
-              className="w-full h-12 inline-flex items-center justify-center gap-2 rounded-lg bg-accent text-accent-fg font-semibold disabled:opacity-60"
+              className="w-full h-12 inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-primary-foreground font-semibold disabled:opacity-60"
             >
               {status === "checking" && (
                 <span className="h-4 w-4 rounded-full border-2 border-current border-t-transparent animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -111,10 +111,10 @@ export default function BetaGate({ next }: { next: string }) {
               {status === "checking" ? t.beta.checking : t.beta.submit}
             </button>
           </form>
-          <p className="mt-6 text-xs text-muted">{t.beta.noCode}</p>
+          <p className="mt-6 text-xs text-muted-foreground">{t.beta.noCode}</p>
         </div>
       </main>
-      <footer className="pb-6 text-center text-xs text-muted">{t.app.disclaimer}</footer>
+      <footer className="pb-6 text-center text-xs text-muted-foreground">{t.app.disclaimer}</footer>
     </div>
   );
 }

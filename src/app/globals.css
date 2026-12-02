@@ -1,122 +1,239 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "./shadcn.css";
 
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* Dark: the saved choice, or the system's when nothing is saved. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
 
 /*
- * Design tokens (see the design standards in CLAUDE.md). Warm paper and charcoal ink; hairline
- * borders define structure, shadows only lift true overlays (menus, popovers, dialogs). One ink-blue
- * accent, kept for the single most important action on a screen and the focus ring. Semantic
- * colours only for status: green/red for price direction and gains/losses, amber for warnings,
- * blue for neutral data markers. Every text token meets WCAG AA on bg, panel and panel-2.
+ * Brand: Stone. Ten steps, warm paper to warm ink; everything on screen is drawn from them.
+ * The interface uses shadcn/ui's semantic variables (background, card, primary, muted…), set
+ * here from the ramp, so shadcn components and our own read the same values. Ink (stone-900)
+ * is the primary: the single most important action on a screen. Hairline borders define
+ * structure; shadows only lift true overlays. Semantic colours only for status: green/red for
+ * price direction and gains/losses, amber for warnings, blue for neutral data markers.
+ * Every text token meets WCAG AA on background, card and muted.
  */
 :root {
-  --bg: #faf9f6;
-  --panel: #ffffff;
-  --panel-2: #f2f1ec;
-  --border: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.16);
-  --text: #1a1a1a;
-  --muted: #66635c;
-  --accent: #22489a;
-  --accent-hover: #1b3b80;
-  --accent-contrast: #ffffff;
-  --up: #13703b;
-  --down: #b42828;
+  --stone-50: #fbf6ed;
+  --stone-100: #efebe2;
+  --stone-200: #dad6cd;
+  --stone-300: #c1bdb5;
+  --stone-400: #a5a199;
+  --stone-500: #89867e;
+  --stone-600: #6f6b63;
+  --stone-700: #56524b;
+  --stone-800: #3d3a33;
+  --stone-900: #27241d;
+
+  --radius: 0.625rem;
+
+  --background: var(--stone-50);
+  --foreground: var(--stone-900);
+  /* Raised surfaces sit a breath lighter than the page. */
+  --card: #fffcf7;
+  --card-foreground: var(--stone-900);
+  --popover: #fffcf7;
+  --popover-foreground: var(--stone-900);
+  --primary: var(--stone-900);
+  --primary-foreground: var(--stone-50);
+  --primary-hover: var(--stone-800);
+  --secondary: var(--stone-100);
+  --secondary-foreground: var(--stone-900);
+  --muted: var(--stone-100);
+  /* Between stone-600 and 700: stone-600 falls just short of AA on stone-100. */
+  --muted-foreground: #65615a;
+  --accent: var(--stone-100);
+  --accent-foreground: var(--stone-900);
+  --destructive: #b02a24;
+  --border: var(--stone-200);
+  --border-strong: var(--stone-300);
+  --input: var(--stone-300);
+  --ring: var(--stone-700);
+
+  --up: #14703b;
+  --down: #b02a24;
   --warn: #845700;
   --info: #0b6597;
-  --up-bg: #e7f3ea;
-  --down-bg: #faebe9;
-  --warn-bg: #fbf1da;
-  --info-bg: #e5f0f7;
-  /* Chart series: fixed order, validated for colour-vision deficiency (see TrendChart). */
+  --up-bg: #e6f1e6;
+  --down-bg: #f8e9e4;
+  --warn-bg: #f8eed6;
+  --info-bg: #e5eef2;
+
+  /* Charts. Categorical series: fixed order, validated for colour-vision deficiency (see TrendChart). */
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #1baf7a;
   --series-4: #eda100;
   --series-5: #e87ba4;
   --series-6: #008300;
-  --grid: #eeece6;
-  --axis: #d3d0c8;
+  /* One measure over time (bars, sparklines): the ramp itself, the latest value in ink. */
+  --chart-1: var(--stone-800);
+  --chart-2: var(--stone-300);
+  --chart-3: var(--stone-500);
+  --chart-4: var(--stone-600);
+  --chart-5: var(--stone-200);
+  --grid: var(--stone-100);
+  --axis: var(--stone-300);
+
   /* Only for layers that float above the page: menus, popovers, dialogs. */
-  --elev-pop: 0 12px 32px -12px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --elev-pop: 0 12px 32px -12px rgba(39, 36, 29, 0.2), 0 2px 6px rgba(39, 36, 29, 0.06);
   color-scheme: light;
 }
 
+/* Dark: the same ramp, inverted, on a ground a step deeper than stone-900. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #151514;
-    --panel: #1c1c1b;
-    --panel-2: #242422;
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.16);
-    --text: #edebe6;
-    --muted: #a3a098;
-    --accent: #9db7ee;
-    --accent-hover: #b6c9f3;
-    --accent-contrast: #151514;
+    --background: #1c1a15;
+    --foreground: var(--stone-100);
+    --card: #24211b;
+    --card-foreground: var(--stone-100);
+    --popover: #24211b;
+    --popover-foreground: var(--stone-100);
+    --primary: var(--stone-100);
+    --primary-foreground: var(--stone-900);
+    --primary-hover: var(--stone-50);
+    --secondary: #2f2c25;
+    --secondary-foreground: var(--stone-100);
+    --muted: #2f2c25;
+    --muted-foreground: var(--stone-400);
+    --accent: #2f2c25;
+    --accent-foreground: var(--stone-100);
+    --destructive: #ff8078;
+    --border: var(--stone-800);
+    --border-strong: var(--stone-700);
+    --input: var(--stone-700);
+    --ring: var(--stone-400);
     --up: #4cc98a;
     --down: #ff8078;
     --warn: #e9be55;
     --info: #74bde8;
-    --up-bg: #15291d;
-    --down-bg: #2e1a19;
-    --warn-bg: #2a2414;
-    --info-bg: #15232e;
+    --up-bg: #18291c;
+    --down-bg: #301c18;
+    --warn-bg: #2c2414;
+    --info-bg: #17242a;
     --series-1: #3987e5;
     --series-2: #d95926;
     --series-3: #199e70;
     --series-4: #c98500;
     --series-5: #d55181;
     --series-6: #008300;
-    --grid: #262624;
-    --axis: #3a3a37;
+    --chart-1: var(--stone-100);
+    --chart-2: var(--stone-700);
+    --chart-3: var(--stone-500);
+    --chart-4: var(--stone-400);
+    --chart-5: var(--stone-800);
+    --grid: #2f2c25;
+    --axis: var(--stone-800);
     --elev-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #151514;
-  --panel: #1c1c1b;
-  --panel-2: #242422;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --text: #edebe6;
-  --muted: #a3a098;
-  --accent: #9db7ee;
-  --accent-hover: #b6c9f3;
-  --accent-contrast: #151514;
+  --background: #1c1a15;
+  --foreground: var(--stone-100);
+  --card: #24211b;
+  --card-foreground: var(--stone-100);
+  --popover: #24211b;
+  --popover-foreground: var(--stone-100);
+  --primary: var(--stone-100);
+  --primary-foreground: var(--stone-900);
+  --primary-hover: var(--stone-50);
+  --secondary: #2f2c25;
+  --secondary-foreground: var(--stone-100);
+  --muted: #2f2c25;
+  --muted-foreground: var(--stone-400);
+  --accent: #2f2c25;
+  --accent-foreground: var(--stone-100);
+  --destructive: #ff8078;
+  --border: var(--stone-800);
+  --border-strong: var(--stone-700);
+  --input: var(--stone-700);
+  --ring: var(--stone-400);
   --up: #4cc98a;
   --down: #ff8078;
   --warn: #e9be55;
   --info: #74bde8;
-  --up-bg: #15291d;
-  --down-bg: #2e1a19;
-  --warn-bg: #2a2414;
-  --info-bg: #15232e;
+  --up-bg: #18291c;
+  --down-bg: #301c18;
+  --warn-bg: #2c2414;
+  --info-bg: #17242a;
   --series-1: #3987e5;
   --series-2: #d95926;
   --series-3: #199e70;
   --series-4: #c98500;
   --series-5: #d55181;
   --series-6: #008300;
-  --grid: #262624;
-  --axis: #3a3a37;
+  --chart-1: var(--stone-100);
+  --chart-2: var(--stone-700);
+  --chart-3: var(--stone-500);
+  --chart-4: var(--stone-400);
+  --chart-5: var(--stone-800);
+  --grid: #2f2c25;
+  --axis: var(--stone-800);
   --elev-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-bg: var(--bg);
-  --color-panel: var(--panel);
-  --color-panel-2: var(--panel-2);
+  /* shadcn/ui semantics */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* The ramp itself, for the rare place that needs a step by name (bg-stone-200…). */
+  --color-stone-50: var(--stone-50);
+  --color-stone-100: var(--stone-100);
+  --color-stone-200: var(--stone-200);
+  --color-stone-300: var(--stone-300);
+  --color-stone-400: var(--stone-400);
+  --color-stone-500: var(--stone-500);
+  --color-stone-600: var(--stone-600);
+  --color-stone-700: var(--stone-700);
+  --color-stone-800: var(--stone-800);
+  --color-stone-900: var(--stone-900);
+
+  /* The app's own names, kept as aliases: bg-bg, bg-panel, bg-panel-2, border-line, text-fg. */
+  --color-bg: var(--background);
+  --color-panel: var(--card);
+  --color-panel-2: var(--muted);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
-  --color-fg: var(--text);
-  --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-fg: var(--accent-contrast);
+  --color-fg: var(--foreground);
+
+  /* Status */
   --color-up: var(--up);
   --color-down: var(--down);
   --color-warn: var(--warn);
@@ -127,7 +244,15 @@
   --color-info-bg: var(--info-bg);
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
+
   --shadow-pop: var(--elev-pop);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+
   /* Fast, physical motion: 150 ms with a natural ease-out. */
   --default-transition-duration: 150ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
@@ -135,33 +260,35 @@
   --text-xs--line-height: 1.5;
   --text-sm--line-height: 1.55;
   --text-base--line-height: 1.6;
-  --font-display: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+  /* Geist for everything, self-hosted (the geist package); Geist Mono for labels and tokens. */
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: var(--font-sans);
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  /* Keep focused or linked elements clear of the sticky header and the phone nav. */
-  scroll-padding-top: 5rem;
-  scroll-padding-bottom: 5.5rem;
-}
-
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-feature-settings: "ss01", "cv11";
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-/* Page titles in the serif, set tight; everything else stays in the sans. */
-h1 {
-  font-family: var(--font-display);
-  font-optical-sizing: auto;
-  letter-spacing: -0.02em;
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* Keep focused or linked elements clear of the sticky header and the phone nav. */
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 5.5rem;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* Page titles: Geist, large and tight, a medium weight; the rest of the type stays quiet. */
+  h1 {
+    font-family: var(--font-heading);
+    font-weight: 560;
+    letter-spacing: -0.035em;
+  }
 }
 
 /* Numbers that line up in columns: same sans, fixed-width digits. */
@@ -174,30 +301,33 @@ h1 {
   font-size: 1rem;
   line-height: 1.4;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text);
+  letter-spacing: -0.015em;
+  color: var(--foreground);
 }
 
 /* Headline figures (the price): large, tight, tabular. */
 .figure {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  letter-spacing: -0.03em;
+  font-weight: 560;
+  letter-spacing: -0.035em;
   line-height: 1;
 }
 
-/* Small caption above a control group. */
+/* Small caption above a control group: mono capitals, like the labels on a swatch card. */
 .control-label {
-  font-size: 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
   line-height: 1rem;
   font-weight: 500;
-  color: var(--muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
 }
 
 /* Text link: same ink as the text around it, a quiet underline that firms up on hover. */
 @layer components {
   .link {
-    color: var(--text);
+    color: var(--foreground);
     text-decoration-line: underline;
     text-decoration-color: var(--border-strong);
     text-underline-offset: 3px;
@@ -206,17 +336,17 @@ h1 {
     transition: text-decoration-color 120ms;
   }
   .link:hover {
-    text-decoration-color: var(--text);
+    text-decoration-color: var(--foreground);
   }
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: color-mix(in srgb, var(--stone-400) 35%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

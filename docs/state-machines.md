@@ -60,7 +60,7 @@ The route returns `Result<T>`, with the HTTP status from the issue: `not_found` 
 | Price chart lifecycle | `components/PriceChart.tsx` | Created once; data, settings and theme update it in place; destroyed on unmount | journeys "chart keeps one canvas set…" |
 | Followed list and recents | `lib/watchlist.ts` | External stores over `localStorage` (the followed list also follows the account: see Account sync) (limit, dedupe, corrupted data cleaned); unfollowing shows an undo toast that puts the item back in place | `watchlist.test.ts`, journeys "your companies:" |
 | Hydration | `lib/watchlist.ts` (`useHydrated`) | `server (false) → client (true)`; browser-only data renders a sized skeleton until hydrated, so there's no layout shift | journeys "slow network" |
-| Toasts | `components/ui.tsx` (`toast`) | Queue: shown → dismissed (timer, action or close) | journeys "your companies: following from a stock page…" |
+| Toasts | `components/ui/index.tsx` (`toast`) | Queue: shown → dismissed (timer, action or close) | journeys "your companies: following from a stock page…" |
 | Beta form | `components/BetaGate.tsx` | `idle → checking → (redirect) \| invalid \| closed \| rate_limited \| error`; typing returns to `idle` | — (the codes and tokens behind it: `beta.test.ts`) |
 | Beta gate | `src/proxy.ts`, `lib/beta.ts` | Per request: rate limit → open path → valid invite token → else 401 (API) or redirect to `/beta?next=` (pages) | `beta.test.ts`, `infra.test.ts` |
 | Section errors | `StockView.tsx` (`SectionBoundary`) | `ok → failed` (render error): that section shows a message; the rest of the page keeps working | — |

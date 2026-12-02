@@ -14,7 +14,7 @@ export function fmtMetric(metric: string, v: number, lang: Lang) {
 }
 
 export function Mark({ level }: { level: VerdictLevel }) {
-  const cls = level === "good" ? "rounded-full bg-up" : level === "weak" ? "rotate-45 rounded-[1px] bg-down" : "rounded-full border-[1.5px] border-muted";
+  const cls = level === "good" ? "rounded-full bg-up" : level === "weak" ? "rotate-45 rounded-[1px] bg-down" : "rounded-full border-[1.5px] border-muted-foreground";
   return <span className={`mt-[7px] inline-block h-2 w-2 shrink-0 ${cls}`} aria-hidden="true" />;
 }
 

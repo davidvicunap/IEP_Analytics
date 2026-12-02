@@ -75,7 +75,7 @@ export default function PlanEditor({
         }
       }}
     >
-      {first && <p className="text-sm text-muted">{fill(C.planNone, { s: symbol })}</p>}
+      {first && <p className="text-sm text-muted-foreground">{fill(C.planNone, { s: symbol })}</p>}
       <div>
         <label htmlFor={id} className="text-sm font-medium">
           {R.thesis}
@@ -87,7 +87,7 @@ export default function PlanEditor({
           rows={3}
           maxLength={LIMITS.text}
           placeholder={R.thesisHint}
-          className="mt-1.5 block w-full resize-y rounded-lg border border-line bg-panel px-3 py-2 text-sm leading-relaxed placeholder:text-muted"
+          className="mt-1.5 block w-full resize-y rounded-lg border border-input bg-card px-3 py-2 text-sm leading-relaxed placeholder:text-muted-foreground"
         />
       </div>
       <div className="@container">
@@ -110,7 +110,7 @@ export default function PlanEditor({
             {C.planCancel}
           </button>
         )}
-        <span className="text-xs text-muted" role="status">
+        <span className="text-xs text-muted-foreground" role="status">
           {status.kind === "error" ? null : dirty ? R.unsaved : null}
         </span>
       </div>

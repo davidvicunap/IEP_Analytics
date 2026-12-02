@@ -42,7 +42,7 @@ export default function HighlightsCard({ symbol, onOpen }: { symbol: string; onO
   return (
     <Panel bare className="lg:pt-6" title={title} id="highlights-card">
       {found.length === 0 ? (
-        <p className="text-sm text-muted">{hl.noHistory}</p>
+        <p className="text-sm text-muted-foreground">{hl.noHistory}</p>
       ) : (
         <ul className="space-y-2.5">
           {found.map((f) => (
@@ -53,7 +53,7 @@ export default function HighlightsCard({ symbol, onOpen }: { symbol: string; onO
         </ul>
       )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p className="text-[11px] text-muted">
+        <p className="text-[11px] text-muted-foreground">
           {hl.source} · <time dateTime={state.fetchedAt}>{fmtAsOf(state.fetchedAt, lang)}</time>
         </p>
         {onOpen && (

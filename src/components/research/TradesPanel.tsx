@@ -79,7 +79,7 @@ export default function TradesPanel({ symbol, price, note }: { symbol: string; p
               <>
                 <p className="font-medium">{fill(T.position, { n: fmtNum(position.shares, lang, 6), w: word(position.shares), c: fmtPrice(position.avgPrice, lang) })}</p>
                 {price !== null && (
-                  <p className="text-muted">
+                  <p className="text-muted-foreground">
                     {(() => {
                       const value = position.shares * price;
                       const gain = value - position.cost;
@@ -89,7 +89,7 @@ export default function TradesPanel({ symbol, price, note }: { symbol: string; p
                 )}
               </>
             ) : (
-              <p className="text-muted">{fill(T.positionNone, { s: symbol })}</p>
+              <p className="text-muted-foreground">{fill(T.positionNone, { s: symbol })}</p>
             )}
           </div>
 
@@ -109,7 +109,7 @@ export default function TradesPanel({ symbol, price, note }: { symbol: string; p
                 <label htmlFor={dateId} className="control-label mb-1.5 block">
                   {T.date}
                 </label>
-                <input id={dateId} type="date" value={date} max={localToday()} onChange={(e) => setDate(e.target.value)} className="h-11 rounded-lg border border-line bg-panel px-3 text-sm sm:h-9" />
+                <input id={dateId} type="date" value={date} max={localToday()} onChange={(e) => setDate(e.target.value)} className="h-11 rounded-lg border border-input bg-card px-3 text-sm sm:h-9" />
               </div>
               <NumberField label={T.shares} value={shares} onChange={setShares} digits={6} className="w-28" />
               <NumberField label={T.price} value={px} onChange={setPx} suffix="$" className="w-32" />
@@ -130,8 +130,8 @@ export default function TradesPanel({ symbol, price, note }: { symbol: string; p
                 </button>
               )}
             </div>
-            {side === "buy" && note.stop !== null && <p className="text-xs text-muted">{fill(T.stopNote, { v: fmtPrice(note.stop, lang) })}</p>}
-            <p className="text-xs text-muted">{T.longOnly}</p>
+            {side === "buy" && note.stop !== null && <p className="text-xs text-muted-foreground">{fill(T.stopNote, { v: fmtPrice(note.stop, lang) })}</p>}
+            <p className="text-xs text-muted-foreground">{T.longOnly}</p>
             {status.kind === "saved" && <StatusMessage>{T.added}</StatusMessage>}
             {status.kind === "error" && <StatusMessage tone="warn">{errorText(status)}</StatusMessage>}
           </form>
@@ -139,21 +139,21 @@ export default function TradesPanel({ symbol, price, note }: { symbol: string; p
           <div>
             <h3 className="mb-1 text-sm font-medium">{T.history}</h3>
             {mine.length === 0 ? (
-              <p className="text-sm text-muted">{fill(T.noTrades, { s: symbol })}</p>
+              <p className="text-sm text-muted-foreground">{fill(T.noTrades, { s: symbol })}</p>
             ) : (
               <ul className="divide-y divide-line border-y border-line" data-testid="trade-list">
                 {[...mine].reverse().map((x) => (
                   <li key={x.id} className="num flex items-center gap-3 py-2 text-sm">
-                    <span className="w-24 shrink-0 text-xs text-muted">{fmtDate(x.date, lang)}</span>
+                    <span className="w-24 shrink-0 text-xs text-muted-foreground">{fmtDate(x.date, lang)}</span>
                     <span className="w-16 shrink-0 font-medium">{T.side[x.side]}</span>
                     <span className="min-w-0 flex-1">
                       {fmtNum(x.shares, lang, 6)} × {fmtPrice(x.price, lang)}
-                      {x.fees > 0 && <span className="text-xs text-muted"> · {T.fees.toLowerCase()} {fmtPrice(x.fees, lang)}</span>}
+                      {x.fees > 0 && <span className="text-xs text-muted-foreground"> · {T.fees.toLowerCase()} {fmtPrice(x.fees, lang)}</span>}
                     </span>
                     <button
                       type="button"
                       onClick={() => remove(x.id)}
-                      className="-my-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted hover:bg-panel-2 hover:text-fg sm:-my-1.5 sm:h-9 sm:w-9"
+                      className="-my-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-panel-2 hover:text-fg sm:-my-1.5 sm:h-9 sm:w-9"
                       aria-label={fill(T.delete, { d: fmtDate(x.date, lang) })}
                     >
                       <TrashIcon size={16} />

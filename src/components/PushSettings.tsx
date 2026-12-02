@@ -84,7 +84,7 @@ export default function PushSettings({ variant = "panel" }: { variant?: "panel" 
         {status === "on" && <StatusMessage>{P.on}</StatusMessage>}
         {status === "off" && (
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span className="text-muted">{P.prompt}</span>
+            <span className="text-muted-foreground">{P.prompt}</span>
             <button type="button" onClick={enable} disabled={busy !== null} className={buttonClass("secondary", true)}>
               {busy === "enable" ? P.enabling : P.promptAction}
             </button>
@@ -132,7 +132,7 @@ export default function PushSettings({ variant = "panel" }: { variant?: "panel" 
             )}
             {note?.kind === "sent" && <StatusMessage tone={note.sent > 0 ? "info" : "warn"}>{note.devices === 0 ? P.testNone : note.sent === 0 ? P.testFailed : P.testSent}</StatusMessage>}
             {note?.kind === "issue" && issueView(note)}
-            <p className="text-xs text-muted">{P.when}</p>
+            <p className="text-xs text-muted-foreground">{P.when}</p>
           </div>
         </section>
       </div>

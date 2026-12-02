@@ -89,7 +89,7 @@ Mientras se firma la licencia de display de FMP, el sitio solo es accesible con 
 
 ```
 src/app/            páginas (inicio, /stock/[ticker], /canvas, /watchlist, /screener) y rutas API
-src/components/     vistas (home/, research/, canvas/, valuation/, ui.tsx con las piezas comunes)
+src/components/     vistas (home/, research/, canvas/, valuation/, ui/ con las piezas comunes sobre shadcn/ui)
 src/lib/            datos (fmp.ts, sec*.ts, data.ts), cálculos y máquinas de estado, con sus tests
 src/lib/i18n/       textos en español e inglés
 src/db/             esquema de Postgres (las migraciones están en drizzle/)

@@ -70,7 +70,7 @@ export default function ExplainPanel({ symbol }: { symbol: string }) {
             {data.explanation.bear.length > 0 && <Section title={E.bear} points={data.explanation.bear} facts={data.facts} />}
           </div>
           <Facts facts={data.facts} cited={citedIds(data)} />
-          <p className="text-xs text-muted">
+          <p className="text-xs text-muted-foreground">
             {data.generatedAt && data.model && fill(E.written, { m: data.model, d: fmtAsOf(data.generatedAt, lang) })} {E.disclaimer}
           </p>
         </div>
@@ -78,7 +78,7 @@ export default function ExplainPanel({ symbol }: { symbol: string }) {
         <div className="space-y-3">
           {data.canGenerate ? (
             <>
-              <p className="text-sm text-muted">{E.pending}</p>
+              <p className="text-sm text-muted-foreground">{E.pending}</p>
               <button type="button" onClick={write} disabled={writing.kind === "busy"} className={buttonClass("secondary", true)}>
                 {writing.kind === "busy" ? E.generating : E.generate}
               </button>
@@ -92,9 +92,9 @@ export default function ExplainPanel({ symbol }: { symbol: string }) {
               )}
             </>
           ) : (
-            <p className="text-sm text-muted">{E.dailyCap}</p>
+            <p className="text-sm text-muted-foreground">{E.dailyCap}</p>
           )}
-          <p className="text-xs text-muted">{E.disclaimer}</p>
+          <p className="text-xs text-muted-foreground">{E.disclaimer}</p>
         </div>
       )}
     </Panel>
@@ -120,7 +120,7 @@ function Section({ title, points, facts }: { title: string; points: ExplainPoint
                 <a
                   key={id}
                   href={`#fact-${id}`}
-                  className="ml-0.5 inline-grid h-5 min-w-5 place-items-center rounded border border-line px-1 align-[1px] text-[11px] font-medium text-muted no-underline hover:border-line-strong hover:text-fg"
+                  className="ml-0.5 inline-grid h-5 min-w-5 place-items-center rounded border border-line px-1 align-[1px] text-[11px] font-medium text-muted-foreground no-underline hover:border-line-strong hover:text-fg"
                   aria-label={fill(t.explain.cite, { n: factNumber(id), l: byId.get(id)?.label ?? id })}
                 >
                   {factNumber(id)}
@@ -144,12 +144,12 @@ function Facts({ facts, cited }: { facts: Fact[]; cited: Set<string> }) {
       <ol className="mt-2 divide-y divide-line border-y border-line text-sm">
         {shown.map((f) => (
           <li key={f.id} id={`fact-${f.id}`} className="flex scroll-mt-24 gap-3 py-2 target:bg-panel-2">
-            <span className="w-6 shrink-0 text-xs font-medium text-muted num">{factNumber(f.id)}</span>
+            <span className="w-6 shrink-0 text-xs font-medium text-muted-foreground num">{factNumber(f.id)}</span>
             <span className="min-w-0 flex-1">
               <span className="block">
                 {f.label}: <span className="font-medium num">{f.value}</span>
               </span>
-              <span className="block text-xs text-muted">
+              <span className="block text-xs text-muted-foreground">
                 {f.href ? (
                   <a href={f.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:underline">
                     {f.source}

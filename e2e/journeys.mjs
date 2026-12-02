@@ -268,7 +268,7 @@ await test("stock page: the thesis is the main action; its tab shows only the pl
   await p.goto(base + "/stock/AAPL");
   const main = p.getByTestId("thesis-button");
   await main.getByText("Write my thesis").waitFor();
-  assert((await main.getAttribute("class")).includes("bg-accent"), "the thesis button is the page's primary action");
+  assert((await main.getAttribute("class")).includes("bg-primary"), "the thesis button is the page's primary action");
   assert((await p.locator("#research-card").count()) === 0, "an empty thesis card on the overview");
   await main.click();
   await p.waitForURL(/tab=research/);

@@ -34,7 +34,7 @@ export default function PriceImplies({ v }: { v: ValuationPayload }) {
             <strong className="num font-semibold">{fill(P.growth, { g: pct(implied.g, lang) })}</strong>
           </p>
           {past !== null && (
-            <p className="text-muted">
+            <p className="text-muted-foreground">
               {fill(P.past, { g: pct(past, lang) })} {implied.g > past ? P.more : P.less}
             </p>
           )}
@@ -42,7 +42,7 @@ export default function PriceImplies({ v }: { v: ValuationPayload }) {
       ) : (
         <p className="text-sm">{implied.bound === "above" ? P.above : implied.bound === "below" ? P.below : P.none}</p>
       )}
-      <p className="mt-3 text-xs text-muted leading-relaxed">
+      <p className="mt-3 text-xs text-muted-foreground leading-relaxed">
         {fill(P.how, {
           wacc: pct(wacc, lang),
           tg: defaults.terminal === "gordon" ? pct(defaults.terminalGrowth, lang) : `${fmtNum(defaults.exitMultiple, lang, 1)}x EV/EBITDA`,

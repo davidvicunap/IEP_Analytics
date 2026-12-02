@@ -63,16 +63,16 @@ export function PlanWindow({ symbol }: { symbol: string }) {
       <dl className="num grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
         {levels.map(([label, v]) => (
           <div key={label}>
-            <dt className="text-xs text-muted">{label}</dt>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="font-medium">
               {v === null ? "—" : fmtPrice(v, lang)}
-              {v !== null && gap(v) && <span className="ml-1.5 text-xs font-normal text-muted">{fill(C.planDistance, { p: gap(v)! })}</span>}
+              {v !== null && gap(v) && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{fill(C.planDistance, { p: gap(v)! })}</span>}
             </dd>
           </div>
         ))}
       </dl>
       {note.reviewBy && (
-        <p className="num text-xs text-muted">
+        <p className="num text-xs text-muted-foreground">
           {C.planReview} {fmtDate(note.reviewBy, lang)}
         </p>
       )}
@@ -96,7 +96,7 @@ export function NotesWindow({ symbol, draft, onDraft }: { symbol: string | null;
   return (
     <div className="space-y-4">
       {draft && <Draft symbol={symbol} text={draft} onDraft={onDraft} />}
-      {symbol ? <CompanyNotes symbol={symbol} /> : <p className="text-sm text-muted">{C.noteNoCompany}</p>}
+      {symbol ? <CompanyNotes symbol={symbol} /> : <p className="text-sm text-muted-foreground">{C.noteNoCompany}</p>}
     </div>
   );
 }
@@ -138,7 +138,7 @@ function Draft({ symbol, text, onDraft }: { symbol: string | null; text: string;
   };
   return (
     <div className="rounded-lg bg-panel-2 p-3" data-testid="note-draft">
-      <p className="text-xs text-muted">{C.draftTitle}</p>
+      <p className="text-xs text-muted-foreground">{C.draftTitle}</p>
       <p className="mt-1 whitespace-pre-wrap break-words text-sm">{text}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {symbol && (

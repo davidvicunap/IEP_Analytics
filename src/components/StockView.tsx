@@ -215,7 +215,7 @@ export default function StockView({
             tabIndex={tab === k ? 0 : -1}
             onClick={() => choose(k)}
             onKeyDown={(e) => onTabKey(e, i)}
-            className={`shrink-0 h-11 px-2.5 sm:px-3 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === k ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg hover:border-line-strong"}`}
+            className={`shrink-0 h-11 px-2.5 sm:px-3 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === k ? "border-fg text-fg" : "border-transparent text-muted-foreground hover:text-fg hover:border-line-strong"}`}
           >
             {t.stock.tabs[k]}
           </button>
@@ -340,7 +340,7 @@ function StockHeader({
           <h1 id="stock-title" className="text-xl sm:text-2xl font-semibold tracking-[-0.015em] leading-tight line-clamp-2 break-words">
             {identity.name}
           </h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
             <span className="font-semibold tracking-[0.01em] text-fg">{identity.symbol}</span>
             {identity.exchange && (
               <>
@@ -374,12 +374,12 @@ function StockHeader({
             <p className="figure text-[34px] sm:text-[40px]">{fmtPrice(quote.price, lang)}</p>
             <p className="flex items-center gap-2">
               <Change value={quote.change} pct={quote.changePercent} className="text-[15px] font-semibold" />
-              <span className="text-xs text-muted">{t.ux.vsPrevClose}</span>
+              <span className="text-xs text-muted-foreground">{t.ux.vsPrevClose}</span>
             </p>
           </div>
           {quote.basis ? (
             // Not live: say which price this is and why, in words, before anything else.
-            <p className="mt-2 flex items-start gap-1.5 text-xs text-muted" data-price-basis={quote.basis}>
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground" data-price-basis={quote.basis}>
               <ClockIcon size={14} className="mt-px text-warn" />
               <span>
                 {quote.basis === "close"
@@ -395,7 +395,7 @@ function StockHeader({
       ) : (
         <div className="mt-3 rounded-lg bg-panel-2 px-3 py-2.5 text-sm" data-price-basis="none">
           <p className="font-medium">{t.stock.priceMissing}</p>
-          <p className="mt-0.5 text-[13px] text-muted">
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
             {priceIssue && `${t.stock.priceWhy[priceIssue]} `}
             {t.stock.priceMissingHint}{" "}
             <button type="button" className="link" onClick={() => {
@@ -417,7 +417,7 @@ function StockHeader({
 /** The company's mark when the provider has no logo: its first letter on a quiet tile. */
 function Initial({ symbol }: { symbol: string }) {
   return (
-    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-[15px] font-semibold text-muted" aria-hidden="true">
+    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-[15px] font-semibold text-muted-foreground" aria-hidden="true">
       {symbol[0]}
     </span>
   );
@@ -467,7 +467,7 @@ function KeyFacts({ quote: q }: { quote: Quote }) {
     <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
       {facts.map(([k, v], i) => (
         <div key={k} className={`flex items-center gap-2 ${i ? "sm:border-l sm:border-line sm:pl-5" : ""}`}>
-          <dt className="text-muted">{k}</dt>
+          <dt className="text-muted-foreground">{k}</dt>
           <dd className="num font-medium">{v}</dd>
         </div>
       ))}
@@ -551,25 +551,25 @@ function About({ profile }: { profile: Promise<Result<Profile>> }) {
       <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
         {d.industry && (
           <div className="flex gap-1.5">
-            <dt className="text-muted">{t.stock.industry}</dt>
+            <dt className="text-muted-foreground">{t.stock.industry}</dt>
             <dd>{d.industry}</dd>
           </div>
         )}
         {d.ceo && (
           <div className="flex gap-1.5">
-            <dt className="text-muted">{t.stock.ceo}</dt>
+            <dt className="text-muted-foreground">{t.stock.ceo}</dt>
             <dd>{d.ceo}</dd>
           </div>
         )}
         {d.employees !== undefined && (
           <div className="flex gap-1.5">
-            <dt className="text-muted">{t.stock.employees}</dt>
+            <dt className="text-muted-foreground">{t.stock.employees}</dt>
             <dd className="num">{fmtNum(d.employees, lang, 0)}</dd>
           </div>
         )}
         {d.website && (
           <div className="flex min-w-0 gap-1.5">
-            <dt className="text-muted">{t.stock.website}</dt>
+            <dt className="text-muted-foreground">{t.stock.website}</dt>
             <dd className="min-w-0">
               <a className="inline-flex items-center gap-1 link break-all" href={d.website} target="_blank" rel="noopener noreferrer">
                 {d.website.replace(/^https?:\/\//, "")}
@@ -582,7 +582,7 @@ function About({ profile }: { profile: Promise<Result<Profile>> }) {
       {d.description && d.description.length > 400 && (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer link text-xs inline-flex items-center min-h-11 sm:min-h-8">{t.ux.readDescription}</summary>
-          <p className="mt-2 leading-relaxed text-muted">{d.description}</p>
+          <p className="mt-2 leading-relaxed text-muted-foreground">{d.description}</p>
         </details>
       )}
     </Panel>

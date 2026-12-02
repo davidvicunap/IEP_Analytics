@@ -65,9 +65,9 @@ export default function HistoryView({ v }: { v: ValuationPayload }) {
     <div className="space-y-4">
       <Panel>
         <h3 className="text-sm font-semibold">{h.title}</h3>
-        <p className="mt-1 max-w-3xl text-xs text-muted leading-relaxed">{h.intro}</p>
+        <p className="mt-1 max-w-3xl text-xs text-muted-foreground leading-relaxed">{h.intro}</p>
         {v.ttm ? (
-          <p className="mt-2 text-xs text-muted">
+          <p className="mt-2 text-xs text-muted-foreground">
             {fill(h.basis, { price: fmtPrice(v.price, lang), cap: money(v.marketCap), ttm: v.ttm.label })}
           </p>
         ) : (
@@ -85,7 +85,7 @@ export default function HistoryView({ v }: { v: ValuationPayload }) {
                 aria-pressed={m.key === key}
                 onClick={() => select(m.key)}
                 className={`h-9 px-3 rounded-md text-[13px] font-medium border ${
-                  m.key === key ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted hover:text-fg hover:bg-panel-2"
+                  m.key === key ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted-foreground hover:text-fg hover:bg-panel-2"
                 }`}
               >
                 {h.short[m.key]}
@@ -99,7 +99,7 @@ export default function HistoryView({ v }: { v: ValuationPayload }) {
 
       {rows.length > 0 && <SummaryTable rows={rows} v={v} lang={lang} selected={key} onSelect={(k) => select(k, true)} />}
 
-      <div className="space-y-1 text-[11px] text-muted">
+      <div className="space-y-1 text-[11px] text-muted-foreground">
         {skipped.length > 0 && <p>{fill(t.valuation.notApplicable, { list: skipped.map((m) => h.short[m.key]).join(", ") })}</p>}
         <p>{h.method}</p>
       </div>
@@ -141,7 +141,7 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
         </span>
         {a && <VerdictBadge verdict={a.verdict} />}
       </div>
-      <p className="text-[11px] text-muted">= {t.valuation.formulas[key]}</p>
+      <p className="text-[11px] text-muted-foreground">= {t.valuation.formulas[key]}</p>
       {row.note && <p className="mt-1 text-xs text-warn">{t.valuation.notes[row.note]}</p>}
 
       <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
@@ -164,7 +164,7 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
                   sd: fmtMultiple(key, stats.sd, lang),
                 })}
               />
-              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted" aria-hidden="true">
+              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" aria-hidden="true">
                 <li className="inline-flex items-center gap-1.5">
                   <span className="h-0.5 w-4 rounded bg-series-1" />
                   {h.short[key]}
@@ -181,7 +181,7 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
               <MonthlyData k={key} points={points} lang={lang} />
             </>
           ) : (
-            <p className="rounded-lg bg-panel-2 p-4 text-sm text-muted">{h.noHistory}</p>
+            <p className="rounded-lg bg-panel-2 p-4 text-sm text-muted-foreground">{h.noHistory}</p>
           )}
         </div>
 
@@ -191,7 +191,7 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
           ) : (
             stats &&
             showChart && (
-              <p className="text-muted">
+              <p className="text-muted-foreground">
                 {fill(h.stats, {
                   median: fmtMultiple(key, stats.median, lang),
                   mean: fmtMultiple(key, stats.mean, lang),
@@ -204,7 +204,7 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
               </p>
             )
           )}
-          <p className="rounded-lg border border-line bg-panel-2 p-3 text-xs text-muted">{h.caution}</p>
+          <p className="rounded-lg border border-line bg-panel-2 p-3 text-xs text-muted-foreground">{h.caution}</p>
           <Explain>{t.valuation.what[key]}</Explain>
         </div>
       </div>
@@ -230,12 +230,12 @@ function Reading({ a, row, v, lang }: { a: HistoryAnalysis; row: MultipleRow; v:
             p: fmtPrice(a.priceAtMedian, lang),
             d: `${signed(diff * 100, lang)}%`,
           })}
-          {key === "evEbitda" && <span className="block mt-1 text-xs text-muted">{h.evNote}</span>}
+          {key === "evEbitda" && <span className="block mt-1 text-xs text-muted-foreground">{h.evNote}</span>}
         </p>
       ) : (
-        <p className="text-muted">{h.noPriceAtMedian}</p>
+        <p className="text-muted-foreground">{h.noPriceAtMedian}</p>
       )}
-      <p className="text-xs text-muted">
+      <p className="text-xs text-muted-foreground">
         {fill(h.stats, {
           median: m(a.median),
           mean: m(a.mean),
@@ -261,7 +261,7 @@ function MonthlyData({ k, points, lang }: { k: MultipleKey; points: { date: stri
         <table className="num w-full">
           <caption className="sr-only">{t.valuation.names[k]}</caption>
           <thead className="sticky top-0 bg-panel">
-            <tr className="text-muted">
+            <tr className="text-muted-foreground">
               <th scope="col" className="px-3 py-1.5 text-left font-normal">{h.date}</th>
               <th scope="col" className="px-3 py-1.5 text-right font-normal">{h.short[k]}</th>
             </tr>
@@ -317,7 +317,7 @@ function SummaryTable({
       <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={h.tableTitle}>
         <table className="w-full min-w-[640px] text-sm">
           <thead>
-            <tr className="text-xs text-muted">
+            <tr className="text-xs text-muted-foreground">
               <th scope="col" className="py-2 pr-3 text-left font-normal">{c.multiple}</th>
               <th scope="col" className="py-2 px-3 text-right font-normal">{c.now}</th>
               <th scope="col" className="py-2 px-3 text-right font-normal">{c.median}</th>
@@ -350,14 +350,14 @@ function SummaryTable({
                   <td className="num py-2 px-3 text-right">
                     {a?.priceAtMedian != null && diff !== null ? (
                       <>
-                        {fmtPrice(a.priceAtMedian, lang)} <span className="text-xs text-muted">({signed(diff * 100, lang, 0)}%)</span>
+                        {fmtPrice(a.priceAtMedian, lang)} <span className="text-xs text-muted-foreground">({signed(diff * 100, lang, 0)}%)</span>
                       </>
                     ) : (
                       "—"
                     )}
                   </td>
                   <td className="py-2 pl-3">
-                    {a ? <VerdictBadge verdict={a.verdict} /> : <span className="text-xs text-muted">{m.note ? t.valuation.notes[m.note] : "—"}</span>}
+                    {a ? <VerdictBadge verdict={a.verdict} /> : <span className="text-xs text-muted-foreground">{m.note ? t.valuation.notes[m.note] : "—"}</span>}
                   </td>
                 </tr>
               );

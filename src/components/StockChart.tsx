@@ -42,7 +42,7 @@ export default function StockChart({ symbol, exchange }: { symbol: string; excha
           support_host: "https://www.tradingview.com",
         }}
       />
-      <p className="mt-2 text-xs text-muted">{t.chart.tvHelp}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{t.chart.tvHelp}</p>
     </Panel>
   );
 }
