@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtAsOf } from "./format";
+import { fmtAsOf, rangePosition } from "./format";
 
 describe("fmtAsOf", () => {
   it("shows New York market time whatever the viewer's zone", () => {
@@ -13,5 +13,18 @@ describe("fmtAsOf", () => {
   it("handles missing or invalid input", () => {
     expect(fmtAsOf(undefined, "es")).toBe("—");
     expect(fmtAsOf("not a date", "es")).toBe("—");
+  });
+});
+
+describe("rangePosition", () => {
+  it("places the price between the low and the high", () => {
+    expect(rangePosition(100, 200, 150)).toBe(50);
+    expect(rangePosition(100, 200, 100)).toBe(0);
+    expect(rangePosition(100, 200, 200)).toBe(100);
+  });
+  it("clamps a price outside a stale range and centres an empty one", () => {
+    expect(rangePosition(100, 200, 250)).toBe(100);
+    expect(rangePosition(100, 200, 50)).toBe(0);
+    expect(rangePosition(100, 100, 100)).toBe(50);
   });
 });

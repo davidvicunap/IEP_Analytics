@@ -30,6 +30,17 @@ export default function Header({ demo }: { demo: boolean }) {
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), []);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  // The header's height (it grows with the demo note or the phone search panel), for anything
+  // that sticks under it: --app-header.
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty("--app-header", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Close the panel on navigation.
   useEffect(() => setOpen(false), [path]);
@@ -70,7 +81,7 @@ export default function Header({ demo }: { demo: boolean }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-bg border-b border-line pt-[env(safe-area-inset-top)]">
+    <header ref={headerRef} className="sticky top-0 z-30 bg-bg border-b border-line pt-[env(safe-area-inset-top)]">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center gap-2 sm:gap-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]">
         <Link href="/" className="flex items-center gap-2 shrink-0 min-h-11 text-[15px] font-semibold tracking-[-0.01em]" aria-label="Investment Edge Platform (IEP)">
           <LogoMark size={26} />

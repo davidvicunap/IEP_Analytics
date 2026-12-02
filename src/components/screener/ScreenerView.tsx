@@ -39,6 +39,8 @@ function fmtRatio(k: ScreenRatio, v: number | null, lang: Lang) {
   return isPercent(k) ? `${v < 0 ? "−" : ""}${fmtNum(Math.abs(v) * 100, lang, 1)}%` : `${fmtNum(v, lang, 2)}x`;
 }
 const titleCase = (s: string | null) => (s ? s.toLowerCase().replace(/(^|[\s&/-])([a-z])/g, (_, p, c) => p + c.toUpperCase()) : "");
+/** SEC names come in capitals for many companies ("COCA COLA CO"); those read better in title case. */
+const companyName = (s: string) => (/[a-z]/.test(s) ? s : titleCase(s));
 
 /** The screener page: filters in the URL, results from /api/sec/screener. */
 export default function ScreenerView() {
@@ -96,7 +98,7 @@ export default function ScreenerView() {
                 type="button"
                 aria-pressed={activePreset === p}
                 onClick={() => setScreen((s) => ({ ...EMPTY_SCREEN, ...PRESETS[p], size: s.size, division: s.division, industry: s.industry }))}
-                className={`h-11 sm:h-9 px-3.5 rounded-lg text-[13px] font-medium border ${activePreset === p ? "bg-panel-2 text-fg border-line-strong" : "border-line text-muted hover:text-fg hover:bg-panel-2"}`}
+                className={`h-11 sm:h-8 px-3.5 rounded-full text-[13px] font-medium border transition-colors ${activePreset === p ? "bg-fg text-bg border-fg" : "border-line text-muted hover:text-fg hover:border-line-strong"}`}
               >
                 {S.presetNames[p]}
               </button>
@@ -220,6 +222,9 @@ function Results({ rows, screen, sortBy, lang }: { rows: ScreenRow[]; screen: Sc
         <thead>
           <tr className="text-xs text-muted border-b border-line">
             {header("symbol", S.cols.company, "left")}
+            <th scope="col" className="hidden py-2 px-2 text-left font-normal lg:table-cell">
+              {S.cols.industry}
+            </th>
             {header("revenue", S.cols.revenue)}
             {cols.map((k) => (
               <Fragment key={k}>{header(k, S.short[k])}</Fragment>
@@ -230,19 +235,23 @@ function Results({ rows, screen, sortBy, lang }: { rows: ScreenRow[]; screen: Sc
         <tbody>
           {rows.map((r) => (
             <tr key={r.symbol} className="border-b border-line hover:bg-panel-2/60">
-              <td className="sticky left-0 bg-panel py-2 pl-4 pr-2 sm:pl-2 max-w-[14rem]">
-                <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} className="block hover:underline">
-                  <span className="font-semibold">{r.symbol}</span>
-                  <span className="block truncate font-sans text-xs text-muted">{titleCase(r.industry) || r.name}</span>
+              {/* One line per company: ticker, then its name (and, from lg, its industry in its own column). */}
+              <td className="sticky left-0 bg-panel py-1 pl-4 pr-2 sm:pl-2 max-w-[13rem] lg:max-w-[18rem]">
+                <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} className="group flex min-h-11 min-w-0 items-center sm:min-h-8">
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="shrink-0 font-semibold group-hover:underline">{r.symbol}</span>
+                    <span className="truncate font-sans text-[13px] text-muted">{companyName(r.name)}</span>
+                  </span>
                 </Link>
               </td>
-              <td className="py-2 px-2 text-right">{r.revenue === null ? "—" : `$${fmtBig(r.revenue)}`}</td>
+              <td className="hidden max-w-[16rem] truncate py-1 px-2 font-sans text-[13px] text-muted lg:table-cell">{titleCase(r.industry) || "—"}</td>
+              <td className="py-1 px-2 text-right">{r.revenue === null ? "—" : `$${fmtBig(r.revenue)}`}</td>
               {cols.map((k) => (
-                <td key={k} className={`py-2 px-2 text-right ${screen.bounds[k] !== undefined ? "font-medium" : ""}`}>
+                <td key={k} className={`py-1 px-2 text-right ${screen.bounds[k] !== undefined ? "font-medium" : ""}`}>
                   {fmtRatio(k, r.ratios[k], lang)}
                 </td>
               ))}
-              <td className="py-2 px-2 pr-4 sm:pr-2 text-right text-muted">{r.rank ?? "—"}</td>
+              <td className="py-1 px-2 pr-4 sm:pr-2 text-right text-muted">{r.rank === null ? "—" : r.rank + 1}</td>
             </tr>
           ))}
         </tbody>

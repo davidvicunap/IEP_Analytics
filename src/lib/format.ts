@@ -46,3 +46,9 @@ export function fmtDate(iso: string, lang: Lang): string {
   if (Number.isNaN(d.getTime())) return iso;
   return new Intl.DateTimeFormat(locale(lang), { dateStyle: "medium" }).format(d);
 }
+
+/** Where a price sits between a low and a high, 0–100, clamped (a stale range can be passed). The middle when the range is empty. */
+export function rangePosition(low: number, high: number, price: number): number {
+  if (!(high > low)) return 50;
+  return Math.min(100, Math.max(0, ((price - low) / (high - low)) * 100));
+}

@@ -83,3 +83,13 @@ describe("URL state", () => {
     expect(writeScreen(EMPTY_SCREEN)).toBe("");
   });
 });
+
+describe("size", () => {
+  it("counts the SEC list from 0: the 100 largest are ranks 0 to 99", () => {
+    const at = (rank: number) => screenRow(company("X", rank, 7372, "SOFTWARE"), { revenue: 1 });
+    expect(passes(at(0), screen({ size: "100" }))).toBe(true);
+    expect(passes(at(99), screen({ size: "100" }))).toBe(true);
+    expect(passes(at(100), screen({ size: "100" }))).toBe(false);
+    expect(passes(at(100), screen({ size: "all" }))).toBe(true);
+  });
+});

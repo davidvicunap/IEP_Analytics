@@ -146,6 +146,7 @@ const en: CoreDict = {
     } as Record<DataIssue, string>,
     removeWatch: "Following",
     yearRange: "52-week range",
+    rangeAt: "The price is at {p}% of its 52-week range",
     marketCap: "Market cap",
     volume: "Volume",
     about: "About the company",

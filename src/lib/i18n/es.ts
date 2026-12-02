@@ -146,6 +146,7 @@ const es = {
     } as Record<DataIssue, string>,
     removeWatch: "Siguiendo",
     yearRange: "Rango 52 semanas",
+    rangeAt: "El precio está al {p}% de su rango de 52 semanas",
     marketCap: "Capitalización",
     volume: "Volumen",
     about: "Sobre la empresa",

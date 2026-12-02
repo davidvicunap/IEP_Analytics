@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Component, Suspense, use, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { DeepI18n, fill, useI18n } from "@/lib/i18n";
-import { fmtAsOf, fmtBig, fmtDate, fmtNum, fmtPrice } from "@/lib/format";
+import { fmtAsOf, fmtBig, fmtDate, fmtNum, fmtPrice, rangePosition } from "@/lib/format";
 import type { StockIdentity, StockSections } from "@/lib/data";
 import type { DataIssue, DataSource, Profile, Quote, Result } from "@/lib/types";
 import { useRecent } from "@/lib/watchlist";
@@ -145,6 +145,36 @@ export default function StockView({
   useEffect(() => record(symbol), [symbol, record]);
   useEffect(() => setVisited((v) => (v.has(tab) ? v : new Set(v).add(tab))), [tab]);
 
+  // The tab bar stays under the app header as you scroll; once the company's header has gone
+  // by, the bar also shows the ticker and price, and changing tab brings you back to its top.
+  const pinMark = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    const el = pinMark.current;
+    if (!el) return;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const under = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      setPinned(el.getBoundingClientRect().top < under);
+    };
+    const later = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    later();
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
+    };
+  }, []);
+  const choose = (k: Tab) => {
+    setTab(k);
+    if (pinned) pinMark.current?.scrollIntoView({ block: "start" });
+  };
+
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
     let n: number | null = null;
     if (e.key === "ArrowRight") n = (i + 1) % TABS.length;
@@ -153,7 +183,7 @@ export default function StockView({
     else if (e.key === "End") n = TABS.length - 1;
     if (n === null) return;
     e.preventDefault();
-    setTab(TABS[n]);
+    choose(TABS[n]);
     tabRefs.current[n]?.focus();
   };
 
@@ -168,7 +198,9 @@ export default function StockView({
     <div className="space-y-5">
       <StockHeader tab={tab} identity={identity} quote={quote} quoteFetchedAt={quoteFetchedAt} priceIssue={priceIssue} source={sections.source} profile={sections.profile} goTo={setTab} />
 
-      <div role="tablist" aria-label={fill(t.ux.sectionsOf, { s: symbol })} className="-mx-4 pl-4 pr-12 sm:mx-0 sm:px-0 flex gap-1 overflow-x-auto border-b border-line scrollbar-none [mask-image:linear-gradient(to_right,black_80%,transparent)] sm:[mask-image:none]">
+      <div ref={pinMark} aria-hidden="true" className="!mb-0 h-px scroll-mt-[var(--app-header,57px)]" />
+      <div className="sticky top-[var(--app-header,57px)] z-20 -mx-4 flex items-stretch bg-bg px-4 sm:mx-0 sm:px-0">
+      <div role="tablist" aria-label={fill(t.ux.sectionsOf, { s: symbol })} className="-mx-4 pl-4 pr-12 sm:mx-0 sm:px-0 flex min-w-0 flex-1 gap-1 overflow-x-auto border-b border-line scrollbar-none [mask-image:linear-gradient(to_right,black_80%,transparent)] sm:[mask-image:none]">
         {TABS.map((k, i) => (
           <button
             key={k}
@@ -181,13 +213,15 @@ export default function StockView({
             aria-selected={tab === k}
             aria-controls={`panel-${k}`}
             tabIndex={tab === k ? 0 : -1}
-            onClick={() => setTab(k)}
+            onClick={() => choose(k)}
             onKeyDown={(e) => onTabKey(e, i)}
             className={`shrink-0 h-11 px-2.5 sm:px-3 text-sm font-medium border-b-2 -mb-px transition-colors ${tab === k ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg hover:border-line-strong"}`}
           >
             {t.stock.tabs[k]}
           </button>
         ))}
+      </div>
+        <PinnedQuote symbol={symbol} quote={quote} shown={pinned} />
       </div>
 
       {panel("overview", <Overview identity={identity} quote={quote} goTo={setTab} />)}
@@ -257,6 +291,24 @@ function Deep({ children }: { children: React.ReactNode }) {
 
 // ---- Header ------------------------------------------------------------------------------
 
+/** Ticker and price at the end of the pinned tab bar, so they stay in view on long tabs. Desktop only; a copy of the header, so hidden from screen readers. */
+function PinnedQuote({ symbol, quote, shown }: { symbol: string; quote: Quote | null; shown: boolean }) {
+  const { lang } = useI18n();
+  return (
+    <div aria-hidden="true" data-testid="pinned-quote" data-shown={shown} className="hidden shrink-0 border-b border-line pl-4 sm:flex">
+      <span className={`flex items-center gap-2.5 text-sm transition-opacity duration-150 ease-[cubic-bezier(0.2,0,0,1)] ${shown ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+        <span className="font-semibold">{symbol}</span>
+        {quote && (
+          <>
+            <span className="num font-medium">{fmtPrice(quote.price, lang)}</span>
+            <Change pct={quote.changePercent} className="text-[13px]" />
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
 function StockHeader({
   tab,
   identity,
@@ -288,9 +340,14 @@ function StockHeader({
           <h1 id="stock-title" className="text-xl sm:text-2xl font-semibold tracking-[-0.015em] leading-tight line-clamp-2 break-words">
             {identity.name}
           </h1>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-            <span className="font-medium text-fg">{identity.symbol}</span>
-            {identity.exchange && <span>{identity.exchange}</span>}
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
+            <span className="font-semibold tracking-[0.01em] text-fg">{identity.symbol}</span>
+            {identity.exchange && (
+              <>
+                <Dot />
+                <span>{identity.exchange}</span>
+              </>
+            )}
             <Suspense fallback={null}>
               <Sector profile={profile} />
             </Suspense>
@@ -313,10 +370,10 @@ function StockHeader({
       </div>
       {quote ? (
         <>
-          <div className="mt-3 flex flex-wrap items-end gap-x-4 gap-y-1">
-            <p className="figure text-4xl sm:text-5xl">{fmtPrice(quote.price, lang)}</p>
-            <p className="flex items-center gap-2 pb-0.5">
-              <Change value={quote.change} pct={quote.changePercent} className="text-base font-semibold" />
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p className="figure text-[34px] sm:text-[40px]">{fmtPrice(quote.price, lang)}</p>
+            <p className="flex items-center gap-2">
+              <Change value={quote.change} pct={quote.changePercent} className="text-[15px] font-semibold" />
               <span className="text-xs text-muted">{t.ux.vsPrevClose}</span>
             </p>
           </div>
@@ -357,13 +414,20 @@ function StockHeader({
   );
 }
 
+/** The company's mark when the provider has no logo: its first letter on a quiet tile. */
 function Initial({ symbol }: { symbol: string }) {
   return (
-    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel-2 text-[15px] font-semibold text-muted" aria-hidden="true">
+    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-[15px] font-semibold text-muted" aria-hidden="true">
       {symbol[0]}
     </span>
   );
 }
+
+const Dot = () => (
+  <span aria-hidden="true" className="text-line-strong">
+    ·
+  </span>
+);
 
 function Logo({ profile, symbol }: { profile: Promise<Result<Profile>>; symbol: string }) {
   const p = use(profile);
@@ -374,32 +438,56 @@ function Logo({ profile, symbol }: { profile: Promise<Result<Profile>>; symbol: 
     // Logos come from the data provider's CDN; a plain lazy <img> with fixed size avoids an
     // open image proxy and any layout shift. A broken logo falls back to the empty tile.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" width={44} height={44} loading="lazy" decoding="async" onError={() => setBroken(true)} className="h-11 w-11 shrink-0 rounded-full border border-line bg-white object-contain p-1.5" />
+    <img src={src} alt="" width={44} height={44} loading="lazy" decoding="async" onError={() => setBroken(true)} className="h-11 w-11 shrink-0 rounded-lg border border-line bg-white object-contain p-1.5" />
   );
 }
 
 function Sector({ profile }: { profile: Promise<Result<Profile>> }) {
   const p = use(profile);
-  return p.ok && p.data.sector ? <span>{p.data.sector}</span> : null;
+  return p.ok && p.data.sector ? (
+    <>
+      <Dot />
+      <span>{p.data.sector}</span>
+    </>
+  ) : null;
 }
 
-/** One quiet line under the price: size, where it sits in its 52-week range, and today's volume. */
+/**
+ * The company's size, where today's price sits in its 52-week range, and today's volume: one
+ * strip under the price, the facts separated by hairlines.
+ */
 function KeyFacts({ quote: q }: { quote: Quote }) {
   const { t, lang } = useI18n();
-  const facts: [string, string][] = [];
+  const facts: [string, React.ReactNode][] = [];
   if (q.marketCap !== undefined) facts.push([t.stock.marketCap, `$${fmtBig(q.marketCap, lang)}`]);
-  if (q.yearLow !== undefined && q.yearHigh !== undefined) facts.push([t.stock.yearRange, `${fmtPrice(q.yearLow, lang)} – ${fmtPrice(q.yearHigh, lang)}`]);
+  if (q.yearLow !== undefined && q.yearHigh !== undefined) facts.push([t.stock.yearRange, <YearRange key="r" low={q.yearLow} high={q.yearHigh} price={q.price} />]);
   if (q.volume !== undefined) facts.push([t.stock.volume, fmtBig(q.volume, lang)]);
   if (!facts.length) return null;
   return (
-    <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-      {facts.map(([k, v]) => (
-        <div key={k} className="flex gap-1.5">
+    <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+      {facts.map(([k, v], i) => (
+        <div key={k} className={`flex items-center gap-2 ${i ? "sm:border-l sm:border-line sm:pl-5" : ""}`}>
           <dt className="text-muted">{k}</dt>
           <dd className="num font-medium">{v}</dd>
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Low, a track with today's price on it, high. The position is also said in words, for screen readers and on hover. */
+function YearRange({ low, high, price }: { low: number; high: number; price: number }) {
+  const { t, lang } = useI18n();
+  const at = rangePosition(low, high, price);
+  const said = fill(t.stock.rangeAt, { p: fmtNum(at, lang, 0) });
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span>{fmtPrice(low, lang)}</span>
+      <span role="img" aria-label={said} title={said} className="relative h-1 w-16 rounded-full bg-line-strong sm:w-24">
+        <span className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg ring-2 ring-bg" style={{ left: `${at}%` }} />
+      </span>
+      <span>{fmtPrice(high, lang)}</span>
+    </span>
   );
 }
 
@@ -420,7 +508,7 @@ function Overview({
     // Phones: highlights → your thesis (once written) → chart → quarter.
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start">
       <div className="max-lg:contents lg:col-span-2 lg:space-y-4 min-w-0">
-        <div className="order-3 min-w-0 scroll-mt-20" id="price">
+        <div className="order-3 min-w-0 scroll-mt-[calc(var(--app-header,57px)+3.5rem)]" id="price">
           <StockChart symbol={identity.symbol} exchange={identity.exchange} />
         </div>
         <div className="order-4 min-w-0">
