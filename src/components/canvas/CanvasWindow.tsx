@@ -15,7 +15,7 @@ import Popover from "./Popover";
 import WidgetBody, { EDGE_TO_EDGE } from "./WidgetBody";
 
 /** Link groups are told apart by number first; the colour is a second cue (chart series order). */
-export const LINK_COLOR: Record<Exclude<LinkGroup, 0>, string> = { 1: "var(--series-1)", 2: "var(--series-2)", 3: "var(--series-5)" };
+export const LINK_COLOR: Record<Exclude<LinkGroup, 0>, string> = { 1: "var(--series-1)", 2: "var(--series-2)", 3: "var(--series-3)" };
 
 /** One stable set of actions for every window (so panning never re-renders them). */
 export interface WindowActions {

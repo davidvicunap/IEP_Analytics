@@ -78,11 +78,13 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
       <div className="mt-3 max-w-[64ch]">
         <p className="text-sm text-muted-foreground">{R.pageEmpty}</p>
         <h3 className="mt-5 text-sm font-semibold">{H.howTitle}</h3>
-        <ol className="mt-2 space-y-2 text-[15px] leading-relaxed">
+        <ol className="mt-3 space-y-3 text-[15px] leading-relaxed">
           {H.how.map((step, i) => (
-            <li key={i} className="flex gap-3">
-              <span className="num w-5 shrink-0 text-muted-foreground">{i + 1}.</span>
-              <span>{step}</span>
+            <li key={i} className="flex items-start gap-3">
+              <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-info-bg text-[13px] font-semibold text-info ring-1 ring-sky-200 dark:ring-sky-800" aria-hidden="true">
+                {i + 1}
+              </span>
+              <span className="pt-0.5">{step}</span>
             </li>
           ))}
         </ol>

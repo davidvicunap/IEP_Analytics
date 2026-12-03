@@ -15,13 +15,16 @@
 }
 
 /*
- * Brand: Stone. Ten steps, warm paper to warm ink; everything on screen is drawn from them.
- * The interface uses shadcn/ui's semantic variables (background, card, primary, muted…), set
- * here from the ramp, so shadcn components and our own read the same values. Ink (stone-900)
- * is the primary: the single most important action on a screen. Hairline borders define
- * structure; shadows only lift true overlays. Semantic colours only for status: green/red for
- * price direction and gains/losses, amber for warnings, blue for neutral data markers.
- * Every text token meets WCAG AA on background, card and muted.
+ * Brand palette, one role per ramp (cards 02, 04, 06 and 09 of 10):
+ *   Stone (surface)   paper, cards, hairlines.
+ *   Graphite (ink)    text and the primary action: one per screen. Dark mode is drawn on it.
+ *   Sky (info)        information, the data in charts, and the keyboard focus ring.
+ *   Sage (success)    gains, things that check out, things saved.
+ * Red (losses, errors) and amber (warnings) stay as they are until their cards arrive.
+ * The interface reads shadcn/ui's semantic variables (background, card, primary, muted…), set
+ * here from the ramps, so shadcn components and our own share them. Hairline borders define
+ * structure; shadows only lift true overlays. Every text token meets WCAG AA on background,
+ * card and muted (see the notes where a step is nudged to get there).
  */
 :root {
   --stone-50: #fbf6ed;
@@ -35,152 +38,192 @@
   --stone-800: #3d3a33;
   --stone-900: #27241d;
 
+  --graphite-50: #f8f7f4;
+  --graphite-100: #ecebe8;
+  --graphite-200: #d9d7d4;
+  --graphite-300: #bfbdbb;
+  --graphite-400: #a3a19f;
+  --graphite-500: #878683;
+  --graphite-600: #6d6c69;
+  --graphite-700: #535250;
+  --graphite-800: #3b3a38;
+  --graphite-900: #1f1e1c;
+
+  --sky-50: #f0f8fe;
+  --sky-100: #dbeefe;
+  --sky-200: #b5ddff;
+  --sky-300: #8ec4f1;
+  --sky-400: #6ba8d9;
+  --sky-500: #4c93c9;
+  --sky-600: #3071a1;
+  --sky-700: #1e5780;
+  --sky-800: #0a3e60;
+  --sky-900: #01263f;
+
+  --sage-50: #ebfde8;
+  --sage-100: #def2db;
+  --sage-200: #cadfc6;
+  --sage-300: #aec5ab;
+  --sage-400: #90aa8d;
+  --sage-500: #6e8a6a;
+  --sage-600: #5b7457;
+  --sage-700: #445941;
+  --sage-800: #2e402c;
+  --sage-900: #1a2818;
+
   --radius: 0.625rem;
 
   --background: var(--stone-50);
-  --foreground: var(--stone-900);
+  --foreground: var(--graphite-900);
   /* Raised surfaces sit a breath lighter than the page. */
   --card: #fffcf7;
-  --card-foreground: var(--stone-900);
+  --card-foreground: var(--graphite-900);
   --popover: #fffcf7;
-  --popover-foreground: var(--stone-900);
-  --primary: var(--stone-900);
+  --popover-foreground: var(--graphite-900);
+  --primary: var(--graphite-900);
   --primary-foreground: var(--stone-50);
-  --primary-hover: var(--stone-800);
+  --primary-hover: var(--graphite-800);
   --secondary: var(--stone-100);
-  --secondary-foreground: var(--stone-900);
+  --secondary-foreground: var(--graphite-900);
   --muted: var(--stone-100);
-  /* Between stone-600 and 700: stone-600 falls just short of AA on stone-100. */
-  --muted-foreground: #65615a;
+  /* Between graphite-600 and 700: graphite-600 is 4.4:1 on stone-100, just short of AA. */
+  --muted-foreground: #62615e;
   --accent: var(--stone-100);
-  --accent-foreground: var(--stone-900);
+  --accent-foreground: var(--graphite-900);
   --destructive: #b02a24;
   --border: var(--stone-200);
   --border-strong: var(--stone-300);
   --input: var(--stone-300);
-  --ring: var(--stone-700);
+  /* Focus is Sky, so it never looks like a selection (selection is ink). */
+  --ring: var(--sky-600);
 
-  --up: #14703b;
+  --up: var(--sage-700);
   --down: #b02a24;
   --warn: #845700;
-  --info: #0b6597;
-  --up-bg: #e6f1e6;
+  --info: var(--sky-700);
+  --up-bg: var(--sage-100);
   --down-bg: #f8e9e4;
   --warn-bg: #f8eed6;
-  --info-bg: #e5eef2;
+  --info-bg: var(--sky-50);
 
-  /* Charts. Categorical series: fixed order, validated for colour-vision deficiency (see TrendChart). */
-  --series-1: #2a78d6;
+  /* Charts. Categorical series: fixed order, validated for colour-vision deficiency. */
+  --series-1: var(--sky-600);
   --series-2: #eb6834;
   --series-3: #1baf7a;
   --series-4: #eda100;
   --series-5: #e87ba4;
   --series-6: #008300;
-  /* One measure over time (bars, sparklines): the ramp itself, the latest value in ink. */
-  --chart-1: var(--stone-800);
-  --chart-2: var(--stone-300);
-  --chart-3: var(--stone-500);
-  --chart-4: var(--stone-600);
-  --chart-5: var(--stone-200);
+  /* One measure over time (bars, sparklines, a single line): Sky, light to dark. */
+  --chart-1: var(--sky-600);
+  --chart-2: var(--sky-200);
+  --chart-3: var(--sky-400);
+  --chart-4: var(--sky-500);
+  --chart-5: var(--sky-100);
   --grid: var(--stone-100);
   --axis: var(--stone-300);
+  /* The data point at the end of the logo's line. */
+  --brand-dot: var(--sky-500);
 
   /* Only for layers that float above the page: menus, popovers, dialogs. */
-  --elev-pop: 0 12px 32px -12px rgba(39, 36, 29, 0.2), 0 2px 6px rgba(39, 36, 29, 0.06);
+  --elev-pop: 0 12px 32px -12px rgba(31, 30, 28, 0.2), 0 2px 6px rgba(31, 30, 28, 0.06);
   color-scheme: light;
 }
 
-/* Dark: the same ramp, inverted, on a ground a step deeper than stone-900. */
+/* Dark: drawn on Graphite, the ink ramp, with Sky and Sage a few steps lighter. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #1c1a15;
-    --foreground: var(--stone-100);
-    --card: #24211b;
-    --card-foreground: var(--stone-100);
-    --popover: #24211b;
-    --popover-foreground: var(--stone-100);
-    --primary: var(--stone-100);
-    --primary-foreground: var(--stone-900);
-    --primary-hover: var(--stone-50);
-    --secondary: #2f2c25;
-    --secondary-foreground: var(--stone-100);
-    --muted: #2f2c25;
-    --muted-foreground: var(--stone-400);
-    --accent: #2f2c25;
-    --accent-foreground: var(--stone-100);
+    --background: var(--graphite-900);
+    --foreground: var(--graphite-100);
+    --card: #272624;
+    --card-foreground: var(--graphite-100);
+    --popover: #272624;
+    --popover-foreground: var(--graphite-100);
+    --primary: var(--graphite-100);
+    --primary-foreground: var(--graphite-900);
+    --primary-hover: var(--graphite-50);
+    --secondary: #31302d;
+    --secondary-foreground: var(--graphite-100);
+    /* Muted text (graphite-400) needs a surface darker than graphite-800 to keep AA. */
+    --muted: #31302d;
+    --muted-foreground: var(--graphite-400);
+    --accent: #31302d;
+    --accent-foreground: var(--graphite-100);
     --destructive: #ff8078;
-    --border: var(--stone-800);
-    --border-strong: var(--stone-700);
-    --input: var(--stone-700);
-    --ring: var(--stone-400);
-    --up: #4cc98a;
+    --border: var(--graphite-800);
+    --border-strong: var(--graphite-700);
+    --input: var(--graphite-700);
+    --ring: var(--sky-400);
+    --up: var(--sage-300);
     --down: #ff8078;
     --warn: #e9be55;
-    --info: #74bde8;
-    --up-bg: #18291c;
+    --info: var(--sky-300);
+    --up-bg: var(--sage-900);
     --down-bg: #301c18;
     --warn-bg: #2c2414;
-    --info-bg: #17242a;
-    --series-1: #3987e5;
+    --info-bg: var(--sky-900);
+    --series-1: var(--sky-500);
     --series-2: #d95926;
     --series-3: #199e70;
     --series-4: #c98500;
     --series-5: #d55181;
     --series-6: #008300;
-    --chart-1: var(--stone-100);
-    --chart-2: var(--stone-700);
-    --chart-3: var(--stone-500);
-    --chart-4: var(--stone-400);
-    --chart-5: var(--stone-800);
-    --grid: #2f2c25;
-    --axis: var(--stone-800);
+    --chart-1: var(--sky-400);
+    --chart-2: var(--sky-800);
+    --chart-3: var(--sky-600);
+    --chart-4: var(--sky-500);
+    --chart-5: var(--sky-900);
+    --grid: #31302d;
+    --axis: var(--graphite-800);
+    --brand-dot: var(--sky-600);
     --elev-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --background: #1c1a15;
-  --foreground: var(--stone-100);
-  --card: #24211b;
-  --card-foreground: var(--stone-100);
-  --popover: #24211b;
-  --popover-foreground: var(--stone-100);
-  --primary: var(--stone-100);
-  --primary-foreground: var(--stone-900);
-  --primary-hover: var(--stone-50);
-  --secondary: #2f2c25;
-  --secondary-foreground: var(--stone-100);
-  --muted: #2f2c25;
-  --muted-foreground: var(--stone-400);
-  --accent: #2f2c25;
-  --accent-foreground: var(--stone-100);
+  --background: var(--graphite-900);
+  --foreground: var(--graphite-100);
+  --card: #272624;
+  --card-foreground: var(--graphite-100);
+  --popover: #272624;
+  --popover-foreground: var(--graphite-100);
+  --primary: var(--graphite-100);
+  --primary-foreground: var(--graphite-900);
+  --primary-hover: var(--graphite-50);
+  --secondary: #31302d;
+  --secondary-foreground: var(--graphite-100);
+  /* Muted text (graphite-400) needs a surface darker than graphite-800 to keep AA. */
+  --muted: #31302d;
+  --muted-foreground: var(--graphite-400);
+  --accent: #31302d;
+  --accent-foreground: var(--graphite-100);
   --destructive: #ff8078;
-  --border: var(--stone-800);
-  --border-strong: var(--stone-700);
-  --input: var(--stone-700);
-  --ring: var(--stone-400);
-  --up: #4cc98a;
+  --border: var(--graphite-800);
+  --border-strong: var(--graphite-700);
+  --input: var(--graphite-700);
+  --ring: var(--sky-400);
+  --up: var(--sage-300);
   --down: #ff8078;
   --warn: #e9be55;
-  --info: #74bde8;
-  --up-bg: #18291c;
+  --info: var(--sky-300);
+  --up-bg: var(--sage-900);
   --down-bg: #301c18;
   --warn-bg: #2c2414;
-  --info-bg: #17242a;
-  --series-1: #3987e5;
+  --info-bg: var(--sky-900);
+  --series-1: var(--sky-500);
   --series-2: #d95926;
   --series-3: #199e70;
   --series-4: #c98500;
   --series-5: #d55181;
   --series-6: #008300;
-  --chart-1: var(--stone-100);
-  --chart-2: var(--stone-700);
-  --chart-3: var(--stone-500);
-  --chart-4: var(--stone-400);
-  --chart-5: var(--stone-800);
-  --grid: #2f2c25;
-  --axis: var(--stone-800);
+  --chart-1: var(--sky-400);
+  --chart-2: var(--sky-800);
+  --chart-3: var(--sky-600);
+  --chart-4: var(--sky-500);
+  --chart-5: var(--sky-900);
+  --grid: #31302d;
+  --axis: var(--graphite-800);
+  --brand-dot: var(--sky-600);
   --elev-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
   color-scheme: dark;
 }
@@ -213,7 +256,7 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
-  /* The ramp itself, for the rare place that needs a step by name (bg-stone-200…). */
+  /* The ramps themselves, for the rare place that needs a step by name (bg-stone-200, text-sky-700…). */
   --color-stone-50: var(--stone-50);
   --color-stone-100: var(--stone-100);
   --color-stone-200: var(--stone-200);
@@ -224,6 +267,36 @@
   --color-stone-700: var(--stone-700);
   --color-stone-800: var(--stone-800);
   --color-stone-900: var(--stone-900);
+  --color-graphite-50: var(--graphite-50);
+  --color-graphite-100: var(--graphite-100);
+  --color-graphite-200: var(--graphite-200);
+  --color-graphite-300: var(--graphite-300);
+  --color-graphite-400: var(--graphite-400);
+  --color-graphite-500: var(--graphite-500);
+  --color-graphite-600: var(--graphite-600);
+  --color-graphite-700: var(--graphite-700);
+  --color-graphite-800: var(--graphite-800);
+  --color-graphite-900: var(--graphite-900);
+  --color-sky-50: var(--sky-50);
+  --color-sky-100: var(--sky-100);
+  --color-sky-200: var(--sky-200);
+  --color-sky-300: var(--sky-300);
+  --color-sky-400: var(--sky-400);
+  --color-sky-500: var(--sky-500);
+  --color-sky-600: var(--sky-600);
+  --color-sky-700: var(--sky-700);
+  --color-sky-800: var(--sky-800);
+  --color-sky-900: var(--sky-900);
+  --color-sage-50: var(--sage-50);
+  --color-sage-100: var(--sage-100);
+  --color-sage-200: var(--sage-200);
+  --color-sage-300: var(--sage-300);
+  --color-sage-400: var(--sage-400);
+  --color-sage-500: var(--sage-500);
+  --color-sage-600: var(--sage-600);
+  --color-sage-700: var(--sage-700);
+  --color-sage-800: var(--sage-800);
+  --color-sage-900: var(--sage-900);
 
   /* The app's own names, kept as aliases: bg-bg, bg-panel, bg-panel-2, border-line, text-fg. */
   --color-bg: var(--background);
@@ -244,6 +317,7 @@
   --color-info-bg: var(--info-bg);
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
 
   --shadow-pop: var(--elev-pop);
 
@@ -346,7 +420,7 @@
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--stone-400) 35%, transparent);
+  background: color-mix(in srgb, var(--sky-300) 40%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

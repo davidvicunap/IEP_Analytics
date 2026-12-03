@@ -638,6 +638,13 @@ const es = {
     rateLimited: "Demasiados intentos seguidos. Espera un momento y vuelve a probar.",
     rateLimitedWait: "Demasiados intentos seguidos. Podrás probar de nuevo en {n} segundos.",
     title: "Beta privada",
+    tagline: "Acciones de EE. UU., explicadas en palabras claras.",
+    pointsLabel: "Qué encontrarás",
+    points: [
+      "Diez años de estados financieros de la SEC, con cada cifra enlazada a su informe.",
+      "Tu tesis por escrito, con los precios que la confirman o la rompen. IEP los vigila y te avisa.",
+      "Cada número dice de dónde viene y cuándo se actualizó.",
+    ],
     text: "IEP está en beta privada. Ingresa tu código de invitación para entrar.",
     label: "Código de invitación",
     submit: "Entrar",

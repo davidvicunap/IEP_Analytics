@@ -637,6 +637,13 @@ const en: CoreDict = {
     rateLimited: "Too many attempts in a row. Wait a moment and try again.",
     rateLimitedWait: "Too many attempts in a row. You can try again in {n} seconds.",
     title: "Private beta",
+    tagline: "US stocks, explained in plain words.",
+    pointsLabel: "What you'll find",
+    points: [
+      "Ten years of SEC financial statements, every figure linked to its filing.",
+      "Your thesis in writing, with the prices that confirm or break it. IEP watches them and tells you.",
+      "Every number says where it comes from and when it was updated.",
+    ],
     text: "IEP is in private beta. Enter your invite code to get in.",
     label: "Invite code",
     submit: "Enter",

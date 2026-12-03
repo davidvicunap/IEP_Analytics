@@ -131,7 +131,7 @@ export default function Surface({
       onPointerUp={up}
       onPointerCancel={up}
       onKeyDown={keyDown}
-      className="relative h-full w-full touch-none overflow-hidden bg-bg outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+      className="relative h-full w-full touch-none overflow-hidden bg-bg outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       style={{
         backgroundImage: "radial-gradient(var(--border-strong) 1px, transparent 1.2px)",
         backgroundSize: `${step}px ${step}px`,

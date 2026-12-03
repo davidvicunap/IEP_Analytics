@@ -173,7 +173,7 @@ export function StatusMessage({
   className?: string;
 }) {
   const Icon = tone === "info" ? InfoIcon : AlertIcon;
-  const color = tone === "error" ? "text-down" : tone === "warn" ? "text-warn" : "text-muted-foreground";
+  const color = tone === "error" ? "text-down" : tone === "warn" ? "text-warn" : "text-info";
   return (
     <div role="status" className={`flex items-start gap-2 text-sm ${className}`}>
       <Icon size={18} className={`mt-0.5 ${color}`} />

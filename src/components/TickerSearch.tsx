@@ -169,7 +169,7 @@ export default function TickerSearch({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          className={`w-full rounded-lg border border-input bg-card pl-10 pr-11 placeholder:text-muted-foreground focus:border-ring outline-none focus-visible:outline-2 focus-visible:outline-primary ${
+          className={`w-full rounded-lg border border-input bg-card pl-10 pr-11 placeholder:text-muted-foreground focus:border-ring outline-none focus-visible:outline-2 focus-visible:outline-ring ${
             large ? "h-14 text-lg" : "h-11 text-base"
           }`}
         />

@@ -103,8 +103,8 @@ export function DirectionGlyph({ up, className = "" }: { up: boolean; className?
 }
 
 /**
- * The app mark, shared by the header and the beta gate: a rising line on an ink tile. It takes the
- * primary ink, so it reads stone-900 on paper in light mode and stone-100 on the dark surface.
+ * The app mark, shared by the header and the beta gate: a rising line on an ink tile, ending in a
+ * Sky data point. The tile takes the primary ink (Graphite-900 on paper, Graphite-100 in dark).
  * The installable icons (public/icon*.png, icon.svg) are the light version, fixed.
  */
 export function LogoMark({ size = 26 }: { size?: number }) {
@@ -112,7 +112,7 @@ export function LogoMark({ size = 26 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="shrink-0">
       <rect width="64" height="64" rx="14" fill="var(--primary)" />
       <path d="M15 42 L26 31 L35 38 L49 23" stroke="var(--primary-foreground)" strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="49" cy="23" r="4" fill="var(--primary-foreground)" />
+      <circle cx="49" cy="23" r="5" fill="var(--brand-dot)" stroke="var(--primary)" strokeWidth="2" />
     </svg>
   );
 }
