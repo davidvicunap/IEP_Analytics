@@ -10,8 +10,22 @@ export function fmtPrice(v: number | undefined, lang: Lang): string {
 export function fmtPct(v: number | undefined, lang: Lang, opts: { sign?: boolean; fraction?: boolean } = {}): string {
   if (v === undefined) return "—";
   const n = opts.fraction ? v * 100 : v;
-  const s = new Intl.NumberFormat(locale(lang), { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(n);
-  return `${opts.sign && n > 0 ? "+" : ""}${s}%`;
+  // A value that rounds to zero is shown as 0.00%, never "+0.00%" or "-0.00%".
+  const shown = Math.round(n * 100) === 0 ? 0 : n;
+  const s = new Intl.NumberFormat(locale(lang), { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(shown);
+  return `${opts.sign && shown > 0 ? "+" : ""}${s}%`;
+}
+
+/**
+ * Direction of a price change as it is shown (two decimals). It is flat, neither a gain nor a
+ * loss, only when the percentage and the dollar change (if given) both round to zero; a $20 move
+ * on a $700,000 share is 0.00% but still a move.
+ */
+export function changeDirection(pct: number, value?: number): "up" | "down" | "flat" {
+  const p = Math.round(pct * 100);
+  if (p !== 0) return p > 0 ? "up" : "down";
+  const cents = value === undefined ? 0 : Math.round(value * 100);
+  return cents > 0 ? "up" : cents < 0 ? "down" : "flat";
 }
 
 export function fmtNum(v: number | undefined, lang: Lang, digits = 2): string {
@@ -45,4 +59,10 @@ export function fmtDate(iso: string, lang: Lang): string {
   const d = new Date(iso.includes("T") || iso.includes(" ") ? iso.replace(" ", "T") : iso + "T00:00:00");
   if (Number.isNaN(d.getTime())) return iso;
   return new Intl.DateTimeFormat(locale(lang), { dateStyle: "medium" }).format(d);
+}
+
+/** Where a price sits between a low and a high, 0–100, clamped (a stale range can be passed). The middle when the range is empty. */
+export function rangePosition(low: number, high: number, price: number): number {
+  if (!(high > low)) return 50;
+  return Math.min(100, Math.max(0, ((price - low) / (high - low)) * 100));
 }

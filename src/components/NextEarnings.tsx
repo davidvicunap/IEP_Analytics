@@ -20,7 +20,7 @@ export default function NextEarnings({ symbol }: { symbol: string }) {
   const when = days <= 0 ? E.today : days === 1 ? E.tomorrow : fill(E.inDays, { n: days });
   const date = fmtDate(n.date, lang);
   return (
-    <p className="mt-2 flex items-start gap-1.5 text-xs text-muted" data-earnings={n.kind}>
+    <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground" data-earnings={n.kind}>
       <CalendarIcon size={14} className="mt-px" />
       <span>
         <span className="text-fg">{fill(n.kind === "listed" ? E.listed : E.estimated, { d: date })}</span> ({when})

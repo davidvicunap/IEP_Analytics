@@ -62,8 +62,17 @@ async function page({ width = 1280, height = 900, lang = "es", theme = "light", 
   return p;
 }
 async function axe(p) {
+  // Audit the settled page: text caught halfway through a fade (the pinned quote, 150 ms) reads as
+  // low contrast. Only CSS transitions are waited for; spinners and skeletons loop forever.
+  await p
+    .waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== "running"), null, { timeout: 2000 })
+    .catch(() => {});
   await p.addScriptTag({ content: axeSource });
-  const v = await p.evaluate(async () => (await window.axe.run()).violations.filter((x) => x.impact === "serious" || x.impact === "critical").map((x) => x.id));
+  // Each violation names its elements, so a failure says where to look.
+  const v = await p.evaluate(async () =>
+    (await window.axe.run()).violations
+      .filter((x) => x.impact === "serious" || x.impact === "critical")
+      .map((x) => `${x.id} (${x.nodes.map((n) => `${n.target.join(" ")}${n.any[0]?.data?.contrastRatio ? ` ${n.any[0].data.fgColor} on ${n.any[0].data.bgColor} = ${n.any[0].data.contrastRatio}` : ""}`).join("; ")})`));
   assert(v.length === 0, `axe serious/critical: ${v.join(", ")}`);
 }
 // The stock search (other selects on the page are comboboxes too).
@@ -268,7 +277,7 @@ await test("stock page: the thesis is the main action; its tab shows only the pl
   await p.goto(base + "/stock/AAPL");
   const main = p.getByTestId("thesis-button");
   await main.getByText("Write my thesis").waitFor();
-  assert((await main.getAttribute("class")).includes("bg-accent"), "the thesis button is the page's primary action");
+  assert((await main.getAttribute("class")).includes("bg-primary"), "the thesis button is the page's primary action");
   assert((await p.locator("#research-card").count()) === 0, "an empty thesis card on the overview");
   await main.click();
   await p.waitForURL(/tab=research/);

@@ -88,7 +88,7 @@ export default function CompsView({ symbol }: { symbol: string }) {
   if (state.status === "loading" && !onScreen) {
     return (
       <div className="space-y-3">
-        <p role="status" className="text-sm text-muted">{t.comps.loading}</p>
+        <p role="status" className="text-sm text-muted-foreground">{t.comps.loading}</p>
         <Skeleton className="h-6 w-56" />
         <Skeleton className="h-64" />
       </div>
@@ -121,7 +121,7 @@ export default function CompsView({ symbol }: { symbol: string }) {
       <div className="max-w-[72ch] space-y-1">
         <h2 className="section-title">{t.comps.title}</h2>
         <p className="text-sm leading-relaxed">{fill(t.comps.basis, { year: d.year })}</p>
-        <p className="text-[13px] text-muted">{d.suggested ? t.comps.suggested : t.comps.custom}</p>
+        <p className="text-[13px] text-muted-foreground">{d.suggested ? t.comps.suggested : t.comps.custom}</p>
       </div>
 
       <div>
@@ -133,7 +133,7 @@ export default function CompsView({ symbol }: { symbol: string }) {
                 type="button"
                 onClick={() => updatePeers(current.filter((x) => x !== s))}
                 aria-label={fill(t.comps.remove, { s })}
-                className="grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-panel-2 hover:text-fg sm:h-7 sm:w-7"
+                className="grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-7 sm:w-7"
               >
                 ×
               </button>
@@ -155,7 +155,7 @@ export default function CompsView({ symbol }: { symbol: string }) {
               onChange={(e) => setDraft(e.target.value)}
               placeholder={t.comps.addPlaceholder}
               autoComplete="off"
-              className="h-11 sm:h-9 w-44 rounded-lg border border-line bg-panel px-3 text-sm uppercase placeholder:normal-case placeholder:text-muted"
+              className="h-11 sm:h-9 w-44 rounded-lg border border-input bg-card px-3 text-sm uppercase placeholder:normal-case placeholder:text-muted-foreground"
             />
           </div>
           <button type="submit" disabled={current.length >= MAX} className={buttonClass("secondary", true)}>
@@ -167,19 +167,19 @@ export default function CompsView({ symbol }: { symbol: string }) {
             </button>
           )}
         </form>
-        {current.length >= MAX && <p className="mt-2 text-xs text-muted">{fill(t.comps.maxPeers, { n: MAX })}</p>}
+        {current.length >= MAX && <p className="mt-2 text-xs text-muted-foreground">{fill(t.comps.maxPeers, { n: MAX })}</p>}
         {d.unknown.length > 0 && <p className="mt-2 text-xs text-warn">{fill(t.comps.unknown, { list: d.unknown.join(", ") })}</p>}
       </div>
 
       <Panel bare>
         {rows.length === 0 ? (
-          <p className="text-sm text-muted">{t.comps.noPeers}</p>
+          <p className="text-sm text-muted-foreground">{t.comps.noPeers}</p>
         ) : (
           // Peers with a market value (the SEC's shares × a price, or one you typed); the rest below.
           <CompsTable target={target} rows={rows.filter((r) => r.marketCap !== null)} shown={shown} basis={basis} lang={lang} />
         )}
         <Unpriced symbols={d.unpriced} rows={rows} manual={manual} issue={d.marketCapsIssue} onManual={updateManual} />
-        <div className="mt-3 space-y-1 text-xs text-muted">
+        <div className="mt-3 space-y-1 text-xs text-muted-foreground">
           <p>{fill(t.comps.fewPeers, { min: MIN_PEERS })}</p>
           {diluted && <p>{t.comps.dilutedNote}</p>}
           {financial && <p>{t.comps.bankNote}</p>}
@@ -188,11 +188,11 @@ export default function CompsView({ symbol }: { symbol: string }) {
 
       <section aria-labelledby="comps-implied">
         <h3 id="comps-implied" className="section-title">{t.comps.impliedTitle}</h3>
-        <p className="mt-1 mb-3 max-w-[72ch] text-[13px] text-muted">
+        <p className="mt-1 mb-3 max-w-[72ch] text-[13px] text-muted-foreground">
           {fill(t.comps.impliedIntro, { price: fmtPrice(d.target.price, lang), min: MIN_PEERS })}
         </p>
         {implied.length === 0 ? (
-          <p className="text-sm text-muted">{fill(t.comps.noImplied, { min: MIN_PEERS })}</p>
+          <p className="text-sm text-muted-foreground">{fill(t.comps.noImplied, { min: MIN_PEERS })}</p>
         ) : (
           <Panel>
             <FootballField ranges={implied} price={d.target.price} lang={lang} />
@@ -229,18 +229,18 @@ function Unpriced({
   return (
     <div className="mt-3 border-t border-line pt-3 text-[13px]" data-testid="comps-unpriced">
       {missing.length > 0 && (
-        <p className="text-muted">{fill(missing.length === 1 ? t.comps.unpricedOne : t.comps.unpriced, { n: missing.length, list: missing.join(", ") })}</p>
+        <p className="text-muted-foreground">{fill(missing.length === 1 ? t.comps.unpricedOne : t.comps.unpriced, { n: missing.length, list: missing.join(", ") })}</p>
       )}
       {issue && missing.length > 0 && <IssueNote issue={issue} className="mt-1" />}
       <details className="mt-2">
         <summary className="link inline-flex min-h-11 cursor-pointer items-center sm:min-h-0">{t.comps.typeValues}</summary>
-        <p className="mt-2 max-w-[64ch] text-xs text-muted">{t.comps.typeIntro}</p>
+        <p className="mt-2 max-w-[64ch] text-xs text-muted-foreground">{t.comps.typeIntro}</p>
         <ul className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
           {symbols.map((s) => (
             <li key={s} className="flex items-center justify-between gap-3">
               <span className="min-w-0">
                 <span className="font-medium">{s}</span>
-                <span className="block truncate text-[11px] text-muted">{nameOf(s)}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">{nameOf(s)}</span>
               </span>
               <div className="w-28 shrink-0">
                 <NumberField
@@ -302,20 +302,20 @@ function CompsTable({
       <tr key={r.symbol} className={isTarget ? "bg-panel-2" : ""}>
         <th scope="row" className={`${sticky} border-t border-line py-2 ${isTarget ? "bg-panel-2" : surface}`}>
           <span className="font-medium">{r.symbol}</span>
-          {isTarget && <span className="ml-1 text-[11px] text-muted">({t.comps.thisCompany})</span>}
-          <span className="block w-36 truncate text-[11px] font-normal text-muted" title={r.name}>{r.name}</span>
+          {isTarget && <span className="ml-1 text-[11px] text-muted-foreground">({t.comps.thisCompany})</span>}
+          <span className="block w-36 truncate text-[11px] font-normal text-muted-foreground" title={r.name}>{r.name}</span>
           {!r.inputs && <span className="block text-[11px] font-normal text-warn">{t.comps.noData}</span>}
         </th>
         <td className="border-t border-line px-2 py-2 text-right align-top">
           {isTarget || r.marketCapSource === "sec" ? (
             <span title={capTitle(b)} className={b ? "cursor-help underline decoration-line-strong decoration-dotted underline-offset-4" : ""}>
               {money(r.marketCap)}
-              {b?.sharesSource === "diluted" && <span className="text-muted">*</span>}
+              {b?.sharesSource === "diluted" && <span className="text-muted-foreground">*</span>}
             </span>
           ) : (
             <>
               {money(r.marketCap)}
-              <span className="block text-[11px] text-muted">{t.comps.manual}</span>
+              <span className="block text-[11px] text-muted-foreground">{t.comps.manual}</span>
             </>
           )}
         </td>
@@ -330,7 +330,7 @@ function CompsTable({
   };
 
   const summary = (label: string, cell: (m: CompsMultiple) => React.ReactNode, first = false) => (
-    <tr className={first ? "font-semibold" : "text-muted"}>
+    <tr className={first ? "font-semibold" : "text-muted-foreground"}>
       <th scope="row" className={`${sticky} ${surface} py-2 font-medium ${first ? "border-t border-line-strong" : "border-t border-line"}`}>{label}</th>
       <td className={first ? "border-t border-line-strong" : "border-t border-line"} />
       {ev && <td className={first ? "border-t border-line-strong" : "border-t border-line"} />}
@@ -347,7 +347,7 @@ function CompsTable({
       <table className="num w-max min-w-full border-separate border-spacing-0 text-[13px]">
         <caption className="sr-only">{t.comps.title}</caption>
         <thead>
-          <tr className="text-xs text-muted">
+          <tr className="text-xs text-muted-foreground">
             <th scope="col" className={`${sticky} ${surface} pb-2 font-normal`}>{cols.company}</th>
             <th scope="col" className="px-2 pb-2 text-right font-normal">{cols.marketCap}</th>
             {ev && <th scope="col" className="px-2 pb-2 text-right font-normal">{cols.ev}</th>}
@@ -384,7 +384,7 @@ function FootballField({ ranges, price, lang }: { ranges: ReturnType<typeof impl
       <table className="num w-full min-w-[36rem] text-sm">
         <caption className="sr-only">{t.comps.impliedTitle}</caption>
         <thead>
-          <tr className="text-xs text-muted">
+          <tr className="text-xs text-muted-foreground">
             <th scope="col" className="py-1 pl-4 text-left font-normal">{t.comps.impliedCols.multiple}</th>
             <th scope="col" className="w-2/5"><span className="sr-only">{t.comps.impliedTitle}</span></th>
             <th scope="col" className="px-2 text-right font-normal">{t.comps.impliedCols.low}</th>
@@ -402,8 +402,8 @@ function FootballField({ ranges, price, lang }: { ranges: ReturnType<typeof impl
                 <td className="px-2">
                   <div className="relative h-4" aria-hidden="true">
                     <div className="absolute left-0 right-0 top-1.5 h-1 rounded bg-panel-2" />
-                    {!flat && <div className="absolute top-0.5 h-3 rounded bg-series-1/35" style={{ left: x(r.low), width: `calc(${x(r.high)} - ${x(r.low)})` }} />}
-                    <div className="absolute top-0 h-4 w-1 rounded bg-series-1" style={{ left: `calc(${x(r.mid)} - 2px)` }} />
+                    {!flat && <div className="absolute top-0.5 h-3 rounded bg-chart-1/35" style={{ left: x(r.low), width: `calc(${x(r.high)} - ${x(r.low)})` }} />}
+                    <div className="absolute top-0 h-4 w-1 rounded bg-chart-1" style={{ left: `calc(${x(r.mid)} - 2px)` }} />
                     <div className="absolute -top-1 h-6 w-px bg-fg" style={{ left: x(price) }} />
                   </div>
                 </td>

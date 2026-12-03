@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { fill, useI18n } from "@/lib/i18n";
-import { fmtAsOf, fmtPct, fmtPrice } from "@/lib/format";
+import { changeDirection, fmtAsOf, fmtPct, fmtPrice } from "@/lib/format";
 import type { Level } from "@/lib/scoring";
 import { isRetryable, type ViewIssue } from "@/lib/resource";
 import type { DataSource } from "@/lib/types";
 import { track } from "@/lib/track";
 import { useWatchlist, WATCHLIST_LIMIT } from "@/lib/watchlist";
-import { AlertIcon, ClockIcon, CloseIcon, DirectionGlyph, InfoIcon, StarIcon } from "./icons";
+import { cn } from "@/lib/utils";
+import { AlertIcon, ClockIcon, CloseIcon, DirectionGlyph, InfoIcon, StarIcon } from "../icons";
+import { buttonVariants } from "./button";
+import { Skeleton as SkeletonBlock } from "./skeleton";
 
 // ---- Layout -----------------------------------------------------------------------------
 
@@ -43,7 +46,7 @@ export function Panel({
       <section className={className}>
         {(action || description) && (
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            {description ? <p className="max-w-[68ch] text-[13px] leading-relaxed text-muted">{description}</p> : <span />}
+            {description ? <p className="max-w-[68ch] text-[13px] leading-relaxed text-muted-foreground">{description}</p> : <span />}
             {action}
           </div>
         )}
@@ -52,7 +55,7 @@ export function Panel({
     );
   }
   return (
-    <section id={id} className={`${bare ? "" : "rounded-lg border border-line bg-panel p-5 sm:p-6"} ${className}`} aria-labelledby={title && id ? `${id}-title` : undefined}>
+    <section id={id} className={cn(!bare && "rounded-xl border border-border bg-card p-5 sm:p-6", className)} aria-labelledby={title && id ? `${id}-title` : undefined}>
       {title && (
         <div className={bare ? "mb-3" : "mb-5"}>
           <div className="flex items-center justify-between gap-3 min-h-6">
@@ -61,7 +64,7 @@ export function Panel({
             </h2>
             {action}
           </div>
-          {description && <p className="mt-0.5 max-w-[68ch] text-[13px] leading-relaxed text-muted">{description}</p>}
+          {description && <p className="mt-0.5 max-w-[68ch] text-[13px] leading-relaxed text-muted-foreground">{description}</p>}
         </div>
       )}
       {children}
@@ -72,17 +75,28 @@ export function Panel({
 // ---- Controls ---------------------------------------------------------------------------
 
 type Variant = "primary" | "secondary" | "ghost";
-const VARIANT: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg border-accent hover:bg-accent-hover hover:border-accent-hover",
-  secondary: "bg-panel text-fg border-line-strong hover:bg-panel-2",
-  ghost: "bg-transparent text-fg border-transparent hover:bg-panel-2",
-};
+// The app's three button roles on shadcn's variants: primary is the stone-900 ink fill (one per
+// screen), secondary a hairline outline on the card surface, ghost text only.
+const VARIANT = {
+  primary: { variant: "default", extra: "hover:bg-primary-hover" },
+  secondary: { variant: "outline", extra: "border-border-strong bg-card hover:bg-muted dark:border-border-strong dark:bg-card dark:hover:bg-muted" },
+  ghost: { variant: "ghost", extra: "" },
+} as const;
 
-/** 44 px tall by default (comfortable touch target); `compact` is for dense desktop toolbars only. */
+/**
+ * 44 px tall by default (comfortable touch target); `compact` is for dense desktop toolbars only.
+ * `extra` classes win over the defaults (tailwind-merge), so callers can resize or restyle.
+ */
 export function buttonClass(variant: Variant = "secondary", compact = false, extra = "") {
-  return `inline-flex items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
-    compact ? "h-11 sm:h-9 px-3" : "h-11 px-4"
-  } ${VARIANT[variant]} ${extra}`;
+  const v = VARIANT[variant];
+  return cn(
+    buttonVariants({ variant: v.variant }),
+    // Buttons may wrap and shrink in tight rows (320 px phones) and explain themselves when disabled.
+    "shrink gap-2 whitespace-normal disabled:pointer-events-auto disabled:cursor-not-allowed",
+    compact ? "h-11 px-3 sm:h-9" : "h-11 px-4",
+    v.extra,
+    extra,
+  );
 }
 
 /**
@@ -103,7 +117,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="group" aria-label={label} className={`${/\b(hidden|flex|grid|block)\b/.test(className) ? "" : "inline-flex "}rounded-lg border border-line bg-panel-2 p-0.5 ${className}`}>
+    <div role="group" aria-label={label} className={cn("inline-flex rounded-lg bg-muted p-0.5", className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -111,9 +125,10 @@ export function Segmented<T extends string>({
           aria-pressed={value === o.value}
           title={o.title}
           onClick={() => onChange(o.value)}
-          className={`h-11 sm:h-8 min-w-11 sm:min-w-9 px-3 rounded-md text-[13px] font-medium transition-colors ${
-            value === o.value ? "bg-panel text-fg shadow-[0_1px_2px_rgb(0_0_0/0.08)] ring-1 ring-line" : "text-muted hover:text-fg"
-          }`}
+          className={cn(
+            "h-11 min-w-11 rounded-md px-3 text-[13px] font-medium transition-colors sm:h-8 sm:min-w-9",
+            value === o.value ? "bg-card text-foreground ring-1 ring-border-strong" : "text-muted-foreground hover:text-foreground",
+          )}
         >
           {o.label}
         </button>
@@ -126,7 +141,7 @@ export function Segmented<T extends string>({
 
 type Tone = "neutral" | "info" | "good" | "warn" | "bad";
 const TONE: Record<Tone, string> = {
-  neutral: "bg-panel-2 text-muted",
+  neutral: "bg-muted text-muted-foreground",
   info: "bg-info-bg text-info",
   good: "bg-up-bg text-up",
   warn: "bg-warn-bg text-warn",
@@ -134,11 +149,15 @@ const TONE: Record<Tone, string> = {
 };
 
 export function Badge({ tone = "neutral", children, className = "" }: { tone?: Tone; children: React.ReactNode; className?: string }) {
-  return <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${TONE[tone]} ${className}`}>{children}</span>;
+  return (
+    <span className={cn("inline-flex h-5 w-fit shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium whitespace-nowrap [&>svg]:size-3", TONE[tone], className)}>
+      {children}
+    </span>
+  );
 }
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`rounded-md bg-panel-2 animate-pulse motion-reduce:animate-none ${className}`} aria-hidden="true" />;
+  return <SkeletonBlock className={cn("motion-reduce:animate-none", className)} aria-hidden="true" />;
 }
 
 /** A message about the state of a section. Polite live region so changes are announced. */
@@ -154,12 +173,12 @@ export function StatusMessage({
   className?: string;
 }) {
   const Icon = tone === "info" ? InfoIcon : AlertIcon;
-  const color = tone === "error" ? "text-down" : tone === "warn" ? "text-warn" : "text-muted";
+  const color = tone === "error" ? "text-down" : tone === "warn" ? "text-warn" : "text-info";
   return (
     <div role="status" className={`flex items-start gap-2 text-sm ${className}`}>
       <Icon size={18} className={`mt-0.5 ${color}`} />
       <div className="min-w-0 flex-1">
-        <p className="text-muted">{children}</p>
+        <p className="text-muted-foreground">{children}</p>
         {action && <div className="mt-2">{action}</div>}
       </div>
     </div>
@@ -168,9 +187,9 @@ export function StatusMessage({
 
 export function EmptyState({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="rounded-lg bg-panel-2 px-4 py-6 text-center">
+    <div className="rounded-xl border border-dashed border-border-strong px-4 py-8 text-center">
       <p className="font-medium">{title}</p>
-      {children && <div className="mt-1 text-sm text-muted">{children}</div>}
+      {children && <div className="mt-1 text-sm text-muted-foreground">{children}</div>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );
@@ -205,15 +224,21 @@ export function IssueNote({ issue, onRetry, className = "" }: { issue: ViewIssue
 
 // ---- Prices -----------------------------------------------------------------------------
 
-/** Price change with sign, arrow and color: the meaning never depends on color alone. */
+/**
+ * Price change with sign, arrow and color: the meaning never depends on color alone. A change
+ * that rounds to zero (0.00% and $0.00) is flat: no arrow, no sign, muted ink, so it never reads
+ * as a gain or a loss.
+ */
 export function Change({ value, pct, className = "", pill = false }: { value?: number; pct: number; className?: string; pill?: boolean }) {
   const { lang } = useI18n();
-  const up = pct >= 0;
-  const abs = value !== undefined ? `${value > 0 ? "+" : value < 0 ? "−" : ""}${fmtPrice(Math.abs(value), lang).replace(/^\$/, "")} ` : "";
-  const tone = `${up ? "text-up" : "text-down"}${pill ? " justify-end" : ""}`;
+  const dir = changeDirection(pct, value);
+  // Sign from the cents shown, so a tiny move never reads "−0.00".
+  const cents = value === undefined ? 0 : Math.round(value * 100);
+  const abs = value !== undefined ? `${cents > 0 ? "+" : cents < 0 ? "−" : ""}${fmtPrice(Math.abs(value), lang).replace(/^\$/, "")} ` : "";
+  const tone = `${dir === "up" ? "text-up" : dir === "down" ? "text-down" : "text-muted-foreground"}${pill ? " justify-end" : ""}`;
   return (
     <span className={`num inline-flex items-center gap-1 whitespace-nowrap font-medium ${tone} ${className}`}>
-      <DirectionGlyph up={up} />
+      {dir !== "flat" && <DirectionGlyph up={dir === "up"} />}
       {abs}
       {value !== undefined ? `(${fmtPct(pct, lang, { sign: true }).replace("-", "−")})` : fmtPct(pct, lang, { sign: true }).replace("-", "−")}
     </span>
@@ -234,7 +259,7 @@ export function Provenance({
 }) {
   const { t, lang } = useI18n();
   return (
-    <p className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted ${className}`}>
+    <p className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground ${className}`}>
       <span>
         {t.data.source}: {source === "DEMO" ? t.data.demoSource : "Financial Modeling Prep"}
       </span>
@@ -260,10 +285,10 @@ export function Provenance({
 
 // Calm by default: only a level that needs attention gets full-strength text.
 const LEVEL_TEXT: Record<Level, string> = {
-  good: "text-muted",
-  ok: "text-muted",
+  good: "text-muted-foreground",
+  ok: "text-muted-foreground",
   bad: "text-fg",
-  neutral: "text-muted",
+  neutral: "text-muted-foreground",
 };
 const LEVEL_DOT: Record<Level, string> = { good: "bg-up", ok: "bg-warn", bad: "bg-down", neutral: "bg-info" };
 
@@ -290,7 +315,7 @@ export function LevelMark({ level, className = "" }: { level: Level; className?:
 export function SourceNote({ source, asOf, how, className = "" }: { source: React.ReactNode; asOf?: string; how?: React.ReactNode; className?: string }) {
   const { t, lang } = useI18n();
   return (
-    <div className={`text-xs leading-relaxed text-muted ${className}`}>
+    <div className={`text-xs leading-relaxed text-muted-foreground ${className}`}>
       <p className="max-w-[80ch]">
         {source}
         {asOf && (
@@ -317,10 +342,10 @@ export function Explain({ children, label, className = "mt-2" }: { children: Rea
   const { t } = useI18n();
   return (
     <details className={`group text-sm ${className}`}>
-      <summary className="cursor-pointer select-none text-muted hover:text-fg text-xs inline-flex items-center gap-1 min-h-7 rounded underline decoration-dotted decoration-line-strong underline-offset-4">
+      <summary className="cursor-pointer select-none text-muted-foreground hover:text-fg text-xs inline-flex items-center gap-1 min-h-7 rounded underline decoration-dotted decoration-line-strong underline-offset-4">
         {label ?? t.chart.whatIs}
       </summary>
-      <div className="mt-1.5 text-[13px] text-muted leading-relaxed">{children}</div>
+      <div className="mt-1.5 text-[13px] text-muted-foreground leading-relaxed">{children}</div>
     </details>
   );
 }
@@ -351,9 +376,9 @@ export function WatchButton({ symbol, className = "", inHeader = false }: { symb
       type="button"
       onClick={click}
       aria-pressed={on}
-      className={`${buttonClass("secondary", inHeader)} ${on ? "bg-panel-2" : ""} ${className}`}
+      className={buttonClass("secondary", inHeader, cn(on && "bg-muted", className))}
     >
-      <StarIcon filled={on} size={18} className={on ? "text-fg" : "text-muted"} />
+      <StarIcon filled={on} size={18} className={on ? "text-fg" : "text-muted-foreground"} />
       <span className={inHeader ? "max-sm:sr-only" : ""}>{on ? t.stock.removeWatch : t.stock.addWatch}</span>
     </button>
   );
@@ -414,7 +439,7 @@ function ToastView({ item, closeLabel }: { item: ToastItem; closeLabel: string }
   }, [item, paused]);
   return (
     <div
-      className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-lg border border-line bg-panel px-4 py-2 shadow-pop"
+      className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-border bg-popover px-4 py-2 text-popover-foreground shadow-pop"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -424,7 +449,7 @@ function ToastView({ item, closeLabel }: { item: ToastItem; closeLabel: string }
       {item.action && (
         <button
           type="button"
-          className="h-11 px-2 text-sm font-semibold text-accent"
+          className="h-11 px-2 text-sm font-semibold underline decoration-border-strong underline-offset-4 hover:decoration-foreground"
           onClick={() => {
             item.action!.run();
             dismiss(item.id);
@@ -434,11 +459,11 @@ function ToastView({ item, closeLabel }: { item: ToastItem; closeLabel: string }
         </button>
       )}
       {item.link && (
-        <Link href={item.link.href} className="h-11 inline-flex items-center px-2 text-sm font-semibold text-accent" onClick={() => dismiss(item.id)}>
+        <Link href={item.link.href} className="inline-flex h-11 items-center px-2 text-sm font-semibold underline decoration-border-strong underline-offset-4 hover:decoration-foreground" onClick={() => dismiss(item.id)}>
           {item.link.label}
         </Link>
       )}
-      <button type="button" aria-label={closeLabel} className="grid h-11 w-11 -mr-2 place-items-center text-muted hover:text-fg" onClick={() => dismiss(item.id)}>
+      <button type="button" aria-label={closeLabel} className="grid h-11 w-11 -mr-2 place-items-center text-muted-foreground hover:text-fg" onClick={() => dismiss(item.id)}>
         <CloseIcon size={18} />
       </button>
     </div>

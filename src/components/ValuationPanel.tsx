@@ -32,7 +32,7 @@ export default function ValuationPanel({ symbol, view, onView: setView }: { symb
       {view === "history" &&
         (state.status === "loading" ? (
           <Panel>
-            <p role="status" className="text-sm text-muted">{t.valuation.loading}</p>
+            <p role="status" className="text-sm text-muted-foreground">{t.valuation.loading}</p>
             <div className="mt-3 h-64 rounded-lg bg-panel-2 animate-pulse" aria-hidden="true" />
           </Panel>
         ) : state.status === "error" ? (
@@ -44,7 +44,7 @@ export default function ValuationPanel({ symbol, view, onView: setView }: { symb
         ))}
 
       {state.status === "ok" && view === "history" && (
-        <p className="text-xs text-muted">{fill(t.valuation.sources, { time: fmtAsOf(state.data.quoteAt, lang) })}</p>
+        <p className="text-xs text-muted-foreground">{fill(t.valuation.sources, { time: fmtAsOf(state.data.quoteAt, lang) })}</p>
       )}
     </div>
   );

@@ -22,7 +22,7 @@ function fmtValue(k: QuarterMetric, v: number | null, lang: Lang) {
 
 function Delta({ k, v, lang }: { k: QuarterMetric; v: number | null; lang: Lang }) {
   const { t } = useI18n();
-  if (v === null) return <span className="text-muted">—</span>;
+  if (v === null) return <span className="text-muted-foreground">—</span>;
   const sign = v > 0 ? "+" : v < 0 ? "−" : "";
   const n = fmtNum(Math.abs(v) * 100, lang, 1);
   return <span className={v > 0 ? "text-up" : v < 0 ? "text-down" : ""}>{IS_MARGIN.has(k) ? fill(t.quarter.pts, { v: `${sign}${n}` }) : `${sign}${n}%`}</span>;
@@ -65,7 +65,7 @@ export default function QuarterCard({ symbol }: { symbol: string }) {
       <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={Q.title}>
         <table className="num w-full text-[13px] sm:text-sm">
           <thead>
-            <tr className="text-xs text-muted border-b border-line">
+            <tr className="text-xs text-muted-foreground border-b border-line">
               <th scope="col" className="py-1.5 pr-3 text-left align-bottom font-normal">{Q.cols.metric}</th>
               <th scope="col" className="py-1.5 px-2 text-right align-bottom font-normal">{Q.cols.now}</th>
               {cols.map((c) => (
@@ -108,7 +108,7 @@ export default function QuarterCard({ symbol }: { symbol: string }) {
           </a>
         )}
       </div>
-      <p className="mt-2 text-xs text-muted leading-relaxed">{Q.note}</p>
+      <p className="mt-2 text-xs text-muted-foreground leading-relaxed">{Q.note}</p>
     </Panel>
   );
 }

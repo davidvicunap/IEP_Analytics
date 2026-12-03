@@ -141,7 +141,7 @@ export function writeScreen(s: Screen): string {
 }
 
 export function passes(row: ScreenRow, s: Screen): boolean {
-  if (s.size !== "all" && (row.rank === null || row.rank > Number(s.size))) return false;
+  if (s.size !== "all" && (row.rank === null || row.rank >= Number(s.size))) return false; // rank is 0-based: the top 100 are 0–99
   if (s.division && divisionOf(row.sic) !== s.division) return false;
   if (s.industry && !(row.industry ?? "").toLowerCase().includes(s.industry.toLowerCase())) return false;
   for (const k of SCREEN_RATIOS) {

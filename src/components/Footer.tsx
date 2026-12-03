@@ -6,7 +6,7 @@ import { useI18n } from "@/lib/i18n";
 export default function Footer() {
   const { t } = useI18n();
   return (
-    <footer className="border-t border-line text-xs text-muted px-4 py-5 mb-16 md:mb-0">
+    <footer className="border-t border-line text-xs text-muted-foreground px-4 py-5 mb-16 md:mb-0">
       <div className="max-w-7xl mx-auto sm:px-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
         <p>
           {t.app.disclaimer}{" "}

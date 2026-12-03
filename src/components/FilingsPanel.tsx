@@ -45,7 +45,7 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
   if (!current) {
     return (
       <Panel title={t.filings.title}>
-        <p role="status" className="text-sm text-muted">{t.filings.loading}</p>
+        <p role="status" className="text-sm text-muted-foreground">{t.filings.loading}</p>
         <div className="mt-3 h-64 rounded-lg bg-panel-2 animate-pulse" aria-hidden="true" />
       </Panel>
     );
@@ -54,7 +54,7 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
   const loadingOlder = state.status === "loading";
   const visible = filtered.slice(0, shown);
   const chip = (on: boolean) =>
-    `h-8 px-3 rounded-full text-[13px] font-medium border ${on ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted hover:text-fg hover:bg-panel-2"}`;
+    `h-8 px-3 rounded-full text-[13px] font-medium border ${on ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted-foreground hover:text-fg hover:bg-panel-2"}`;
 
   return (
     <div className="space-y-4">
@@ -73,28 +73,28 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor="filings-search" className="text-[11px] text-muted">{t.filings.search}</label>
+            <label htmlFor="filings-search" className="text-[11px] text-muted-foreground">{t.filings.search}</label>
             <input
               id="filings-search"
               value={query}
               onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }}
               placeholder={t.filings.searchPlaceholder}
-              className="h-9 w-64 max-w-full rounded-md border border-line bg-panel px-2 text-sm"
+              className="h-9 w-64 max-w-full rounded-lg border border-input bg-card px-2 text-sm"
             />
           </div>
-          <p className="text-xs text-muted" role="status">{fill(t.filings.count, { n: filtered.length })}</p>
+          <p className="text-xs text-muted-foreground" role="status">{fill(t.filings.count, { n: filtered.length })}</p>
         </div>
       </Panel>
 
       <Panel>
         {visible.length === 0 ? (
-          <p className="text-sm text-muted">{t.filings.none}</p>
+          <p className="text-sm text-muted-foreground">{t.filings.none}</p>
         ) : (
           <div className="relative overflow-x-auto -mx-4" tabIndex={0} aria-label={t.filings.title}>
             <table className="text-sm w-full min-w-[44rem]">
               <caption className="sr-only">{t.filings.title}</caption>
               <thead>
-                <tr className="text-xs text-muted">
+                <tr className="text-xs text-muted-foreground">
                   <th scope="col" className="text-left font-normal pl-4 py-1">{t.filings.cols.date}</th>
                   <th scope="col" className="text-left font-normal">{t.filings.cols.form}</th>
                   <th scope="col" className="text-left font-normal">{t.filings.cols.what}</th>
@@ -112,25 +112,25 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
                     <td className="py-2 pr-3">
                       {label(f)}
                       {f.items.length > 0 && (
-                        <span className="block text-[11px] text-muted">{f.items.map((i) => t.filings.items[i] ?? i).join(" · ")}</span>
+                        <span className="block text-[11px] text-muted-foreground">{f.items.map((i) => t.filings.items[i] ?? i).join(" · ")}</span>
                       )}
                     </td>
-                    <td className="num py-2 whitespace-nowrap text-muted">{f.reportDate ? fmtDate(f.reportDate, lang) : "—"}</td>
+                    <td className="num py-2 whitespace-nowrap text-muted-foreground">{f.reportDate ? fmtDate(f.reportDate, lang) : "—"}</td>
                     <td className="py-2 pr-4 text-right whitespace-nowrap">
                       {f.form === "10-K" && (
                         <>
                           <Link className="link font-medium" href={`/stock/${encodeURIComponent(symbol)}/report?accn=${encodeURIComponent(f.accn)}`} title={t.filings.readTitle}>
                             {t.filings.read}
                           </Link>
-                          <span className="text-muted"> · </span>
+                          <span className="text-muted-foreground"> · </span>
                         </>
                       )}
                       <a className="link" href={filingDocUrl(cik, f)} target="_blank" rel="noopener noreferrer">{t.filings.doc}</a>
-                      <span className="text-muted"> · </span>
+                      <span className="text-muted-foreground"> · </span>
                       <a className="link" href={filingIndexUrl(cik, f.accn)} target="_blank" rel="noopener noreferrer">{t.filings.index}</a>
                       {f.inlineXbrl && (
                         <>
-                          <span className="text-muted"> · </span>
+                          <span className="text-muted-foreground"> · </span>
                           <a className="link" href={xbrlViewerUrl(cik, f)} target="_blank" rel="noopener noreferrer" title={t.filings.xbrlTitle}>
                             {t.filings.xbrl}
                           </a>
@@ -162,7 +162,7 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
           )}
         </div>
       </Panel>
-      <p className="text-[11px] text-muted">{t.filings.source}</p>
+      <p className="text-[11px] text-muted-foreground">{t.filings.source}</p>
     </div>
   );
 }

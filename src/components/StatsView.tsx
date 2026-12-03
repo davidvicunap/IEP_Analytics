@@ -15,7 +15,7 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
         <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{S.title}</h1>
-        <p className="mt-1 text-[15px] text-muted">{S.intro}</p>
+        <p className="mt-1 text-[15px] text-muted-foreground">{S.intro}</p>
       </div>
       <Usage fmp={fmp} />
       {!data ? (
@@ -36,7 +36,7 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
                 ] as const
               ).map(([k, v]) => (
                 <div key={k}>
-                  <dt className="text-xs text-muted">{k}</dt>
+                  <dt className="text-xs text-muted-foreground">{k}</dt>
                   <dd className="text-2xl font-semibold">{v}</dd>
                 </div>
               ))}
@@ -54,9 +54,9 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
                       <span className="num font-semibold">{n}</span>
                     </div>
                     <div className="mt-1 h-2 rounded-full bg-panel-2" aria-hidden="true">
-                      <div className="h-2 rounded-full bg-[var(--series-1)]" style={{ width: `${data.people ? (n / data.people) * 100 : 0}%` }} />
+                      <div className="h-2 rounded-full bg-chart-1" style={{ width: `${data.people ? (n / data.people) * 100 : 0}%` }} />
                     </div>
-                    {i > 0 && <p className="mt-0.5 text-xs text-muted">{fill(S.ofPrev, { p: pct(n, prev) })}</p>}
+                    {i > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{fill(S.ofPrev, { p: pct(n, prev) })}</p>}
                   </li>
                 );
               })}
@@ -74,9 +74,9 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
                       <span className="num font-semibold">{n}</span>
                     </div>
                     <div className="mt-1 h-2 rounded-full bg-panel-2" aria-hidden="true">
-                      <div className="h-2 rounded-full bg-[var(--series-1)]" style={{ width: `${data.people ? (n / data.people) * 100 : 0}%` }} />
+                      <div className="h-2 rounded-full bg-chart-1" style={{ width: `${data.people ? (n / data.people) * 100 : 0}%` }} />
                     </div>
-                    {i > 0 && <p className="mt-0.5 text-xs text-muted">{fill(S.ofPrev, { p: pct(n, prev) })}</p>}
+                    {i > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{fill(S.ofPrev, { p: pct(n, prev) })}</p>}
                   </li>
                 );
               })}
@@ -84,7 +84,7 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
           </Panel>
           <Panel title={S.week2} id="week2">
             <p className="num text-2xl font-semibold">{fill(S.week2Value, { r: data.week2.returned, e: data.week2.eligible })}</p>
-            <p className="mt-1 text-xs text-muted">{S.week2Note}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{S.week2Note}</p>
           </Panel>
         </>
       )}
@@ -99,19 +99,19 @@ function Usage({ fmp }: { fmp: ProviderUsage | null }) {
   return (
     <Panel title={U.title} id="fmp-usage">
       {!fmp ? (
-        <p className="text-sm text-muted">{U.unavailable}</p>
+        <p className="text-sm text-muted-foreground">{U.unavailable}</p>
       ) : (
         <>
           <p className="num text-sm" data-testid="fmp-calls">
             {fill(U.line, { n: fmtNum(fmp.calls, lang, 0), l: fmtNum(fmp.limit, lang, 0) })}
           </p>
           {fmp.byEndpoint.length === 0 ? (
-            <p className="mt-2 text-sm text-muted">{U.none}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{U.none}</p>
           ) : (
             <table className="num mt-3 w-full max-w-md text-sm">
               <caption className="sr-only">{U.title}</caption>
               <thead>
-                <tr className="text-xs text-muted">
+                <tr className="text-xs text-muted-foreground">
                   <th scope="col" className="pb-1.5 text-left font-normal">{U.endpoint}</th>
                   <th scope="col" className="pb-1.5 text-right font-normal">{U.calls}</th>
                 </tr>
@@ -126,7 +126,7 @@ function Usage({ fmp }: { fmp: ProviderUsage | null }) {
               </tbody>
             </table>
           )}
-          <p className="mt-2 text-xs text-muted">{U.note}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{U.note}</p>
         </>
       )}
     </Panel>

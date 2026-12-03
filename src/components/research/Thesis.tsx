@@ -65,7 +65,7 @@ export function ThesisSummary({ symbol, note, price }: { symbol: string; note: R
       <Panel title={T.statusTitle} action={<StatusBadge status="closed" />}>
         <p className="text-sm">{fill(T.closed, { d: fmtDate(c.at.slice(0, 10), lang), o: T.outcomes[c.outcome] })}</p>
         {r !== null && note.opened?.price && c.price && (
-          <p className="mt-1 text-sm text-muted num">{fill(T.result, { a: fmtPrice(note.opened.price, lang), b: fmtPrice(c.price, lang), r: pctText(r * 100, lang) })}</p>
+          <p className="mt-1 text-sm text-muted-foreground num">{fill(T.result, { a: fmtPrice(note.opened.price, lang), b: fmtPrice(c.price, lang), r: pctText(r * 100, lang) })}</p>
         )}
         {c.lesson && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-panel-2 px-3 py-2 text-sm">{c.lesson}</p>}
         <button
@@ -89,7 +89,7 @@ export function ThesisSummary({ symbol, note, price }: { symbol: string; note: R
   return (
     <Panel title={T.statusTitle} action={watched && view ? <StatusBadge status={status} /> : undefined} id="thesis-status">
       {!watched ? (
-        <p className="text-sm text-muted">{T.statusHint.idle}</p>
+        <p className="text-sm text-muted-foreground">{T.statusHint.idle}</p>
       ) : state.status === "error" ? (
         <IssueNote issue={state.issue} onRetry={retry} />
       ) : !view ? (
@@ -106,7 +106,7 @@ export function ThesisSummary({ symbol, note, price }: { symbol: string; note: R
               {fill(T.unchecked, { list: [...new Set(view.unchecked.map((k) => T.uncheckedNames[k]))].join(", ") })}
             </StatusMessage>
           )}
-          <p className="mt-3 text-xs text-muted">
+          <p className="mt-3 text-xs text-muted-foreground">
             {state.status === "ok" && fill(T.checked, { t: fmtAsOf(state.fetchedAt, lang) })}
             {view.priceAt && ` · ${fill(T.priceAt, { t: fmtAsOf(view.priceAt, lang) })}`}
           </p>
@@ -116,7 +116,7 @@ export function ThesisSummary({ symbol, note, price }: { symbol: string; note: R
         (closing ? (
           <CloseForm symbol={symbol} note={note} price={price} onDone={() => setClosing(false)} />
         ) : (
-          <button type="button" className={buttonClass("ghost", true, "mt-3 -ml-2 text-muted")} onClick={() => setClosing(true)}>
+          <button type="button" className={buttonClass("ghost", true, "mt-3 -ml-2 text-muted-foreground")} onClick={() => setClosing(true)}>
             {T.close}
           </button>
         ))}
@@ -134,13 +134,13 @@ function AlertList({ symbol, alerts, T, lang }: { symbol: string; alerts: Stored
           const text = alertText(a, T, lang);
           const seen = !!a.dismissedAt;
           return (
-            <li key={`${a.key}-${a.firedAt}`} className={`flex items-start gap-2 text-sm ${seen ? "text-muted" : ""}`}>
+            <li key={`${a.key}-${a.firedAt}`} className={`flex items-start gap-2 text-sm ${seen ? "text-muted-foreground" : ""}`}>
               <span className={`mt-[9px] h-2 w-2 shrink-0 rounded-full ${seen ? "bg-line-strong" : a.tone === "risk" ? "bg-down" : a.tone === "good" ? "bg-up" : "bg-warn"}`} aria-hidden="true" />
               <span className="min-w-0 flex-1 py-1">
                 <span className="sr-only">{T.tones[a.tone]}: </span>
                 <span className="num">{text}</span>
-                <span className="text-xs text-muted"> · {fill(T.since, { d: fmtAsOf(a.firedAt, lang) })}</span>
-                {seen && <span className="text-xs text-muted"> · {T.seen}</span>}
+                <span className="text-xs text-muted-foreground"> · {fill(T.since, { d: fmtAsOf(a.firedAt, lang) })}</span>
+                {seen && <span className="text-xs text-muted-foreground"> · {T.seen}</span>}
               </span>
               {!seen && (
                 <button
@@ -153,7 +153,7 @@ function AlertList({ symbol, alerts, T, lang }: { symbol: string; alerts: Stored
                     setBusy(null);
                     if (!r.ok) setFailed(true);
                   }}
-                  className={buttonClass("ghost", true, "shrink-0 text-xs text-muted")}
+                  className={buttonClass("ghost", true, "shrink-0 text-xs text-muted-foreground")}
                   aria-label={fill(T.dismissLabel, { a: text })}
                 >
                   <CheckIcon size={14} />
@@ -192,7 +192,7 @@ function CloseForm({ symbol, note, price, onDone }: { symbol: string; note: Rese
       }}
     >
       <p className="text-sm font-medium">{T.close}</p>
-      <p className="text-xs text-muted">{fill(T.closeIntro, { p: price === null ? "—" : fmtPrice(price, lang) })}</p>
+      <p className="text-xs text-muted-foreground">{fill(T.closeIntro, { p: price === null ? "—" : fmtPrice(price, lang) })}</p>
       <div>
         <p className="control-label mb-1.5">{T.outcome}</p>
         <Segmented label={T.outcome} value={outcome ?? ("" as Outcome)} onChange={setOutcome} options={(["right", "mixed", "wrong"] as const).map((o) => ({ value: o, label: T.outcomes[o] }))} />
@@ -201,7 +201,7 @@ function CloseForm({ symbol, note, price, onDone }: { symbol: string; note: Rese
         <label htmlFor={id} className="control-label mb-1.5 block">
           {T.lesson}
         </label>
-        <textarea id={id} value={lesson} onChange={(e) => setLesson(e.target.value)} rows={3} maxLength={2000} className="w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm" />
+        <textarea id={id} value={lesson} onChange={(e) => setLesson(e.target.value)} rows={3} maxLength={2000} className="w-full rounded-lg border border-input bg-card px-3 py-2 text-sm" />
       </div>
       {failed && <StatusMessage tone="warn">{t.research.saveFailed}</StatusMessage>}
       <div className="flex flex-wrap gap-2">
@@ -231,7 +231,7 @@ export function WatchEditor({ value, onChange }: { value: WatchValue; onChange: 
   return (
     <Panel title={T.more} description={T.watchIntro}>
       {value.checks.length === 0 ? (
-        <p className="text-sm text-muted">{T.none}</p>
+        <p className="text-sm text-muted-foreground">{T.none}</p>
       ) : (
         <ul className="mt-4 divide-y divide-line border-y border-line">
           {value.checks.map((c, i) => {
@@ -242,7 +242,7 @@ export function WatchEditor({ value, onChange }: { value: WatchValue; onChange: 
                 <button
                   type="button"
                   onClick={() => set({ checks: value.checks.filter((_, j) => j !== i) })}
-                  className="grid h-11 w-11 sm:h-9 sm:w-9 shrink-0 place-items-center rounded-md text-muted hover:bg-panel-2 hover:text-fg"
+                  className="grid h-11 w-11 sm:h-9 sm:w-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-panel-2 hover:text-fg"
                   aria-label={fill(T.remove, { c: text })}
                 >
                   <CloseIcon size={15} />
@@ -261,7 +261,7 @@ export function WatchEditor({ value, onChange }: { value: WatchValue; onChange: 
           onCancel={() => setAdding(false)}
         />
       ) : value.checks.length >= CHECK_LIMIT ? (
-        <p className="mt-3 text-xs text-muted">{fill(T.limit, { n: CHECK_LIMIT })}</p>
+        <p className="mt-3 text-xs text-muted-foreground">{fill(T.limit, { n: CHECK_LIMIT })}</p>
       ) : (
         <button type="button" className={buttonClass("secondary", true, "mt-3")} onClick={() => setAdding(true)}>
           <PlusIcon size={15} />
@@ -272,7 +272,7 @@ export function WatchEditor({ value, onChange }: { value: WatchValue; onChange: 
   );
 }
 
-const SELECT = "h-11 sm:h-9 w-full rounded-lg border border-line bg-panel px-3 text-sm";
+const SELECT = "h-11 sm:h-9 w-full rounded-lg border border-input bg-card px-3 text-sm";
 
 /** A small form for one new condition; nothing is saved until the notebook is. */
 function AddCheck({ onAdd, onCancel }: { onAdd: (c: DraftCheck) => void; onCancel: () => void }) {
@@ -412,11 +412,11 @@ export function ThesisHistory({ symbol, note }: { symbol: string; note: Research
       <ol className="divide-y divide-line border-y border-line">
         {rows.slice(0, 60).map((r, i) => (
           <li key={`${r.at}-${i}`} className="flex items-start gap-3 py-2.5">
-            <time dateTime={r.at} className="num w-28 shrink-0 pt-0.5 text-xs text-muted">
+            <time dateTime={r.at} className="num w-28 shrink-0 pt-0.5 text-xs text-muted-foreground">
               {fmtAsOf(r.at, lang)}
             </time>
             <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${r.tone === "risk" ? "bg-down" : r.tone === "good" ? "bg-up" : r.tone === "attention" ? "bg-warn" : "bg-line-strong"}`} aria-hidden="true" />
-            <p className={`min-w-0 flex-1 text-sm num ${r.tone === "muted" ? "text-muted" : ""}`}>{r.text}</p>
+            <p className={`min-w-0 flex-1 text-sm num ${r.tone === "muted" ? "text-muted-foreground" : ""}`}>{r.text}</p>
           </li>
         ))}
       </ol>
@@ -439,7 +439,7 @@ export function PlanControls({ direction, reviewBy, onChange }: { direction: Dir
         <label htmlFor={dateId} className="control-label mb-1.5 block">
           {T.reviewBy}
         </label>
-        <input id={dateId} type="date" value={reviewBy ?? ""} onChange={(e) => onChange({ reviewBy: e.target.value || null })} className="h-11 sm:h-9 rounded-lg border border-line bg-panel px-3 text-sm" />
+        <input id={dateId} type="date" value={reviewBy ?? ""} onChange={(e) => onChange({ reviewBy: e.target.value || null })} className="h-11 sm:h-9 rounded-lg border border-input bg-card px-3 text-sm" />
       </div>
     </div>
   );
@@ -452,7 +452,7 @@ export function PlanPreview({ plan, price }: { plan: { direction: Direction; fai
   const R = t.research;
   const any = plan.fairValue !== null || plan.stop !== null || plan.target !== null;
   if (!any) return null;
-  if (!price) return <p className="mt-4 text-sm text-muted">{T.preview.noPrice}</p>;
+  if (!price) return <p className="mt-4 text-sm text-muted-foreground">{T.preview.noPrice}</p>;
   const items = previewPlan(plan, price);
   const pct = (v: number) => fill(v < 0 ? T.preview.below : T.preview.above, { p: `${fmtNum(Math.abs(v) * 100, lang, 1)}%` });
   return (
@@ -476,7 +476,7 @@ export function PlanPreview({ plan, price }: { plan: { direction: Direction; fai
               <span className="font-medium num">
                 {R[i.kind]} {fmtPrice(i.level, lang)}
               </span>
-              <span className="text-muted num"> · {pct(i.pct)}</span>: {T.preview[i.trigger]}.
+              <span className="text-muted-foreground num"> · {pct(i.pct)}</span>: {T.preview[i.trigger]}.
             </span>
           </li>
         ),

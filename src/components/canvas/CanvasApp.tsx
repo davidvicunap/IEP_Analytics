@@ -47,7 +47,7 @@ import Popover from "./Popover";
 import Surface, { Minimap, useMounted } from "./Surface";
 
 const nowIso = () => new Date().toISOString();
-const iconBtn = "grid h-11 w-11 place-items-center rounded-md text-muted hover:bg-panel-2 hover:text-fg sm:h-8 sm:w-8";
+const iconBtn = "grid h-11 w-11 place-items-center rounded-md text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8 sm:w-8";
 /** Canvases created in this visit open zoomed to show their windows. */
 const fitOnOpen = new Set<string>();
 
@@ -116,7 +116,7 @@ function Start({ existing, onCreated, onBack, initialSymbol }: { existing: Canva
       <div className="mx-auto max-w-7xl px-4 pb-12 pt-6 sm:px-6 sm:pt-10">
         <div className="max-w-4xl">
           <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.02em] sm:text-[36px]">{C.title}</h1>
-          <p className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-muted">{C.intro}</p>
+          <p className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-muted-foreground">{C.intro}</p>
 
           <section aria-labelledby="canvas-start" className="mt-10 space-y-6">
             <h2 id="canvas-start" className="section-title">
@@ -145,7 +145,7 @@ function Start({ existing, onCreated, onBack, initialSymbol }: { existing: Canva
                 >
                   <TemplateThumb template={k} />
                   <span className="mt-3 block text-sm font-semibold">{C.templates[k].name}</span>
-                  <span className="mt-0.5 block text-[13px] leading-snug text-muted">{C.templates[k].desc}</span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{C.templates[k].desc}</span>
                 </button>
               ))}
             </div>
@@ -160,7 +160,7 @@ function Start({ existing, onCreated, onBack, initialSymbol }: { existing: Canva
                 </button>
               )}
             </div>
-            <p className="max-w-[68ch] text-xs text-muted">{C.sources}</p>
+            <p className="max-w-[68ch] text-xs text-muted-foreground">{C.sources}</p>
           </section>
         </div>
       </div>
@@ -424,13 +424,13 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
           <button type="button" aria-label={C.zoomOut} title={C.zoomOut} onClick={() => zoomBy(1 / 1.2)} className={iconBtn}>
             <MinusIcon size={16} />
           </button>
-          <button type="button" aria-label={`${C.zoomReset} (${Math.round(view.zoom * 100)} %)`} title={C.zoomReset} onClick={() => zoomBy(1 / view.zoom)} className="num h-11 min-w-12 rounded-md px-1.5 text-xs text-muted hover:bg-panel-2 hover:text-fg sm:h-8">
+          <button type="button" aria-label={`${C.zoomReset} (${Math.round(view.zoom * 100)} %)`} title={C.zoomReset} onClick={() => zoomBy(1 / view.zoom)} className="num h-11 min-w-12 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
             {Math.round(view.zoom * 100)}%
           </button>
           <button type="button" aria-label={C.zoomIn} title={C.zoomIn} onClick={() => zoomBy(1.2)} className={iconBtn}>
             <PlusIcon size={16} />
           </button>
-          <button type="button" onClick={fit} className="inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-[13px] text-muted hover:bg-panel-2 hover:text-fg sm:h-8">
+          <button type="button" onClick={fit} className="inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
             <FitIcon size={16} />
             <span className="hidden sm:inline">{C.fit}</span>
             <span className="sr-only sm:hidden">{C.fit}</span>
@@ -454,9 +454,9 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
           ))}
         </Surface>
         {doc.widgets.length === 0 && (
-          <div className="absolute left-4 top-4 z-10 max-w-sm rounded-lg border border-line bg-panel p-4 sm:left-6 sm:top-6">
+          <div className="absolute left-4 top-4 z-10 max-w-sm rounded-xl border border-line bg-panel p-4 sm:left-6 sm:top-6">
             <p className="font-medium">{C.empty}</p>
-            <p className="mt-1 text-sm text-muted">{C.emptyHint}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{C.emptyHint}</p>
             <p className="control-label mb-1.5 mt-4">{C.useTemplate}</p>
             <div className="flex flex-wrap gap-2">
               {TEMPLATES.filter((k) => k !== "blank").map((k) => (
@@ -509,9 +509,9 @@ function CanvasSwitcher({
         onClick={() => (open ? close() : setOpen(true))}
         className="inline-flex h-11 max-w-[42vw] items-center gap-1.5 rounded-md px-2 text-sm font-semibold hover:bg-panel-2 sm:h-9 sm:max-w-xs"
       >
-        <CanvasIcon size={16} className="text-muted" />
+        <CanvasIcon size={16} className="text-muted-foreground" />
         <span className="truncate">{doc.name}</span>
-        <ChevronDownIcon size={14} className="text-muted" />
+        <ChevronDownIcon size={14} className="text-muted-foreground" />
       </button>
       <Popover open={open} onClose={close} label={C.canvases} className="left-0 w-72 p-1.5">
         {renaming ? (
@@ -526,7 +526,7 @@ function CanvasSwitcher({
             <label htmlFor="canvas-name" className="control-label block">
               {C.renameLabel}
             </label>
-            <input id="canvas-name" autoFocus value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className="h-11 w-full rounded-lg border border-line-strong bg-panel px-3 text-sm outline-none focus:border-accent sm:h-9" />
+            <input id="canvas-name" autoFocus value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus:border-ring sm:h-9" />
             <div className="flex gap-2">
               <button type="submit" className={buttonClass("secondary", true)}>
                 {C.save}
@@ -538,7 +538,7 @@ function CanvasSwitcher({
           </form>
         ) : (
           <>
-            <p className="px-2 pb-1 pt-0.5 text-xs text-muted">{C.canvases}</p>
+            <p className="px-2 pb-1 pt-0.5 text-xs text-muted-foreground">{C.canvases}</p>
             {all.map((c) => (
               <button
                 key={c.id}
@@ -551,7 +551,7 @@ function CanvasSwitcher({
                 className={`${item} justify-between ${c.id === doc.id ? "bg-panel-2 font-medium" : ""}`}
               >
                 <span className="truncate">{c.name}</span>
-                <span className="num shrink-0 text-xs text-muted">{c.widgets.length}</span>
+                <span className="num shrink-0 text-xs text-muted-foreground">{c.widgets.length}</span>
               </button>
             ))}
             <div className="my-1 border-t border-line" />
@@ -674,7 +674,7 @@ function AddWindow({
                     className="flex min-h-11 flex-col items-start rounded-md px-2.5 py-2 text-left hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <span className="text-sm font-medium">{C.kinds[k].name}</span>
-                    <span className="text-xs leading-snug text-muted">{C.kinds[k].desc}</span>
+                    <span className="text-xs leading-snug text-muted-foreground">{C.kinds[k].desc}</span>
                   </button>
                 ))}
               </div>
@@ -694,7 +694,7 @@ function Shortcuts() {
   const close = useCallback(() => setOpen(false), []);
   return (
     <div className="relative">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex h-11 items-center rounded-md px-2 text-[13px] text-muted hover:bg-panel-2 hover:text-fg sm:h-8">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex h-11 items-center rounded-md px-2 text-[13px] text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
         {C.shortcuts}
       </button>
       <Popover open={open} onClose={close} label={C.shortcuts} className="right-0 w-[min(22rem,calc(100vw-1.5rem))] p-4">
@@ -702,11 +702,11 @@ function Shortcuts() {
           {C.keys.map(([k, v]) => (
             <div key={k} className="grid grid-cols-[minmax(0,9rem)_1fr] gap-3">
               <dt className="text-xs font-medium">{k}</dt>
-              <dd className="text-xs text-muted">{v}</dd>
+              <dd className="text-xs text-muted-foreground">{v}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-4 border-t border-line pt-3 text-xs text-muted">{sync.kind === "local" ? C.savedLocal : C.saved}</p>
+        <p className="mt-4 border-t border-line pt-3 text-xs text-muted-foreground">{sync.kind === "local" ? C.savedLocal : C.saved}</p>
       </Popover>
     </div>
   );

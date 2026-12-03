@@ -14,11 +14,11 @@ export default function NewsPanel({ symbol, exchange, onSeeAllFilings }: { symbo
   return (
     <div className="space-y-4">
       <Panel title={t.news.secTitle}>
-        <p className="text-xs text-muted mb-2">{t.news.secIntro}</p>
+        <p className="text-xs text-muted-foreground mb-2">{t.news.secIntro}</p>
         <OfficialReleases symbol={symbol} limit={12} onSeeAll={onSeeAllFilings} />
       </Panel>
       <Panel title={fill(t.news.tvTitle, { s: symbol })}>
-        <p className="text-xs text-muted mb-2">{t.news.tvIntro}</p>
+        <p className="text-xs text-muted-foreground mb-2">{t.news.tvIntro}</p>
         <TradingViewWidget
           widget="timeline"
           heightClass="h-[620px]"

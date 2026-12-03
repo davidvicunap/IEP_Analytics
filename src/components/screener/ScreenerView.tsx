@@ -39,6 +39,8 @@ function fmtRatio(k: ScreenRatio, v: number | null, lang: Lang) {
   return isPercent(k) ? `${v < 0 ? "−" : ""}${fmtNum(Math.abs(v) * 100, lang, 1)}%` : `${fmtNum(v, lang, 2)}x`;
 }
 const titleCase = (s: string | null) => (s ? s.toLowerCase().replace(/(^|[\s&/-])([a-z])/g, (_, p, c) => p + c.toUpperCase()) : "");
+/** SEC names come in capitals for many companies ("COCA COLA CO"); those read better in title case. */
+const companyName = (s: string) => (/[a-z]/.test(s) ? s : titleCase(s));
 
 /** The screener page: filters in the URL, results from /api/sec/screener. */
 export default function ScreenerView() {
@@ -81,12 +83,12 @@ export default function ScreenerView() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[26px] font-semibold tracking-[-0.02em] leading-tight">{S.title}</h1>
-        <p className="mt-1 text-[15px] text-muted max-w-2xl">
+        <p className="mt-1 text-[15px] text-muted-foreground max-w-2xl">
           {data ? fill(S.intro, { n: fmtNum(data.total, lang, 0), year: data.year }) : S.disclaimer}
         </p>
       </div>
 
-      <section aria-label={S.filters} className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-5">
+      <section aria-label={S.filters} className="rounded-xl border border-line bg-panel p-4 sm:p-5 space-y-5">
         <div>
           <p className="control-label mb-1.5">{S.presets}</p>
           <div className="flex flex-wrap gap-2">
@@ -96,7 +98,7 @@ export default function ScreenerView() {
                 type="button"
                 aria-pressed={activePreset === p}
                 onClick={() => setScreen((s) => ({ ...EMPTY_SCREEN, ...PRESETS[p], size: s.size, division: s.division, industry: s.industry }))}
-                className={`h-11 sm:h-9 px-3.5 rounded-lg text-[13px] font-medium border ${activePreset === p ? "bg-panel-2 text-fg border-line-strong" : "border-line text-muted hover:text-fg hover:bg-panel-2"}`}
+                className={`h-11 sm:h-8 px-3.5 rounded-full text-[13px] font-medium border transition-colors ${activePreset === p ? "bg-fg text-bg border-fg" : "border-line text-muted-foreground hover:text-fg hover:border-line-strong"}`}
               >
                 {S.presetNames[p]}
               </button>
@@ -153,7 +155,7 @@ export default function ScreenerView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setScreen((s) => ({ ...EMPTY_SCREEN, size: s.size }))} className={buttonClass("ghost", true, "text-muted")}>
+          <button type="button" onClick={() => setScreen((s) => ({ ...EMPTY_SCREEN, size: s.size }))} className={buttonClass("ghost", true, "text-muted-foreground")}>
             <CloseIcon size={14} />
             {S.clear}
           </button>
@@ -174,14 +176,14 @@ export default function ScreenerView() {
             <Skeleton className="h-80 w-full rounded-lg" />
           </>
         ) : data.rows.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted">{S.noMatch}</p>
+          <p className="py-10 text-center text-sm text-muted-foreground">{S.noMatch}</p>
         ) : (
           <div className={`transition-opacity ${updating ? "opacity-60" : ""}`} aria-busy={updating}>
             <Results rows={data.rows} screen={screen} sortBy={sortBy} lang={lang} />
           </div>
         )}
         {data && (
-          <div className="mt-4 space-y-1 text-xs text-muted leading-relaxed">
+          <div className="mt-4 space-y-1 text-xs text-muted-foreground leading-relaxed">
             <p>{fill(S.method, { year: data.year })}</p>
             <p>
               {fill(S.source, { d: fmtAsOf(data.updatedAt, lang) })} · {S.disclaimer}
@@ -218,8 +220,11 @@ function Results({ rows, screen, sortBy, lang }: { rows: ScreenRow[]; screen: Sc
     <div className="relative -mx-4 overflow-x-auto sm:mx-0" tabIndex={0} role="region" aria-label={S.title}>
       <table className="num w-full min-w-[640px] text-sm">
         <thead>
-          <tr className="text-xs text-muted border-b border-line">
+          <tr className="text-xs text-muted-foreground border-b border-line">
             {header("symbol", S.cols.company, "left")}
+            <th scope="col" className="hidden py-2 px-2 text-left font-normal lg:table-cell">
+              {S.cols.industry}
+            </th>
             {header("revenue", S.cols.revenue)}
             {cols.map((k) => (
               <Fragment key={k}>{header(k, S.short[k])}</Fragment>
@@ -230,19 +235,23 @@ function Results({ rows, screen, sortBy, lang }: { rows: ScreenRow[]; screen: Sc
         <tbody>
           {rows.map((r) => (
             <tr key={r.symbol} className="border-b border-line hover:bg-panel-2/60">
-              <td className="sticky left-0 bg-panel py-2 pl-4 pr-2 sm:pl-2 max-w-[14rem]">
-                <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} className="block hover:underline">
-                  <span className="font-semibold">{r.symbol}</span>
-                  <span className="block truncate font-sans text-xs text-muted">{titleCase(r.industry) || r.name}</span>
+              {/* One line per company: ticker, then its name (and, from lg, its industry in its own column). */}
+              <td className="sticky left-0 bg-panel py-1 pl-4 pr-2 sm:pl-2 max-w-[13rem] lg:max-w-[18rem]">
+                <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} className="group flex min-h-11 min-w-0 items-center sm:min-h-8">
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="shrink-0 font-semibold group-hover:underline">{r.symbol}</span>
+                    <span className="truncate font-sans text-[13px] text-muted-foreground">{companyName(r.name)}</span>
+                  </span>
                 </Link>
               </td>
-              <td className="py-2 px-2 text-right">{r.revenue === null ? "—" : `$${fmtBig(r.revenue)}`}</td>
+              <td className="hidden max-w-[16rem] truncate py-1 px-2 font-sans text-[13px] text-muted-foreground lg:table-cell">{titleCase(r.industry) || "—"}</td>
+              <td className="py-1 px-2 text-right">{r.revenue === null ? "—" : `$${fmtBig(r.revenue)}`}</td>
               {cols.map((k) => (
-                <td key={k} className={`py-2 px-2 text-right ${screen.bounds[k] !== undefined ? "font-medium" : ""}`}>
+                <td key={k} className={`py-1 px-2 text-right ${screen.bounds[k] !== undefined ? "font-medium" : ""}`}>
                   {fmtRatio(k, r.ratios[k], lang)}
                 </td>
               ))}
-              <td className="py-2 px-2 pr-4 sm:pr-2 text-right text-muted">{r.rank ?? "—"}</td>
+              <td className="py-1 px-2 pr-4 sm:pr-2 text-right text-muted-foreground">{r.rank === null ? "—" : r.rank + 1}</td>
             </tr>
           ))}
         </tbody>
@@ -258,7 +267,7 @@ function SelectField({ label, value, onChange, children }: { label: string; valu
       <label htmlFor={id} className="control-label mb-1.5 block">
         {label}
       </label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-11 sm:h-9 w-full rounded-lg border border-line bg-panel px-3 text-sm">
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-11 sm:h-9 w-full rounded-lg border border-input bg-card px-3 text-sm">
         {children}
       </select>
     </div>
@@ -278,7 +287,7 @@ function TextField({ label, value, onChange, placeholder }: { label: string; val
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="h-11 sm:h-9 w-full rounded-lg border border-line bg-panel px-3 text-sm placeholder:text-muted"
+        className="h-11 sm:h-9 w-full rounded-lg border border-input bg-card px-3 text-sm placeholder:text-muted-foreground"
       />
     </div>
   );
@@ -312,13 +321,13 @@ function SavedScreens({ query, onOpen }: { query: string; onOpen: (q: string) =>
           <label htmlFor={id} className="sr-only">
             {S.saveName}
           </label>
-          <input ref={inputRef} id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder={S.saveName} maxLength={40} className="h-11 sm:h-9 w-48 rounded-lg border border-line bg-panel px-3 text-sm placeholder:text-muted" />
+          <input ref={inputRef} id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder={S.saveName} maxLength={40} className="h-11 sm:h-9 w-48 rounded-lg border border-input bg-card px-3 text-sm placeholder:text-muted-foreground" />
           <button type="submit" className={buttonClass("secondary", true)}>
             {S.save}
           </button>
         </form>
       ) : (
-        <button type="button" disabled={!query} onClick={() => setNaming(true)} className={buttonClass("ghost", true, "text-muted")}>
+        <button type="button" disabled={!query} onClick={() => setNaming(true)} className={buttonClass("ghost", true, "text-muted-foreground")}>
           {S.save}
         </button>
       )}
@@ -329,7 +338,7 @@ function SavedScreens({ query, onOpen }: { query: string; onOpen: (q: string) =>
               <button type="button" onClick={() => onOpen(s.query)} className="h-11 sm:h-9 pl-3 pr-1 font-medium">
                 {s.name}
               </button>
-              <button type="button" onClick={() => remove(s.name)} className="grid h-11 w-10 sm:h-9 sm:w-8 place-items-center text-muted hover:text-fg" aria-label={fill(S.deleteSaved, { n: s.name })}>
+              <button type="button" onClick={() => remove(s.name)} className="grid h-11 w-10 sm:h-9 sm:w-8 place-items-center text-muted-foreground hover:text-fg" aria-label={fill(S.deleteSaved, { n: s.name })}>
                 <CloseIcon size={12} />
               </button>
             </li>

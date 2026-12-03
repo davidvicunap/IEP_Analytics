@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { fill, useI18n } from "@/lib/i18n";
 import { SearchController, TICKER, normalizeTerm, type SearchState } from "@/lib/search";
 import { CloseIcon, SearchIcon } from "./icons";
+import { Kbd } from "./ui/kbd";
 
 // One controller (and cache) for every search box on the page.
 let shared: SearchController | null = null;
@@ -138,7 +139,7 @@ export default function TickerSearch({
         {label ?? t.search.label}
       </label>
       <div className="relative">
-        <SearchIcon size={large ? 22 : 18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+        <SearchIcon size={large ? 22 : 18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <input
           ref={inputRef}
           id={`${id}-input`}
@@ -168,7 +169,7 @@ export default function TickerSearch({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          className={`w-full rounded-lg border border-line-strong bg-panel pl-10 pr-11 placeholder:text-muted focus:border-accent outline-none focus-visible:outline-2 focus-visible:outline-accent ${
+          className={`w-full rounded-lg border border-input bg-card pl-10 pr-11 placeholder:text-muted-foreground focus:border-ring outline-none focus-visible:outline-2 focus-visible:outline-ring ${
             large ? "h-14 text-lg" : "h-11 text-base"
           }`}
         />
@@ -181,15 +182,15 @@ export default function TickerSearch({
               controller().setQuery("");
               inputRef.current?.focus();
             }}
-            className="absolute right-1 top-1/2 -translate-y-1/2 grid h-10 w-10 place-items-center rounded-md text-muted hover:text-fg"
+            className="absolute right-1 top-1/2 -translate-y-1/2 grid h-10 w-10 place-items-center rounded-md text-muted-foreground hover:text-fg"
           >
             <CloseIcon size={18} />
           </button>
         ) : (
           !large && (
-            <kbd className="hidden lg:block absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted border border-line rounded px-1.5 py-0.5" aria-hidden="true">
+            <Kbd className="absolute right-3 top-1/2 hidden -translate-y-1/2 lg:inline-flex" aria-hidden="true">
               /
-            </kbd>
+            </Kbd>
           )
         )}
       </div>
@@ -216,12 +217,12 @@ export default function TickerSearch({
               >
                 <span className="font-semibold text-fg w-16 shrink-0">{r.symbol}</span>
                 <span className="min-w-0 flex-1 truncate text-sm">{r.name}</span>
-                {r.exchange && <span className="text-[10px] text-muted shrink-0">{r.exchange}</span>}
+                {r.exchange && <span className="text-[10px] text-muted-foreground shrink-0">{r.exchange}</span>}
               </li>
             ))}
           </ul>
           {results.length === 0 && (
-            <div className="px-3 py-3 text-sm text-muted" aria-hidden="true">
+            <div className="px-3 py-3 text-sm text-muted-foreground" aria-hidden="true">
               {mine?.status === "error" ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>{t.search.errors[mine.error ?? "unavailable"]}</span>
@@ -246,7 +247,7 @@ export default function TickerSearch({
                 </>
               ) : (
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-3 w-3 rounded-full border-2 border-muted border-t-transparent animate-spin motion-reduce:animate-none" />
+                  <span className="h-3 w-3 rounded-full border-2 border-muted-foreground border-t-transparent animate-spin motion-reduce:animate-none" />
                   {t.search.loading}
                 </span>
               )}

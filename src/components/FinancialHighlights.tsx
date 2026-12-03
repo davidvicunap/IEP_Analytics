@@ -40,7 +40,7 @@ export default function FinancialHighlights({ symbol }: { symbol: string }) {
   if (state.status === "error") return <IssueNote issue={state.issue} onRetry={retry} />;
 
   const annual = state.data.annual;
-  if (annual.periods.length < 2) return <p className="text-sm text-muted">{t.fin.hl.noHistory}</p>;
+  if (annual.periods.length < 2) return <p className="text-sm text-muted-foreground">{t.fin.hl.noHistory}</p>;
   return <Highlights annual={annual} fetchedAt={state.fetchedAt} lang={lang} />;
 }
 
@@ -56,7 +56,7 @@ function Highlights({ annual, fetchedAt, lang }: { annual: StatementSet; fetched
     <div className="space-y-10">
       <section aria-labelledby="hl-key">
         <h2 id="hl-key" className="section-title">{hl.keyTitle}</h2>
-        <p className="mt-1 text-[13px] text-muted">{hl.keyIntro}</p>
+        <p className="mt-1 text-[13px] text-muted-foreground">{hl.keyIntro}</p>
         <div className="mt-4 grid grid-cols-2 gap-x-4 sm:gap-x-10 lg:grid-cols-3">
           {KEY_METRICS.map((m) => (
             <Metric key={m} metric={m} series={metricSeries(annual, m)} labels={labels} lang={lang} />
@@ -143,9 +143,9 @@ function Metric({ metric, series, labels, lang }: { metric: KeyMetric; series: (
 
   return (
     <div className="border-t border-line py-4">
-      <h3 className="text-[13px] font-medium text-muted">{hl.metrics[metric]}</h3>
+      <h3 className="text-[13px] font-medium text-muted-foreground">{hl.metrics[metric]}</h3>
       <p className="num mt-1 text-[22px] font-semibold leading-none tracking-[-0.02em] sm:text-[26px]">{latest === null ? "—" : fmt(latest)}</p>
-      <p className="num mt-1.5 text-[12px] text-muted">
+      <p className="num mt-1.5 text-[12px] text-muted-foreground">
         {labels[last]}
         {change && <> · {change}</>}
       </p>
@@ -179,14 +179,14 @@ function Bars({ values, labels, format }: { values: (number | null)[]; labels: s
                 y={v >= 0 ? zero - (v / span) * H : zero}
                 width={bw}
                 height={Math.max(0.75, (Math.abs(v) / span) * H)}
-                fill={v < 0 ? "var(--down)" : "var(--series-1)"}
+                fill={v < 0 ? "var(--down)" : "var(--chart-1)"}
                 opacity={i === values.length - 1 ? 1 : 0.4}
               />
             )}
           </g>
         ))}
       </svg>
-      <figcaption className="num mt-1 flex justify-between text-[11px] text-muted" aria-hidden="true">
+      <figcaption className="num mt-1 flex justify-between text-[11px] text-muted-foreground" aria-hidden="true">
         <span>{labels[0]}</span>
         <span>{labels.at(-1)}</span>
       </figcaption>

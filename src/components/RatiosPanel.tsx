@@ -33,7 +33,7 @@ export default function RatiosPanel({ symbol }: { symbol: string }) {
   if (state.status === "loading") {
     return (
       <Panel title={t.ratios.title}>
-        <p role="status" className="text-sm text-muted">{t.ratios.loading}</p>
+        <p role="status" className="text-sm text-muted-foreground">{t.ratios.loading}</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => <div key={i} className="h-36 rounded-lg bg-panel-2 animate-pulse" />)}
         </div>
@@ -60,14 +60,14 @@ export default function RatiosPanel({ symbol }: { symbol: string }) {
           {d.sicDescription ? (
             <>
               {t.ratios.industry}: <span className="font-medium">{d.sicDescription}</span>
-              <span className="text-muted"> · SIC {d.sic}</span>
+              <span className="text-muted-foreground"> · SIC {d.sic}</span>
             </>
           ) : (
-            <span className="text-muted">{t.ratios.noSic}</span>
+            <span className="text-muted-foreground">{t.ratios.noSic}</span>
           )}
-          {typeLabel && <span className="ml-2 rounded-md bg-panel-2 text-muted px-1.5 py-0.5 text-[11px] font-medium">{typeLabel}</span>}
+          {typeLabel && <span className="ml-2 rounded-md bg-panel-2 text-muted-foreground px-1.5 py-0.5 text-[11px] font-medium">{typeLabel}</span>}
         </p>
-        {d.period && <p className="text-xs text-muted">{d.period.label}</p>}
+        {d.period && <p className="text-xs text-muted-foreground">{d.period.label}</p>}
       </div>
 
       <RatiosTable payload={d} lang={lang} />
@@ -116,7 +116,7 @@ function RatiosTable({ payload: d, lang }: { payload: RatiosPayload; lang: Lang 
       <table className="num w-max min-w-full border-separate border-spacing-0 text-[13px]">
         <caption className="sr-only">{R.title}</caption>
         <thead>
-          <tr className="text-xs text-muted">
+          <tr className="text-xs text-muted-foreground">
             <th scope="col" className={`${sticky} pb-2 pl-4 pr-3 text-left font-normal sm:pl-0`}>{C.metric}</th>
             <th scope="col" className="px-3 pb-2 text-right font-normal">{C.value}</th>
             <th scope="col" className="px-3 pb-2 text-right font-normal">{C.industry}</th>
@@ -149,7 +149,7 @@ function RatiosTable({ payload: d, lang }: { payload: RatiosPayload; lang: Lang 
                       </div>
                     </th>
                     <td className={`${cell} text-right font-semibold ${r.value !== null && r.value < 0 ? "text-down" : ""}`}>
-                      {r.value === null ? <span className="font-normal text-muted" title={R.noValue}>—</span> : fmtRatio(r.key, r.value, lang)}
+                      {r.value === null ? <span className="font-normal text-muted-foreground" title={R.noValue}>—</span> : fmtRatio(r.key, r.value, lang)}
                     </td>
                     <td className={`${cell} text-right`}>{r.sector && !ambiguous ? fmtRatio(r.key, r.sector.median, lang) : "—"}</td>
                     <td className={cell}>
@@ -159,22 +159,22 @@ function RatiosTable({ payload: d, lang }: { payload: RatiosPayload; lang: Lang 
                             {fill(R.higherThan, { p: r.sector.percentile })}
                             {level && <LevelBadge level={level} />}
                           </span>
-                          <span className="block text-xs text-muted">
+                          <span className="block text-xs text-muted-foreground">
                             {fill(R.ofCompanies, { n: r.sector.n, sic: `${r.sector.sicPrefix}${"x".repeat(4 - r.sector.sicPrefix.length)}` })}
                           </span>
                         </>
                       ) : (
-                        <span className="block max-w-[26ch] text-xs text-muted">{r.value === null ? R.noValue : d.sic ? R.noSector : R.noSic}</span>
+                        <span className="block max-w-[26ch] text-xs text-muted-foreground">{r.value === null ? R.noValue : d.sic ? R.noSector : R.noSic}</span>
                       )}
                     </td>
                     <td className={`${cell} pr-4 sm:pr-0`}>
                       {r.value !== null && r.own ? (
                         <>
                           <span className="block whitespace-nowrap">{fill(R.ownMedian, { m: fmtRatio(r.key, r.own.median, lang) })}</span>
-                          <span className="block text-xs text-muted">{fill(R.ownHigher, { p: r.own.percentile })}</span>
+                          <span className="block text-xs text-muted-foreground">{fill(R.ownHigher, { p: r.own.percentile })}</span>
                         </>
                       ) : (
-                        <span className="block max-w-[24ch] text-xs text-muted">{r.value === null ? "—" : R.shortHistory}</span>
+                        <span className="block max-w-[24ch] text-xs text-muted-foreground">{r.value === null ? "—" : R.shortHistory}</span>
                       )}
                     </td>
                   </tr>
@@ -198,7 +198,7 @@ function History({ r, lang }: { r: RatioRow; lang: Lang }) {
       <table className="num mt-1 w-full">
         <caption className="sr-only">{t.ratios.names[r.key]}</caption>
         <thead>
-          <tr className="text-muted">
+          <tr className="text-muted-foreground">
             <th scope="col" className="text-left font-normal">{t.ratios.year}</th>
             <th scope="col" className="text-right font-normal">{t.ratios.names[r.key]}</th>
           </tr>

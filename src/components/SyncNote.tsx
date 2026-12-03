@@ -23,7 +23,7 @@ export default function SyncNote({ className = "" }: { className?: string }) {
             : null;
   if (!text) return null;
   return (
-    <span role="status" className={`text-muted ${className}`} data-sync={s.kind}>
+    <span role="status" className={`text-muted-foreground ${className}`} data-sync={s.kind}>
       {text}
     </span>
   );

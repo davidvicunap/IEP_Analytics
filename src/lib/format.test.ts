@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtAsOf } from "./format";
+import { changeDirection, fmtAsOf, fmtPct, rangePosition } from "./format";
 
 describe("fmtAsOf", () => {
   it("shows New York market time whatever the viewer's zone", () => {
@@ -13,5 +13,47 @@ describe("fmtAsOf", () => {
   it("handles missing or invalid input", () => {
     expect(fmtAsOf(undefined, "es")).toBe("—");
     expect(fmtAsOf("not a date", "es")).toBe("—");
+  });
+});
+
+describe("rangePosition", () => {
+  it("places the price between the low and the high", () => {
+    expect(rangePosition(100, 200, 150)).toBe(50);
+    expect(rangePosition(100, 200, 100)).toBe(0);
+    expect(rangePosition(100, 200, 200)).toBe(100);
+  });
+  it("clamps a price outside a stale range and centres an empty one", () => {
+    expect(rangePosition(100, 200, 250)).toBe(100);
+    expect(rangePosition(100, 200, 50)).toBe(0);
+    expect(rangePosition(100, 100, 100)).toBe(50);
+  });
+});
+
+describe("changeDirection", () => {
+  it("reads the direction from the value as shown, to two decimals", () => {
+    expect(changeDirection(1.24)).toBe("up");
+    expect(changeDirection(-0.72)).toBe("down");
+    expect(changeDirection(0)).toBe("flat");
+    expect(changeDirection(0.004)).toBe("flat");
+    expect(changeDirection(-0.004)).toBe("flat");
+    expect(changeDirection(0.005)).toBe("up");
+    expect(changeDirection(-0.006)).toBe("down");
+  });
+
+  it("counts a dollar move that the percentage rounds away", () => {
+    expect(changeDirection(0.003, 20)).toBe("up");
+    expect(changeDirection(-0.003, -20)).toBe("down");
+    expect(changeDirection(0, 0.004)).toBe("flat");
+    expect(changeDirection(0, -0.004)).toBe("flat");
+  });
+});
+
+describe("fmtPct", () => {
+  it("never signs a change that rounds to zero", () => {
+    expect(fmtPct(0, "en", { sign: true })).toBe("0.00%");
+    expect(fmtPct(0.004, "en", { sign: true })).toBe("0.00%");
+    expect(fmtPct(-0.004, "en", { sign: true })).toBe("0.00%");
+    expect(fmtPct(2.14, "en", { sign: true })).toBe("+2.14%");
+    expect(fmtPct(-0.3, "en", { sign: true })).toBe("-0.30%");
   });
 });
