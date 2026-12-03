@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { fill, useI18n } from "@/lib/i18n";
-import { fmtAsOf, fmtPct, fmtPrice } from "@/lib/format";
+import { changeDirection, fmtAsOf, fmtPct, fmtPrice } from "@/lib/format";
 import type { Level } from "@/lib/scoring";
 import { isRetryable, type ViewIssue } from "@/lib/resource";
 import type { DataSource } from "@/lib/types";
@@ -224,15 +224,21 @@ export function IssueNote({ issue, onRetry, className = "" }: { issue: ViewIssue
 
 // ---- Prices -----------------------------------------------------------------------------
 
-/** Price change with sign, arrow and color: the meaning never depends on color alone. */
+/**
+ * Price change with sign, arrow and color: the meaning never depends on color alone. A change
+ * that rounds to zero (0.00% and $0.00) is flat: no arrow, no sign, muted ink, so it never reads
+ * as a gain or a loss.
+ */
 export function Change({ value, pct, className = "", pill = false }: { value?: number; pct: number; className?: string; pill?: boolean }) {
   const { lang } = useI18n();
-  const up = pct >= 0;
-  const abs = value !== undefined ? `${value > 0 ? "+" : value < 0 ? "−" : ""}${fmtPrice(Math.abs(value), lang).replace(/^\$/, "")} ` : "";
-  const tone = `${up ? "text-up" : "text-down"}${pill ? " justify-end" : ""}`;
+  const dir = changeDirection(pct, value);
+  // Sign from the cents shown, so a tiny move never reads "−0.00".
+  const cents = value === undefined ? 0 : Math.round(value * 100);
+  const abs = value !== undefined ? `${cents > 0 ? "+" : cents < 0 ? "−" : ""}${fmtPrice(Math.abs(value), lang).replace(/^\$/, "")} ` : "";
+  const tone = `${dir === "up" ? "text-up" : dir === "down" ? "text-down" : "text-muted-foreground"}${pill ? " justify-end" : ""}`;
   return (
     <span className={`num inline-flex items-center gap-1 whitespace-nowrap font-medium ${tone} ${className}`}>
-      <DirectionGlyph up={up} />
+      {dir !== "flat" && <DirectionGlyph up={dir === "up"} />}
       {abs}
       {value !== undefined ? `(${fmtPct(pct, lang, { sign: true }).replace("-", "−")})` : fmtPct(pct, lang, { sign: true }).replace("-", "−")}
     </span>
