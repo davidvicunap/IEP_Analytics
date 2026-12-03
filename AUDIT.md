@@ -7,7 +7,7 @@
   - typecheck, lint, 457 unit tests, build
   - 53 browser journeys
   - lab performance (`e2e/measure.mjs`) and interaction latency (`e2e/interactions.mjs`)
-  - the full screen audit (`e2e/audit.mjs`): 448 checks at 320–1440 px, both languages and themes
+  - the full screen audit (`e2e/audit.mjs`): 448 checks at 320–1440 px, both languages and themes, all clean
 - Checked the analysis tabs on real SEC data from a local Postgres (no FMP calls).
 - Read production runtime errors on Vercel for the last 7 days. This was read-only; nothing was sent to production.
 
@@ -106,7 +106,7 @@
 - `npm audit --omit=dev`: 0 vulnerabilities
 - production: 0 runtime errors in 7 days on Vercel (a private beta with little traffic, so weak evidence)
 - interaction latency on a 4× throttled phone: 56–64 ms median (target < 200 ms)
-- full screen audit: see the result at the end of this section
+- full screen audit: 448 checks, all clean (details at the end of this section)
 
 **Broken or wrong**
 1. **The home page jumps.** The thesis-alerts box is inserted above "Your companies" after the page loads, so the whole list moves down 200 px (CLS 0.43 mobile, 0.51 desktop).
@@ -128,7 +128,7 @@
 - On the home page, quotes wait behind notebooks, theses, trades and listings (a request waterfall), then one snapshot request per company.
 - The stock page's weight is mostly the TradingView embed. Counted by host on `/stock/MSFT`: TradingView makes 208 requests with about 1.8 MB of script (uncompressed); our own page makes 36 requests with 245 KB of script. Our own JS budget target was ≤ 170 KB per route.
 
-**Full screen audit:** still running when this was committed; the result follows in the next commit.
+**Full screen audit:** 448 checks (every main screen at 320, 390, 768, 1024 and 1440 px, phone landscape and 200 % zoom, in both languages and themes): 0 horizontal overflow, 0 axe violations, 0 touch targets under 44 px, 0 script errors. The SEC-backed tabs were checked on demo stubs only (finding 3 below).
 
 ---
 
