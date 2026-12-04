@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { fill, useI18n } from "@/lib/i18n";
-import { fmtBig, fmtNum } from "@/lib/format";
+import { fmtBig, fmtNum, fmtSignedPct } from "@/lib/format";
 import { KEY_METRICS, cagr, findings, fmtPerShare, metricSeries, type Finding, type KeyMetric } from "@/lib/financialsView";
 import type { StatementSet } from "@/lib/secFinancials";
 import { useFinancials } from "./financialsHooks";
@@ -15,7 +15,7 @@ const BARS = 10;
 
 const money = (v: number) => (v < 0 ? `−$${fmtBig(-v)}` : `$${fmtBig(v)}`);
 const pct = (v: number, lang: Lang, digits = 1) => `${fmtNum(v * 100, lang, digits)}%`;
-const signedPct = (v: number, lang: Lang) => `${v >= 0 ? "+" : "−"}${pct(Math.abs(v), lang)}`;
+const signedPct = (v: number, lang: Lang) => fmtSignedPct(v, lang);
 
 /**
  * The financials at a glance, all from the 10-Ks: six figures with their last ten years, then

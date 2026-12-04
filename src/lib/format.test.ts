@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeDirection, fmtAsOf, fmtPct, rangePosition } from "./format";
+import { changeDirection, fmtAsOf, fmtPct, fmtSignedPct, rangePosition } from "./format";
 
 describe("fmtAsOf", () => {
   it("shows New York market time whatever the viewer's zone", () => {
@@ -55,5 +55,21 @@ describe("fmtPct", () => {
     expect(fmtPct(-0.004, "en", { sign: true })).toBe("0.00%");
     expect(fmtPct(2.14, "en", { sign: true })).toBe("+2.14%");
     expect(fmtPct(-0.3, "en", { sign: true })).toBe("-0.30%");
+  });
+});
+
+describe("fmtSignedPct", () => {
+  it("signs gains and losses", () => {
+    expect(fmtSignedPct(0.077, "en")).toBe("+7.7%");
+    expect(fmtSignedPct(-0.094, "en")).toBe("−9.4%");
+    // Spanish is es-US here: a decimal point, as US filings print it.
+    expect(fmtSignedPct(0.123, "es")).toBe("+12.3%");
+  });
+
+  it("a change that rounds to zero has no sign", () => {
+    expect(fmtSignedPct(-0.0004, "en")).toBe("0%");
+    expect(fmtSignedPct(0.0004, "en")).toBe("0%");
+    expect(fmtSignedPct(0, "en")).toBe("0%");
+    expect(fmtSignedPct(-0.0004, "en", 2)).toBe("−0.04%");
   });
 });

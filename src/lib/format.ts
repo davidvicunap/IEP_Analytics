@@ -33,6 +33,16 @@ export function fmtNum(v: number | undefined, lang: Lang, digits = 2): string {
   return new Intl.NumberFormat(locale(lang), { maximumFractionDigits: digits }).format(v);
 }
 
+/**
+ * A share as a signed percentage: "+7.7%", "−9.4%". A change that rounds to zero at the digits
+ * shown has no sign ("0%"), so a flat figure never reads as a gain or a loss.
+ */
+export function fmtSignedPct(v: number, lang: Lang, digits = 1): string {
+  const shown = Math.abs(v) * 100;
+  const zero = Math.round(shown * 10 ** digits) === 0;
+  return `${zero ? "" : v > 0 ? "+" : "−"}${fmtNum(zero ? 0 : shown, lang, digits)}%`;
+}
+
 /** 1.2T / 345B / 12M style. Always K/M/B/T: Spanish "B" (billón) would mean 10^12. */
 export function fmtBig(v: number | undefined, _lang?: Lang): string {
   if (v === undefined) return "—";

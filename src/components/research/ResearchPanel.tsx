@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { DeepI18n, fill, useI18n } from "@/lib/i18n";
-import { fmtAsOf, fmtNum, fmtPrice } from "@/lib/format";
+import { fmtAsOf, fmtNum, fmtPrice, fmtSignedPct } from "@/lib/format";
 import { fairValueHistory, rebaseForm, upside, type ResearchNote } from "@/lib/research";
 import { saveNote, useNote, type SaveIssue } from "@/lib/researchClient";
 import { useTrades } from "@/lib/tradesClient";
@@ -63,7 +63,7 @@ const formOf = (n: ResearchNote): Form => ({
 });
 const same = (a: Form, b: Form) => (Object.keys(a) as (keyof Form)[]).every((k) => (k === "checks" ? JSON.stringify(a[k]) === JSON.stringify(b[k]) : a[k] === b[k]));
 
-export const signedPct = (v: number, lang: Lang) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtNum(Math.abs(v) * 100, lang, 1)}%`;
+export const signedPct = (v: number, lang: Lang) => fmtSignedPct(v, lang);
 
 /** "My research" tab: thesis, bull and bear points, fair value and plan, dated notes. */
 export default function ResearchPanel({ symbol, price }: { symbol: string; price: number | null }) {
