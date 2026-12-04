@@ -3,9 +3,8 @@
 // FMP's 5-year daily history (one call an hour, shared with Valuation) × SEC cover-page shares,
 // so this is served behind the beta gate. Demo mode has no real prices: that score says so
 // instead of using simulated ones. Everything else here is public SEC data.
-import { getQuote, isDemo } from "./data";
+import { getDailyHistory, getQuote, isDemo } from "./data";
 import { getFinancials } from "./financials";
-import { fmpHistory } from "./fmp";
 import { forensicScores, isManufacturer, yearEndValues, type ForensicScores, type YearEndValue } from "./forensic";
 import { ensureSic } from "./peers";
 import { businessType, type BusinessType } from "./ratios";
@@ -37,7 +36,7 @@ async function yearEndPrices(symbol: string, fin: { shares: Parameters<typeof ye
   if (isDemo()) return { issue: "demo_prices" }; // never mix simulated prices with real filings
   if (fin.shares.points.length === 0) return { issue: "noShares" };
   // The quote is the one the stock page already shows (cached), used only to check the share count.
-  const [history, quote] = await Promise.all([fmpHistory(symbol), getQuote(symbol)]);
+  const [history, quote] = await Promise.all([getDailyHistory(symbol), getQuote(symbol)]);
   if (!history.ok) return { issue: history.error };
   if (quote.ok) {
     const { price, marketCap } = quote.data;

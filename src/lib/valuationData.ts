@@ -3,11 +3,11 @@
 // its own: a missing price history never hides today's multiples, and so on. Peers live in
 // the Comps view (compsData.ts).
 import { getDb } from "@/db/client";
-import { getQuote, isDemo } from "./data";
+import { getDailyHistory, getQuote, isDemo } from "./data";
 import { cagr, makerDefaults, type MakerAssumptions, type MakerBase, type MakerData } from "./dcfModel";
 import { scenarioHistory, type ScenarioHistory } from "./dcfScenarios";
 import { getFinancials } from "./financials";
-import { fmpEquityRiskPremium, fmpHistory, fmpTreasury10y, type Rate } from "./fmp";
+import { fmpEquityRiskPremium, fmpTreasury10y, type Rate } from "./fmp";
 import { ensureSic } from "./peers";
 import { businessType, type BusinessType } from "./ratios";
 import type { StatementSet } from "./secFinancials";
@@ -95,8 +95,8 @@ export async function getValuation(symbol: string): Promise<Result<ValuationPayl
 
     // Own history: month-end market cap from split-adjusted closes × SEC share counts.
     const [prices, market, rf, erp] = await Promise.all([
-      fmpHistory(symbol),
-      fmpHistory("SPY"), // market proxy for beta
+      getDailyHistory(symbol),
+      getDailyHistory("SPY"), // market proxy for beta
       fmpTreasury10y(),
       fmpEquityRiskPremium(),
     ]);

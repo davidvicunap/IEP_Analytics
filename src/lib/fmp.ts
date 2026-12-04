@@ -272,13 +272,14 @@ export function fmpProfile(symbol: string): Promise<Result<Profile>> {
   });
 }
 
-export function fmpHistory(symbol: string): Promise<Result<Candle[]>> {
-  const from = new Date();
-  from.setFullYear(from.getFullYear() - 5);
+/** Daily bars from `from` (YYYY-MM-DD; 5 years back by default), split-adjusted as of the call, oldest first. */
+export function fmpHistory(symbol: string, from?: string): Promise<Result<Candle[]>> {
+  const fiveYears = new Date();
+  fiveYears.setFullYear(fiveYears.getFullYear() - 5);
   return attempt("historical-price-eod/full", async () => {
     const { rows, fetchedAt } = await get(
       "historical-price-eod/full",
-      { symbol, from: from.toISOString().slice(0, 10) },
+      { symbol, from: from ?? fiveYears.toISOString().slice(0, 10) },
       TTL.prices,
     );
     const data = rows

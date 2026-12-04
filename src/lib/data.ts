@@ -2,7 +2,9 @@
 import { getDb } from "@/db/client";
 import * as fmp from "./fmp";
 import { quoteFromCloses, saveQuote, storedQuotes } from "./priceStore";
-import { recordSplitIfAny } from "./splitStore";
+import { memoryDaily, postgresDaily, storedHistory, type HistoryDeps, type PriceSource } from "./dailyPricesData";
+import { processSingleton } from "./demoMemory";
+import { demoSplitSeed, memorySplits, postgresSplits, recordSplitIfAny } from "./splitStore";
 import { getSecurity, searchSecurities } from "./securities";
 import * as mock from "./mock";
 import type { Candle, DataIssue, DataSource, Profile, Quote, QuoteEntry, Result, SearchResult } from "./types";
@@ -150,7 +152,7 @@ export async function getStockPage(symbol: string): Promise<StockPage> {
     exchange: stored?.quote.exchange ?? security?.exchange ?? undefined,
   };
   if (stored) return { kind: "ok", identity, quote: stored.quote, fetchedAt: stored.fetchedAt, priceIssue: live.error };
-  const history = await fmp.fmpHistory(symbol);
+  const history = await getDailyHistory(symbol);
   const fromClose = history.ok ? quoteFromCloses(symbol, identity.name, history.data) : null;
   return { kind: "ok", identity, quote: fromClose, fetchedAt: fromClose && history.ok ? history.fetchedAt : null, priceIssue: live.error };
 }
@@ -255,11 +257,34 @@ export function getStockSections(symbol: string): StockSections {
   return { source: "FMP", profile: fmp.fmpProfile(symbol) };
 }
 
-/** Daily candles for up to 5 years (oldest first): FMP, or simulated in demo mode. */
-export function getDailyHistory(symbol: string): Promise<Result<Candle[]>> {
+const FMP_DAYS: PriceSource = { name: "fmp", history: (symbol, from) => fmp.fmpHistory(symbol, from) };
+const DEMO_DAYS: PriceSource = {
+  name: "demo",
+  history: async (symbol, from) => demo(mock.mockHistory(symbol).filter((c) => c.time >= from)),
+};
+
+/** Where daily bars are kept: Postgres, memory in demo mode; null when neither (FMP is asked directly). */
+export function priceStoreDeps(): HistoryDeps | null {
+  if (isDemo()) {
+    const splits = processSingleton("splits", () => memorySplits(demoSplitSeed()));
+    return { store: processSingleton("daily-prices", memoryDaily), source: DEMO_DAYS, splits: (s) => splits.list([s]) };
+  }
+  const db = getDb();
+  if (!db) return null;
+  const splits = postgresSplits(db);
+  return { store: postgresDaily(db), source: FMP_DAYS, splits: (s) => splits.list([s]) };
+}
+
+/**
+ * Daily candles for up to 5 years (oldest first, settled days only, in today's terms after
+ * splits): the price store, filled from FMP on first use and renewed at most once per market
+ * day (lib/dailyPricesData.ts). Demo mode stores the simulated series in memory.
+ */
+export async function getDailyHistory(symbol: string): Promise<Result<Candle[]>> {
   trace("history", symbol);
-  if (isDemo()) return demoResult("history", mock.mockHistory(symbol));
-  return fmp.fmpHistory(symbol);
+  if (isDemo()) await demoDelay("history", symbol);
+  const deps = priceStoreDeps();
+  return deps ? storedHistory(symbol, deps) : fmp.fmpHistory(symbol);
 }
 
 export async function searchSymbols(query: string): Promise<Result<SearchResult[]>> {

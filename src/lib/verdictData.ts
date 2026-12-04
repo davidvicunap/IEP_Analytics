@@ -1,9 +1,8 @@
 // Server-side: the inputs of "At a glance". Business figures come from SEC filings (quality
 // tests, ratios against the industry); valuation uses the quote and the same daily price
 // history as the chart (both already cached for the page), so this adds no FMP calls.
-import { getQuote, isDemo } from "./data";
+import { getDailyHistory, getQuote, isDemo } from "./data";
 import { getFinancials } from "./financials";
-import { fmpHistory } from "./fmp";
 import { getQuality } from "./qualityData";
 import { getRatios } from "./ratiosData";
 import type { DataIssue, Result } from "./types";
@@ -44,7 +43,7 @@ async function valuation(symbol: string): Promise<ValuationPart> {
   // Share classes or a stale count: the history would be wrong, so no valuation line (not an error).
   const ratio = sharesConsistency(fin.data.shares, marketCap, price);
   if (ratio === null || Math.abs(ratio - 1) > SHARES_TOLERANCE) return none(null, priceAt);
-  const prices = await fmpHistory(symbol);
+  const prices = await getDailyHistory(symbol);
   if (!prices.ok) return none(prices.error, priceAt);
   const series = ttmSeries(fin.data.quarterly);
   const now = multiplesFor(marketCap, ttmAt(series, new Date().toISOString().slice(0, 10)));

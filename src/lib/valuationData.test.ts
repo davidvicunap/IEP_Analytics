@@ -10,13 +10,13 @@ vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
 let db: Db;
 vi.mock("@/db/client", () => ({ getDb: () => db }));
 const demo = { on: false };
-vi.mock("./data", () => ({ getQuote: vi.fn(), isDemo: () => demo.on }));
+vi.mock("./data", () => ({ getQuote: vi.fn(), getDailyHistory: vi.fn(), isDemo: () => demo.on }));
 vi.mock("./financials", () => ({ getFinancials: vi.fn() }));
-vi.mock("./fmp", () => ({ fmpHistory: vi.fn(), fmpTreasury10y: vi.fn(), fmpEquityRiskPremium: vi.fn() }));
+vi.mock("./fmp", () => ({ fmpTreasury10y: vi.fn(), fmpEquityRiskPremium: vi.fn() }));
 
-import { getQuote } from "./data";
+import { getDailyHistory, getQuote } from "./data";
 import { getFinancials } from "./financials";
-import { fmpEquityRiskPremium, fmpHistory, fmpTreasury10y } from "./fmp";
+import { fmpEquityRiskPremium, fmpTreasury10y } from "./fmp";
 import { getValuation, revenueCagr5 } from "./valuationData";
 
 const ok = <T,>(data: T) => ({ ok: true as const, data, fetchedAt: "2026-11-06T21:00:00.000Z" });
@@ -74,7 +74,7 @@ beforeEach(() => {
   demo.on = false;
   vi.mocked(getQuote).mockResolvedValue(ok({ symbol: "ME", name: "Me", price: 44, change: 0, changePercent: 0, marketCap: 440 }));
   vi.mocked(getFinancials).mockResolvedValue(ok(financials(1, "ME")));
-  vi.mocked(fmpHistory).mockResolvedValue(ok(candles));
+  vi.mocked(getDailyHistory).mockResolvedValue(ok(candles));
   vi.mocked(fmpTreasury10y).mockResolvedValue(ok({ value: 0.0486, date: "2026-11-06" }));
   vi.mocked(fmpEquityRiskPremium).mockResolvedValue(ok({ value: 0.0446, date: "2026-11-06" }));
 });

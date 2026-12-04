@@ -25,10 +25,15 @@ export function detectSplit(prev: { price: number; at: string }, next: { price: 
   if (!(prev.price > 0) || !(next.price > 0) || next.changePct === null || Math.abs(next.changePct) > MAX_ORDINARY_MOVE) return null;
   const age = (Date.parse(next.at) - Date.parse(prev.at)) / 86_400_000;
   if (!(age > 0) || age > MAX_AGE_DAYS) return null;
-  const r = prev.price / next.price;
+  return splitFactor(prev.price / next.price, TOLERANCE);
+}
+
+/** The split ratio (k or 1/k for k in SPLIT_FACTORS) that `oldOverNew` (an old price ÷ the new one) is within `tolerance` of, or null. */
+export function splitFactor(oldOverNew: number, tolerance: number): number | null {
+  if (!(oldOverNew > 0) || !Number.isFinite(oldOverNew)) return null;
   for (const k of SPLIT_FACTORS) {
-    if (Math.abs(r / k - 1) <= TOLERANCE) return k;
-    if (Math.abs(1 / r / k - 1) <= TOLERANCE) return 1 / k;
+    if (Math.abs(oldOverNew / k - 1) <= tolerance) return k;
+    if (Math.abs(1 / oldOverNew / k - 1) <= tolerance) return 1 / k;
   }
   return null;
 }
