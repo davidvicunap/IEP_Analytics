@@ -78,19 +78,22 @@ export default function SizeCalculator({
       set={{ setDirection, setEntry, setStopKind, setStopPrice, setMultiple, setRiskKind, setPct, setOddsKind, setWinRate, setPayoff, setFraction }}
     />
   );
+  // Side by side only when the calculator itself is wide (a canvas window can be narrow on a wide screen).
   const body = (
-    <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      {inputs}
-      <div className="lg:sticky lg:top-24 lg:self-start">
-        <h3 className="control-label mb-2">{S.resultLabel}</h3>
-        <div aria-live="polite">
-          <WithAtr symbol={symbol} on={stopKind === "atr"}>
-            {(atr) => (
-              <WithOdds on={riskKind === "kelly" && oddsKind === "trades"}>{(odds) => <Result form={form} atr={atr} odds={odds} issuesId={issuesId} />}</WithOdds>
-            )}
-          </WithAtr>
+    <div className="@container">
+      <div className="grid gap-x-10 gap-y-8 @3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        {inputs}
+        <div className="@3xl:sticky @3xl:top-24 @3xl:self-start">
+          <h3 className="control-label mb-2">{S.resultLabel}</h3>
+          <div aria-live="polite">
+            <WithAtr symbol={symbol} on={stopKind === "atr"}>
+              {(atr) => (
+                <WithOdds on={riskKind === "kelly" && oddsKind === "trades"}>{(odds) => <Result form={form} atr={atr} odds={odds} issuesId={issuesId} />}</WithOdds>
+              )}
+            </WithAtr>
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground">{S.note}</p>
         </div>
-        <p className="mt-4 text-xs text-muted-foreground">{S.note}</p>
       </div>
     </div>
   );
