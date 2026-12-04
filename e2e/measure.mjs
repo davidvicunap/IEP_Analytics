@@ -13,7 +13,7 @@ const base = process.argv[2] ?? "http://localhost:3123";
 const out = process.argv[3] ?? "measure.json";
 const RUNS = Number(process.argv[4] ?? 3);
 
-const WATCHLIST = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "JPM", "V", "KO"];
+const WATCHLIST = ["ORCL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "JPM", "V", "KO"];
 const PROFILES = {
   mobile: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, cpu: 4, net: { latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 } },
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, cpu: 1, net: null },
@@ -21,7 +21,7 @@ const PROFILES = {
 // "Useful" = the first real price on screen (a $ amount inside main content).
 const PAGES = [
   { name: "home", path: "/" },
-  { name: "stock", path: "/stock/AAPL" },
+  { name: "stock", path: "/stock/ORCL" },
 ];
 
 const median = (xs) => {

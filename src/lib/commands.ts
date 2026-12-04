@@ -1,6 +1,6 @@
 // The command palette's brain: what a typed line means. Pure and instant: the words for pages,
 // stock sections, actions and settings are matched here in both languages (accents optional);
-// only company names go to the search (the SEC list, no FMP quota). "aapl valoración",
+// only company names go to the search (the SEC list, no FMP quota). "msft valoración",
 // "dcf msft", "seguir ko", "oscuro" and, on a stock page, just "insiders" all work.
 import { TICKER } from "./search";
 
@@ -173,7 +173,7 @@ export function commandsFor(q: string, ctx: Context): Command[] {
     const symbols: { symbol: string; name?: string }[] = [];
     const typed = rest.toUpperCase();
     const known = [...ctx.following, ...ctx.recent];
-    // A typed ticker opens at once, unless the search found companies and it isn't one of them ("apple").
+    // A typed ticker opens at once, unless the search found companies and it isn't one of them ("coca").
     const isTicker = TICKER.test(typed) && !rest.includes(" ") && (ctx.results.length === 0 || found);
     if (isTicker) symbols.push({ symbol: typed, name: ctx.results.find((r) => r.symbol === typed)?.name });
     for (const r of ctx.results) symbols.push(r);

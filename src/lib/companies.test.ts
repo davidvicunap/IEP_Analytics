@@ -6,12 +6,12 @@ const filing = (form: string, filed: string): FilingRef => ({ accn: `acc-${form}
 
 describe("company rows", () => {
   it("lists notebooks first, then held, then followed, each symbol once with all its roles", () => {
-    const rows = companyRows({ notes: ["KO", "MSFT"], held: ["NVDA", "KO"], followed: ["AAPL", "MSFT", "NVDA"] });
-    expect(rows.map((r) => r.symbol)).toEqual(["KO", "MSFT", "NVDA", "AAPL"]);
+    const rows = companyRows({ notes: ["KO", "MSFT"], held: ["NVDA", "KO"], followed: ["ORCL", "MSFT", "NVDA"] });
+    expect(rows.map((r) => r.symbol)).toEqual(["KO", "MSFT", "NVDA", "ORCL"]);
     expect(rows[0]).toEqual({ symbol: "KO", thesis: true, held: true, followed: false });
     expect(rows[1]).toEqual({ symbol: "MSFT", thesis: true, held: false, followed: true });
     expect(rows[2]).toEqual({ symbol: "NVDA", thesis: false, held: true, followed: true });
-    expect(rows[3]).toEqual({ symbol: "AAPL", thesis: false, held: false, followed: true });
+    expect(rows[3]).toEqual({ symbol: "ORCL", thesis: false, held: false, followed: true });
   });
 
   it("is empty with nothing to show", () => {

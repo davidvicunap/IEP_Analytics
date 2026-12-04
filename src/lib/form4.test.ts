@@ -6,29 +6,29 @@ const fixture = (name: string) => readFileSync(`src/lib/__fixtures__/form4/${nam
 
 describe("parseForm4 (real filings)", () => {
   it("reads a 10b5-1 sale with its owner, price and holdings after", () => {
-    const [t] = parseForm4(fixture("aapl-sale-10b5-1.xml"), "0001140361-26-042149");
+    const [t] = parseForm4(fixture("amzn-sale-10b5-1.xml"), "0001018724-26-000060");
     expect(t).toMatchObject({
-      ownerName: "Newstead Jennifer",
-      ownerCik: 1780525,
+      ownerName: "Herrington Douglas J",
+      ownerCik: 1936006,
       isOfficer: true,
-      officerTitle: "SVP, GC and Government Affairs",
-      date: "2026-11-03",
+      officerTitle: "CEO Worldwide Amazon Stores",
+      date: "2026-12-01",
       code: "S",
       acquired: false,
-      shares: 2399,
-      price: 325.75,
-      ownedAfter: 29997,
+      shares: 1000,
+      price: 254.52,
+      ownedAfter: 487835,
       direct: true,
       planned: true,
     });
   });
 
   it("keeps every non-derivative row of a mixed filing and ignores the derivative table", () => {
-    const txs = parseForm4(fixture("aapl-exercise-sale-gift.xml"), "0001140361-26-038674");
-    expect(txs.map((t) => t.code)).toEqual(["M", "F", "S", "S", "S", "S", "G"]);
-    expect(txs.map((t) => t.seq)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    const txs = parseForm4(fixture("amzn-rsu-sale.xml"), "0001936006-26-000030");
+    expect(txs.map((t) => t.code)).toEqual(["M", "S", "S", "S", "S"]); // RSUs converted, then sold
+    expect(txs.map((t) => t.seq)).toEqual([0, 1, 2, 3, 4]);
     expect(txs.filter((t) => t.code === "S").every((t) => t.planned)).toBe(true);
-    expect(txs.every((t) => t.direct)).toBe(true); // the trust appears as a holding, not a transaction
+    expect(txs.every((t) => t.direct)).toBe(true); // the 401(k) account appears as a holding, not a transaction
   });
 
   it("reads 1/0 flags (other filing agents) and director-only owners", () => {
@@ -38,13 +38,15 @@ describe("parseForm4 (real filings)", () => {
   });
 
   it("marks a sale as planned from its footnote when the 2023 checkbox is absent", () => {
-    const old = fixture("aapl-sale-10b5-1.xml").replace("<aff10b5One>true</aff10b5One>", "");
+    const old = fixture("amzn-sale-10b5-1.xml").replace("<aff10b5One>1</aff10b5One>", "");
     expect(parseForm4(old, "x")[0].planned).toBe(true);
-    const notPlanned = old.replace(
-      "This transaction was made pursuant to a Rule 10b5-1 trading plan",
-      "This transaction was not made pursuant to a Rule 10b5-1 trading plan",
-    );
-    expect(parseForm4(notPlanned, "x")[0].planned).toBe(false);
+    for (const verb of ["made", "effected"]) {
+      const notPlanned = old.replace(
+        "This transaction was effected pursuant to a Rule 10b5-1 trading plan",
+        `This transaction was not ${verb} pursuant to a Rule 10b5-1 trading plan`,
+      );
+      expect(parseForm4(notPlanned, "x")[0].planned).toBe(false);
+    }
   });
 
   it("rejects documents that aren't Form 4 XML", () => {
@@ -52,8 +54,8 @@ describe("parseForm4 (real filings)", () => {
   });
 
   it("builds the raw XML URL from the XSL view path", () => {
-    expect(form4XmlUrl(320193, "0001140361-26-042149", "xslF345X06/form4.xml")).toBe(
-      "https://www.sec.gov/Archives/edgar/data/320193/000114036126042149/form4.xml",
+    expect(form4XmlUrl(1018724, "0001018724-26-000060", "xslF345X06/form4.xml")).toBe(
+      "https://www.sec.gov/Archives/edgar/data/1018724/000101872426000060/form4.xml",
     );
   });
 });

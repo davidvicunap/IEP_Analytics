@@ -51,8 +51,8 @@ describe("error classification", () => {
 
 describe("fmpQuote", () => {
   it("maps a quote and its trade time", async () => {
-    vi.stubGlobal("fetch", respond(200, [{ symbol: "AAPL", name: "Apple Inc.", price: 344.17, changePercentage: -1.53, timestamp: 1793995200 }]));
-    const r = await fmpQuote("AAPL");
+    vi.stubGlobal("fetch", respond(200, [{ symbol: "ORCL", name: "Oracle Corporation", price: 344.17, changePercentage: -1.53, timestamp: 1793995200 }]));
+    const r = await fmpQuote("ORCL");
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.data.price).toBe(344.17);
@@ -76,19 +76,19 @@ describe("fmpQuote", () => {
     [200, "<html>not json</html>", "upstream"],
   ])("HTTP %s → %s", async (status, body, kind) => {
     vi.stubGlobal("fetch", respond(status as number, body));
-    expect(await fmpQuote("AAPL")).toEqual({ ok: false, error: kind });
+    expect(await fmpQuote("ORCL")).toEqual({ ok: false, error: kind });
   });
 
   it("reports network failures as upstream", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
-    expect(await fmpQuote("AAPL")).toEqual({ ok: false, error: "upstream" });
+    expect(await fmpQuote("ORCL")).toEqual({ ok: false, error: "upstream" });
   });
 
   it("reports a missing key as not_configured without calling FMP", async () => {
     vi.stubEnv("FMP_API_KEY", "");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    expect(await fmpQuote("AAPL")).toEqual({ ok: false, error: "not_configured" });
+    expect(await fmpQuote("ORCL")).toEqual({ ok: false, error: "not_configured" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -102,7 +102,7 @@ describe("fmpQuote", () => {
 
   it("never writes the API key to the logs", async () => {
     vi.stubGlobal("fetch", respond(429, "Too Many Requests"));
-    await fmpQuote("AAPL");
+    await fmpQuote("ORCL");
     expect(logs.length).toBeGreaterThan(0);
     expect(logs.join("\n")).not.toContain(KEY);
     expect(JSON.parse(logs[0])).toMatchObject({ event: "provider_error", endpoint: "quote", kind: "rate_limited", status: 429 });
@@ -117,15 +117,15 @@ describe("partial results", () => {
         new Response(
           JSON.stringify(
             url.includes("search-symbol")
-              ? [{ symbol: "AAPL", name: "Apple Inc.", exchange: "NASDAQ" }, { symbol: "AAPL.L", name: "Apple LSE", exchange: "LSE" }]
-              : [{ symbol: "AAPL", name: "Apple Inc.", exchange: "NASDAQ" }, { symbol: "APLE", name: "Apple Hospitality", exchange: "NYSE" }],
+              ? [{ symbol: "KO", name: "The Coca-Cola Company", exchange: "NYSE" }, { symbol: "KO.MX", name: "The Coca-Cola Company", exchange: "MEX" }]
+              : [{ symbol: "KO", name: "The Coca-Cola Company", exchange: "NYSE" }, { symbol: "COKE", name: "Coca-Cola Consolidated", exchange: "NASDAQ" }],
           ),
           { status: 200 },
         ),
       ),
     );
-    const r = await fmpSearch("apple");
-    expect(r.ok && r.data.map((x) => x.symbol)).toEqual(["AAPL", "APLE"]);
+    const r = await fmpSearch("coca");
+    expect(r.ok && r.data.map((x) => x.symbol)).toEqual(["KO", "COKE"]);
   });
 });
 
@@ -159,14 +159,14 @@ describe("batch quotes", () => {
   const row = (symbol: string, price: number) => ({ symbol, name: `${symbol} Inc.`, price, change: 1, changePercentage: 0.5, timestamp: 1764000000 });
 
   it("asks once for the whole set, in a stable order, and maps each symbol", async () => {
-    const fetchMock = respond(200, [row("MSFT", 400), row("AAPL", 230)]);
+    const fetchMock = respond(200, [row("MSFT", 400), row("ORCL", 230)]);
     vi.stubGlobal("fetch", fetchMock);
-    const r = await fmpQuotes(["MSFT", "AAPL", "ZZZZ", "AAPL"]);
+    const r = await fmpQuotes(["MSFT", "ORCL", "ZZZZ", "ORCL"]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const url = String((fetchMock.mock.calls[0] as unknown[])[0]);
     expect(url).toContain("/batch-quote?");
-    expect(new URL(url).searchParams.get("symbols")).toBe("AAPL,MSFT,ZZZZ");
-    expect(r!.get("AAPL")).toMatchObject({ ok: true, data: { symbol: "AAPL", price: 230 } });
+    expect(new URL(url).searchParams.get("symbols")).toBe("MSFT,ORCL,ZZZZ");
+    expect(r!.get("ORCL")).toMatchObject({ ok: true, data: { symbol: "ORCL", price: 230 } });
     expect(r!.get("MSFT")).toMatchObject({ ok: true, data: { price: 400 } });
     expect(r!.get("ZZZZ")).toEqual({ ok: false, error: "not_found" });
   });
@@ -174,9 +174,9 @@ describe("batch quotes", () => {
   it("gives way to per-symbol quotes when the plan doesn't include it or the call fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal("fetch", respond(402, "Restricted Endpoint"));
-    expect(await fmpQuotes(["AAPL", "MSFT"])).toBeNull();
+    expect(await fmpQuotes(["ORCL", "MSFT"])).toBeNull();
     vi.stubGlobal("fetch", respond(500, "oops"));
-    expect(await fmpQuotes(["AAPL", "MSFT"])).toBeNull();
+    expect(await fmpQuotes(["ORCL", "MSFT"])).toBeNull();
     expect(logs.join(" ")).not.toContain(KEY);
   });
 

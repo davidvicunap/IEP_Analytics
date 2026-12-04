@@ -17,7 +17,7 @@ await ctx.route(/tradingview/, (r) => r.abort());
 const p = await ctx.newPage();
 const cdp = await ctx.newCDPSession(p);
 await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-await p.goto(base + "/stock/AAPL", { waitUntil: "load" });
+await p.goto(base + "/stock/ORCL", { waitUntil: "load" });
 await p.getByRole("heading", { level: 1 }).first().waitFor();
 await p.waitForTimeout(1500);
 const measure = async (name, act) => {

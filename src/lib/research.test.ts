@@ -27,16 +27,16 @@ describe("validating edits", () => {
 
 describe("applying edits", () => {
   it("keeps fields an edit doesn't mention", () => {
-    const first = applyInput(null, "AAPL", { thesis: "Ecosystem", bull: "Services", entry: 200, baseUpdatedAt: null }, at("10:00"), newId);
-    const second = applyInput(first, "AAPL", { bear: "China", baseUpdatedAt: first.updatedAt }, at("11:00"), newId);
-    expect(second).toMatchObject({ symbol: "AAPL", thesis: "Ecosystem", bull: "Services", bear: "China", entry: 200, updatedAt: "2026-11-11T11:00:00.000Z" });
+    const first = applyInput(null, "ORCL", { thesis: "Ecosystem", bull: "Services", entry: 200, baseUpdatedAt: null }, at("10:00"), newId);
+    const second = applyInput(first, "ORCL", { bear: "China", baseUpdatedAt: first.updatedAt }, at("11:00"), newId);
+    expect(second).toMatchObject({ symbol: "ORCL", thesis: "Ecosystem", bull: "Services", bear: "China", entry: 200, updatedAt: "2026-11-11T11:00:00.000Z" });
   });
 
   it("records each fair-value change with the price shown and how it was set", () => {
-    const a = applyInput(null, "AAPL", { fairValue: 250, price: 230, baseUpdatedAt: null }, at("10:00"), newId);
-    const b = applyInput(a, "AAPL", { thesis: "same value", fairValue: 250, price: 231, baseUpdatedAt: a.updatedAt }, at("10:30"), newId);
-    const c = applyInput(b, "AAPL", { fairValue: 271.5, fairValueSource: "dcf", price: 228, baseUpdatedAt: b.updatedAt }, at("11:00"), newId);
-    const d = applyInput(c, "AAPL", { fairValue: null, baseUpdatedAt: c.updatedAt }, at("12:00"), newId);
+    const a = applyInput(null, "ORCL", { fairValue: 250, price: 230, baseUpdatedAt: null }, at("10:00"), newId);
+    const b = applyInput(a, "ORCL", { thesis: "same value", fairValue: 250, price: 231, baseUpdatedAt: a.updatedAt }, at("10:30"), newId);
+    const c = applyInput(b, "ORCL", { fairValue: 271.5, fairValueSource: "dcf", price: 228, baseUpdatedAt: b.updatedAt }, at("11:00"), newId);
+    const d = applyInput(c, "ORCL", { fairValue: null, baseUpdatedAt: c.updatedAt }, at("12:00"), newId);
     expect(fairValueHistory(d).map((e) => [e.value, e.price, e.source])).toEqual([
       [250, 230, "manual"],
       [271.5, 228, "dcf"],
@@ -91,19 +91,19 @@ describe.each([
 ])("research store: %s", (_name, make: () => ResearchStore) => {
   it("saves, reads, lists per owner and removes", async () => {
     const store = make();
-    const r1 = await store.save("david", "AAPL", { thesis: "Ecosystem", fairValue: 250, price: 230, baseUpdatedAt: null }, at("10:00"));
+    const r1 = await store.save("david", "ORCL", { thesis: "Ecosystem", fairValue: 250, price: 230, baseUpdatedAt: null }, at("10:00"));
     expect(r1.ok).toBe(true);
     await store.save("david", "MSFT", { thesis: "Cloud", baseUpdatedAt: null }, at("11:00"));
-    await store.save("ana", "AAPL", { thesis: "Not David's", baseUpdatedAt: null }, at("12:00"));
+    await store.save("ana", "ORCL", { thesis: "Not David's", baseUpdatedAt: null }, at("12:00"));
 
-    const aapl = await store.get("david", "AAPL");
-    expect(aapl).toMatchObject({ symbol: "AAPL", thesis: "Ecosystem", fairValue: 250, updatedAt: "2026-11-11T10:00:00.000Z" });
-    expect(aapl?.log[0]).toMatchObject({ kind: "fairValue", value: 250, price: 230 });
-    expect((await store.list("david")).map((n) => n.symbol)).toEqual(["MSFT", "AAPL"]); // newest first
-    expect((await store.get("ana", "AAPL"))?.thesis).toBe("Not David's");
+    const orcl = await store.get("david", "ORCL");
+    expect(orcl).toMatchObject({ symbol: "ORCL", thesis: "Ecosystem", fairValue: 250, updatedAt: "2026-11-11T10:00:00.000Z" });
+    expect(orcl?.log[0]).toMatchObject({ kind: "fairValue", value: 250, price: 230 });
+    expect((await store.list("david")).map((n) => n.symbol)).toEqual(["MSFT", "ORCL"]); // newest first
+    expect((await store.get("ana", "ORCL"))?.thesis).toBe("Not David's");
 
-    await store.remove("david", "AAPL");
-    expect(await store.get("david", "AAPL")).toBeNull();
+    await store.remove("david", "ORCL");
+    expect(await store.get("david", "ORCL")).toBeNull();
     expect((await store.list("david")).map((n) => n.symbol)).toEqual(["MSFT"]);
   });
 

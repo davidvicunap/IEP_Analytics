@@ -24,7 +24,7 @@ describe("notebook owner", () => {
 });
 
 describe("same-origin writes", () => {
-  const req = (origin?: string) => new Request("https://iep.example/api/research/AAPL", { method: "PUT", headers: origin ? { origin } : {} });
+  const req = (origin?: string) => new Request("https://iep.example/api/research/ORCL", { method: "PUT", headers: origin ? { origin } : {} });
   it("accepts our own pages and refuses others", () => {
     expect(sameOrigin(req("https://iep.example"))).toBe(true);
     expect(sameOrigin(req())).toBe(true);

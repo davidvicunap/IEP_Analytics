@@ -13,14 +13,14 @@ npm run start:demo                         # demo data on http://localhost:3123
 npm run e2e                                # browser journeys (see e2e/README.md)
 ```
 
-- Tests and browser checks run on **demo data**. Never point them at production or spend the FMP quota (250 calls/day on the current plan).
+- Tests and browser checks run on **demo data**. No AAPL (or Apple) in demo data, fixtures, placeholders, examples or tests; use other tickers (MSFT, NVDA, KO, JPM, ORCL…). Never point them at production or spend the FMP quota (250 calls/day on the current plan).
 - CI runs typecheck, lint, tests and build on every PR. Lint warnings from the React Compiler rules are known (the app does not enable the compiler); errors fail the build.
 
 ## Where things are
 
 - `src/lib/`: data access, financial maths and state machines, all pure and unit-tested. `fmp.ts` and `sec*.ts` are the providers; `data.ts` is the facade; `resource.ts` holds the client fetch machine.
 - `src/app/api/*`: JSON routes that return `Result<T>` (`{ ok, data, fetchedAt }` or `{ ok: false, error: DataIssue }`).
-- `src/components/`: views. The home page is the research hub (`home/ResearchHub.tsx`: "Your companies": theses, holdings and followed stocks in one list (`home/Companies.tsx` over `lib/companies.ts`), and canvases; `/portfolio` and `/watchlist` redirect there). Stock page tabs live in `StockView.tsx` (Overview, Finanzas, Valuation, Filings, My research); Finanzas is `FinancialHighlights.tsx` + `FinancialStatements.tsx` over `lib/financialsView.ts`; the Trading Canvas (infinite canvas of windows, `/canvas`, `?s=AAPL` opens or starts one for a company) in `canvas/`, its model in `lib/canvas.ts`. Panels shown inside a canvas window render without their box under `<InWindow>`.
+- `src/components/`: views. The home page is the research hub (`home/ResearchHub.tsx`: "Your companies": theses, holdings and followed stocks in one list (`home/Companies.tsx` over `lib/companies.ts`), and canvases; `/portfolio` and `/watchlist` redirect there). Stock page tabs live in `StockView.tsx` (Overview, Finanzas, Valuation, Filings, My research); Finanzas is `FinancialHighlights.tsx` + `FinancialStatements.tsx` over `lib/financialsView.ts`; the Trading Canvas (infinite canvas of windows, `/canvas`, `?s=MSFT` opens or starts one for a company; there is no default company) in `canvas/`, its model in `lib/canvas.ts`. Panels shown inside a canvas window render without their box under `<InWindow>`.
 - Comps market values are SEC cover-page shares × price (`lib/marketCap.ts`); no paid market-cap feed.
 - FMP quota (free plan: 250 calls/day): lists use one `batch-quote` call when the plan has it (per-symbol calls otherwise, `fmp.fmpQuotes`). Real calls are counted per endpoint in Redis and shown on `/stats`. Cold-cache budget for a company seen for the first time today:
   - stock page: quote 1, profile 1 (a day), earnings 1 (a day; "not in your plan" is remembered for a day); a stock FMP can't price adds one price-history call for its last close.

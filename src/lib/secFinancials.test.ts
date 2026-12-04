@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { filingUrl, parseCompanyFacts, splitFactor } from "./secFinancials";
 
 // A compact companyfacts payload with the traps real filings have.
-const K24 = { accn: "0000320193-24-000123", form: "10-K", filed: "2024-11-01" };
-const K25 = { accn: "0000320193-25-000079", form: "10-K", filed: "2025-10-31" };
-const Q1 = { accn: "0000320193-25-000008", form: "10-Q", filed: "2025-01-31" };
-const Q2 = { accn: "0000320193-25-000057", form: "10-Q", filed: "2025-05-02" };
-const Q3 = { accn: "0000320193-25-000073", form: "10-Q", filed: "2025-08-01" };
+const K24 = { accn: "0001341439-24-000123", form: "10-K", filed: "2024-11-01" };
+const K25 = { accn: "0001341439-25-000079", form: "10-K", filed: "2025-10-31" };
+const Q1 = { accn: "0001341439-25-000008", form: "10-Q", filed: "2025-01-31" };
+const Q2 = { accn: "0001341439-25-000057", form: "10-Q", filed: "2025-05-02" };
+const Q3 = { accn: "0001341439-25-000073", form: "10-Q", filed: "2025-08-01" };
 
 const FY23 = { start: "2022-09-25", end: "2023-09-30" };
 const FY24 = { start: "2023-10-01", end: "2024-09-28" };
@@ -22,8 +22,8 @@ const M9 = q("2024-09-29", "2025-06-28");
 const usd = (facts: object[]) => ({ units: { USD: facts } });
 
 const FACTS = {
-  cik: 320193,
-  entityName: "Apple Inc.",
+  cik: 1341439,
+  entityName: "Oracle Corporation",
   facts: {
     "us-gaap": {
       // Old revenue tag, used until FY2024.
@@ -145,8 +145,8 @@ describe("safety", () => {
   });
 
   it("builds EDGAR filing links from the accession number", () => {
-    expect(filingUrl(320193, "0000320193-25-000079")).toBe(
-      "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.htm",
+    expect(filingUrl(1341439, "0001341439-25-000079")).toBe(
+      "https://www.sec.gov/Archives/edgar/data/1341439/000134143925000079/0001341439-25-000079-index.htm",
     );
   });
 });

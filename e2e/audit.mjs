@@ -20,19 +20,19 @@ const shots = process.argv.includes("--shots");
 const quick = process.argv.includes("--quick");
 mkdirSync(outDir, { recursive: true });
 
-const WATCHLIST = ["AAPL", "MSFT", "NVDA", "BRK.B", "GOOGL", "JPM"];
+const WATCHLIST = ["ORCL", "MSFT", "NVDA", "BRK.B", "GOOGL", "JPM"];
 // A Trading Canvas with windows of several kinds (charts are TradingView embeds, blocked below).
 const CANVASES = [
   {
     id: "c-audit",
-    name: "AAPL: audit",
+    name: "ORCL: audit",
     view: { x: 24, y: 24, zoom: 1 }, // content zooms with the canvas; window controls keep their size at any zoom
     updatedAt: "2026-11-01T00:00:00.000Z",
     widgets: [
-      { id: "w-1", kind: "chart", x: 0, y: 0, w: 760, h: 464, z: 1, symbol: "AAPL", link: 1, interval: "D" },
-      { id: "w-2", kind: "glance", x: 776, y: 0, w: 400, h: 464, z: 2, symbol: "AAPL", link: 1 },
-      { id: "w-3", kind: "financials", x: 0, y: 480, w: 760, h: 520, z: 3, symbol: "AAPL", link: 1 },
-      { id: "w-4", kind: "plan", x: 776, y: 480, w: 400, h: 360, z: 4, symbol: "AAPL", link: 1 },
+      { id: "w-1", kind: "chart", x: 0, y: 0, w: 760, h: 464, z: 1, symbol: "ORCL", link: 1, interval: "D" },
+      { id: "w-2", kind: "glance", x: 776, y: 0, w: 400, h: 464, z: 2, symbol: "ORCL", link: 1 },
+      { id: "w-3", kind: "financials", x: 0, y: 480, w: 760, h: 520, z: 3, symbol: "ORCL", link: 1 },
+      { id: "w-4", kind: "plan", x: 776, y: 480, w: 400, h: 360, z: 4, symbol: "ORCL", link: 1 },
       { id: "w-5", kind: "note", x: 1192, y: 0, w: 320, h: 240, z: 5, symbol: null, link: 0, text: "Gross margin trending up." },
     ],
   },
@@ -40,14 +40,14 @@ const CANVASES = [
 
 const PAGES = [
   { name: "home", path: "/" },
-  { name: "stock", path: "/stock/AAPL" },
-  { name: "business", path: "/stock/AAPL", tab: "business" },
-  { name: "valuation", path: "/stock/AAPL", tab: "valuation" },
-  { name: "filings", path: "/stock/AAPL", tab: "filings" },
+  { name: "stock", path: "/stock/ORCL" },
+  { name: "business", path: "/stock/ORCL", tab: "business" },
+  { name: "valuation", path: "/stock/ORCL", tab: "valuation" },
+  { name: "filings", path: "/stock/ORCL", tab: "filings" },
   { name: "screener", path: "/screener" },
-  { name: "notebook", path: "/stock/AAPL", tab: "research" },
-  { name: "plan", path: "/stock/ORCL", tab: "research" }, // an empty notebook: the guided plan
-  { name: "reader", path: "/stock/AAPL/report" },
+  { name: "notebook", path: "/stock/ORCL", tab: "research" },
+  { name: "plan", path: "/stock/ADBE", tab: "research" }, // an empty notebook: the guided plan
+  { name: "reader", path: "/stock/ORCL/report" },
   { name: "methodology", path: "/methodology" },
   { name: "stats", path: "/stats" },
   { name: "canvas-start", path: "/canvas" },

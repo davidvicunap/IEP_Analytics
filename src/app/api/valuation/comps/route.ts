@@ -5,7 +5,7 @@ import { getComps, MAX_PEERS } from "@/lib/compsData";
 export const maxDuration = 30;
 
 /**
- * Comps for a ticker: ?symbol=AAPL&peers=MSFT,DELL (no `peers` = suggested from its SIC group).
+ * Comps for a ticker: ?symbol=MSFT&peers=ORCL,GOOGL (no `peers` = suggested from its SIC group).
  * Uses licensed market caps, so it stays behind the beta gate.
  */
 export async function GET(req: Request) {

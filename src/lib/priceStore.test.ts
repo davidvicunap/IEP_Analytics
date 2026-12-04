@@ -19,12 +19,12 @@ const q = (symbol: string, price: number): Quote => ({ symbol, name: `${symbol} 
 
 describe("stored quotes (real migration on PGlite)", () => {
   it("keeps the newest quote and marks it as stored when read back", async () => {
-    await saveQuote(db, q("AAPL", 230), "2026-11-10T15:00:00Z");
-    await saveQuote(db, q("AAPL", 231), "2026-11-10T16:00:00Z");
-    await saveQuote(db, q("AAPL", 229), "2026-11-10T14:00:00Z"); // late arrival: ignored
-    const got = await storedQuotes(db, ["AAPL", "NOPE"]);
+    await saveQuote(db, q("ORCL", 230), "2026-11-10T15:00:00Z");
+    await saveQuote(db, q("ORCL", 231), "2026-11-10T16:00:00Z");
+    await saveQuote(db, q("ORCL", 229), "2026-11-10T14:00:00Z"); // late arrival: ignored
+    const got = await storedQuotes(db, ["ORCL", "NOPE"]);
     expect(got.size).toBe(1);
-    expect(got.get("AAPL")).toEqual({ quote: { ...q("AAPL", 231), basis: "stored" }, fetchedAt: "2026-11-10T16:00:00.000Z" });
+    expect(got.get("ORCL")).toEqual({ quote: { ...q("ORCL", 231), basis: "stored" }, fetchedAt: "2026-11-10T16:00:00.000Z" });
   });
 
   it("never stores the 'stored' label itself", async () => {

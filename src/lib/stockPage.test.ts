@@ -30,7 +30,7 @@ beforeAll(async () => {
   await migrate(pg, { migrationsFolder: "./drizzle" });
   dbHolder.db = pg;
   await refreshSecurities(pg as unknown as Db, [
-    { symbol: "AAPL", cik: 320193, name: "Apple Inc.", exchange: "NASDAQ", rank: 1 },
+    { symbol: "ORCL", cik: 1341439, name: "Oracle Corporation", exchange: "NASDAQ", rank: 1 },
     { symbol: "HIMS", cik: 1773751, name: "Hims & Hers Health, Inc.", exchange: "NYSE", rank: 500 },
     { symbol: "SMCI", cik: 1375365, name: "Super Micro Computer, Inc.", exchange: "NASDAQ", rank: 300 },
   ]);
@@ -46,15 +46,15 @@ beforeEach(() => {
 
 describe("stock page price chain", () => {
   it("uses the live quote and stores it for later", async () => {
-    fmpMock.quote.set("AAPL", live("AAPL", 230));
-    const page = await getStockPage("AAPL");
-    expect(page).toMatchObject({ kind: "ok", identity: { symbol: "AAPL", name: "AAPL Inc." }, quote: { price: 230 }, priceIssue: null });
+    fmpMock.quote.set("ORCL", live("ORCL", 230));
+    const page = await getStockPage("ORCL");
+    expect(page).toMatchObject({ kind: "ok", identity: { symbol: "ORCL", name: "ORCL Inc." }, quote: { price: 230 }, priceIssue: null });
     expect(fmpMock.historyCalls).toBe(0);
   });
 
   it("falls back to the stored price, with the reason the live one failed", async () => {
-    fmpMock.quote.set("AAPL", { ok: false, error: "rate_limited" });
-    const page = await getStockPage("AAPL");
+    fmpMock.quote.set("ORCL", { ok: false, error: "rate_limited" });
+    const page = await getStockPage("ORCL");
     expect(page).toMatchObject({ kind: "ok", quote: { price: 230, basis: "stored" }, fetchedAt: "2026-11-10T20:00:00.000Z", priceIssue: "rate_limited" });
   });
 
@@ -98,10 +98,10 @@ describe("stock page price chain", () => {
 
 describe("price lists", () => {
   it("show the stored price when FMP can't answer, never the 'missing' state", async () => {
-    fmpMock.quote.set("AAPL", { ok: false, error: "rate_limited" });
+    fmpMock.quote.set("ORCL", { ok: false, error: "rate_limited" });
     fmpMock.quote.set("MSFT", { ok: false, error: "rate_limited" });
-    const [aapl, msft] = await getQuotes(["AAPL", "MSFT"]);
-    expect(aapl).toMatchObject({ symbol: "AAPL", quote: { price: 230, basis: "stored" }, error: "rate_limited" });
+    const [orcl, msft] = await getQuotes(["ORCL", "MSFT"]);
+    expect(orcl).toMatchObject({ symbol: "ORCL", quote: { price: 230, basis: "stored" }, error: "rate_limited" });
     expect(msft).toEqual({ symbol: "MSFT", error: "rate_limited" });
   });
 });

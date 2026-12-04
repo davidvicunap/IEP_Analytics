@@ -761,6 +761,8 @@ const enDeep: DeepDict = {
     empty: "This canvas is empty.",
     emptyHint: "Add a window or start from a template.",
     useTemplate: "Use a template",
+    noSymbol: "None yet",
+    pickFirst: "Choose a company first.",
     loading: "Loading the window…",
     shortcuts: "Shortcuts",
     keys: [

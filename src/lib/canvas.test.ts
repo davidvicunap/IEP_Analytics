@@ -28,7 +28,7 @@ import {
 const now = "2026-11-23T12:00:00.000Z";
 let n = 0;
 const ids = () => `w-${++n}`;
-const blank = (): CanvasDoc => newCanvas({ id: "c-1", name: "Mi lienzo", template: "blank", symbol: "AAPL", ids }, now);
+const blank = (): CanvasDoc => newCanvas({ id: "c-1", name: "Mi lienzo", template: "blank", symbol: "ORCL", ids }, now);
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 describe("what a canvas may hold", () => {
@@ -39,7 +39,7 @@ describe("what a canvas may hold", () => {
         name: "  Semana   del 23 ",
         view: { x: 10, y: 20, zoom: 9 },
         widgets: [
-          { id: "a", kind: "chart", x: 13, y: 5, w: 100, h: 99999, z: 1, symbol: "aapl", link: 1, interval: "1Y" },
+          { id: "a", kind: "chart", x: 13, y: 5, w: 100, h: 99999, z: 1, symbol: "orcl", link: 1, interval: "1Y" },
           { id: "b", kind: "chart", x: 0, y: 0, symbol: "<script>", link: 0 },
           { id: "c", kind: "bogus", symbol: "MSFT" },
           { id: "a", kind: "news", symbol: "MSFT" }, // duplicate id
@@ -53,7 +53,7 @@ describe("what a canvas may hold", () => {
     expect(c.view.zoom).toBe(2);
     expect(c.widgets.map((w) => w.id)).toEqual(["a", "d", "e"]);
     const a = c.widgets[0];
-    expect([a.x, a.y, a.w, a.h, a.symbol, a.interval]).toEqual([16, 8, 240, 4000, "AAPL", "D"]);
+    expect([a.x, a.y, a.w, a.h, a.symbol, a.interval]).toEqual([16, 8, 240, 4000, "ORCL", "D"]);
     const note = c.widgets[1];
     expect([note.symbol, note.link, note.text!.length]).toEqual(["KO", 2, 600]);
     expect(c.widgets[2].view).toBe("history");
@@ -135,16 +135,25 @@ describe("new windows land where you can see them", () => {
   });
 });
 
+describe("new canvases", () => {
+  it("has no default company: a template without one starts blank", () => {
+    for (const symbol of [null, "", "<b>"]) {
+      expect(newCanvas({ id: "c", name: "x", template: "full", symbol, ids }, now).widgets).toEqual([]);
+    }
+    expect(newCanvas({ id: "c", name: "x", template: "full", symbol: "ko", ids }, now).widgets.every((w) => w.symbol === "KO")).toBe(true);
+  });
+});
+
 describe("linked windows", () => {
   it("windows in a group follow one company; others keep theirs", () => {
-    let doc = newCanvas({ id: "c", name: "x", template: "full", symbol: "aapl", ids }, now);
+    let doc = newCanvas({ id: "c", name: "x", template: "full", symbol: "orcl", ids }, now);
     const linked = doc.widgets.filter((w) => w.link === 1);
     expect(linked.length).toBe(doc.widgets.length); // the note too: it's the company's notebook
     const chart = doc.widgets.find((w) => w.kind === "chart")!;
     doc = setWidgetLink(doc, doc.widgets.find((w) => w.kind === "news")!.id, 0, now);
     doc = setWidgetSymbol(doc, chart.id, "nvda", now);
     expect(doc.widgets.filter((w) => w.link === 1).every((w) => w.symbol === "NVDA")).toBe(true);
-    expect(doc.widgets.find((w) => w.kind === "news")!.symbol).toBe("AAPL");
+    expect(doc.widgets.find((w) => w.kind === "news")!.symbol).toBe("ORCL");
     // Joining group 1 shows its company; a new window in the group too.
     doc = setWidgetLink(doc, doc.widgets.find((w) => w.kind === "news")!.id, 1, now);
     expect(doc.widgets.find((w) => w.kind === "news")!.symbol).toBe("NVDA");
@@ -155,14 +164,14 @@ describe("linked windows", () => {
 
 describe("editing", () => {
   it("moves and resizes on the grid, never below the minimum size", () => {
-    const r = addWidget(blank(), { id: "a", kind: "chart", symbol: "AAPL", link: 0, near: { x: 0, y: 0 } }, now);
+    const r = addWidget(blank(), { id: "a", kind: "chart", symbol: "ORCL", link: 0, near: { x: 0, y: 0 } }, now);
     if (!r.ok) throw new Error();
     const doc = updateWidget(r.doc, "a", { x: 101, y: -3, w: 10, h: 333 }, now);
     expect(doc.widgets[0]).toMatchObject({ x: 104, y: 0, w: 240, h: 336 });
   });
 
   it("brings a window to the front with compact stacking numbers", () => {
-    let doc = newCanvas({ id: "c", name: "x", template: "technical", symbol: "AAPL", ids }, now);
+    let doc = newCanvas({ id: "c", name: "x", template: "technical", symbol: "ORCL", ids }, now);
     const first = doc.widgets[0].id;
     doc = focusWidget(doc, first);
     expect(doc.widgets.find((w) => w.id === first)!.z).toBe(doc.widgets.length);
@@ -170,13 +179,13 @@ describe("editing", () => {
   });
 
   it("closing can be undone; duplicating lands next to the original", () => {
-    const base = newCanvas({ id: "c", name: "x", template: "full", symbol: "AAPL", ids }, now);
+    const base = newCanvas({ id: "c", name: "x", template: "full", symbol: "ORCL", ids }, now);
     const target = base.widgets[0];
     const { doc, removed } = removeWidget(base, target.id, now);
     expect(doc.widgets.length).toBe(base.widgets.length - 1);
     expect(restoreWidget(doc, removed!, now).widgets.length).toBe(base.widgets.length);
     const d = duplicateWidget(base, target.id, "copy", now);
-    expect(d.ok && d.widget.symbol).toBe("AAPL");
+    expect(d.ok && d.widget.symbol).toBe("ORCL");
     if (d.ok) for (const w of base.widgets) expect(overlap(d.widget, w)).toBe(false);
   });
 });
@@ -192,7 +201,7 @@ describe("pan and zoom", () => {
   });
 
   it("fit shows every window, never zooming in past 100 %", () => {
-    const doc = newCanvas({ id: "c", name: "x", template: "full", symbol: "AAPL", ids }, now);
+    const doc = newCanvas({ id: "c", name: "x", template: "full", symbol: "ORCL", ids }, now);
     const v = fitView(doc.widgets, 1200, 800);
     const b = bounds(doc.widgets)!;
     expect(b.x * v.zoom + v.x).toBeGreaterThanOrEqual(31);

@@ -34,10 +34,10 @@ describe("syncing everyone's companies", () => {
     await migrate(pg, { migrationsFolder: "./drizzle" });
     db = pg as unknown as Db;
     const sec = (symbol: string, cik: number) => ({ symbol, cik, name: `${symbol} Inc.`, exchange: "NASDAQ" });
-    await db.insert(schema.securities).values([sec("AAPL", 320193), sec("MSFT", 789019), sec("KO", 21344), sec("NVDA", 1045810), sec("IBM", 51143)]);
+    await db.insert(schema.securities).values([sec("ORCL", 1341439), sec("MSFT", 789019), sec("KO", 21344), sec("NVDA", 1045810), sec("IBM", 51143)]);
     const t = new Date(now);
     await db.insert(schema.userPrefs).values([
-      { owner: "ana", key: "watchlist", value: ["AAPL", "MSFT"], updatedAt: t },
+      { owner: "ana", key: "watchlist", value: ["ORCL", "MSFT"], updatedAt: t },
       { owner: "luis", key: "watchlist", value: ["MSFT", "bad ticker!"], updatedAt: t },
       { owner: "ana", key: "screens", value: [{ name: "x" }], updatedAt: t }, // not a list of companies
     ]);
@@ -47,7 +47,7 @@ describe("syncing everyone's companies", () => {
   });
 
   it("collects followed, researched and traded companies once each", async () => {
-    expect((await trackedSymbols(db)).sort()).toEqual(["AAPL", "KO", "MSFT", "NVDA"]);
+    expect((await trackedSymbols(db)).sort()).toEqual(["KO", "MSFT", "NVDA", "ORCL"]);
   });
 
   it("reads the due ones and stops when the SEC asks to slow down", async () => {

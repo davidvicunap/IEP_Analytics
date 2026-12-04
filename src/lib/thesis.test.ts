@@ -166,13 +166,13 @@ describe("the thesis lifecycle in the notebook", () => {
   it("records when it starts being watched, closes with its outcome and reopens", () => {
     const parsed = parseInput({ stop: 200, direction: "up", reviewBy: "2027-02-01", checks: [{ type: "report" }] });
     expect(parsed.ok).toBe(true);
-    const a = applyInput(null, "AAPL", { ...(parsed as { ok: true; input: Parameters<typeof applyInput>[2] }).input, price: 230 }, t("10:00"), id);
+    const a = applyInput(null, "ORCL", { ...(parsed as { ok: true; input: Parameters<typeof applyInput>[2] }).input, price: 230 }, t("10:00"), id);
     expect(a.opened).toEqual({ at: "2026-11-20T10:00:00.000Z", price: 230 });
     expect(a.checks).toEqual([{ type: "report", id: expect.any(String), createdAt: "2026-11-20T10:00:00.000Z" }]);
-    const b = applyInput(a, "AAPL", { close: { outcome: "right", lesson: "Patience paid" }, price: 250, baseUpdatedAt: "stale is fine" }, t("11:00"), id);
+    const b = applyInput(a, "ORCL", { close: { outcome: "right", lesson: "Patience paid" }, price: 250, baseUpdatedAt: "stale is fine" }, t("11:00"), id);
     expect(b.closed).toEqual({ at: "2026-11-20T11:00:00.000Z", price: 250, outcome: "right", lesson: "Patience paid" });
     expect(isWatched(b)).toBe(false);
-    const c = applyInput(b, "AAPL", { reopen: true, price: 240, baseUpdatedAt: null }, t("12:00"), id);
+    const c = applyInput(b, "ORCL", { reopen: true, price: 240, baseUpdatedAt: null }, t("12:00"), id);
     expect(c.closed).toBeNull();
     expect(c.opened).toEqual({ at: "2026-11-20T12:00:00.000Z", price: 240 });
     expect(c.log.filter((e) => e.kind === "status").map((e) => (e.kind === "status" ? e.to : ""))).toEqual(["reopened", "closed", "opened"]);
@@ -188,7 +188,7 @@ describe("the thesis lifecycle in the notebook", () => {
 describe("checking a thesis with stored alerts", () => {
   it("records an alert once and clears it when the price recovers", async () => {
     const alerts = memoryAlerts();
-    const note: ResearchNote = { ...emptyNote("AAPL"), stop: 200, updatedAt: "2026-11-01T00:00:00.000Z" };
+    const note: ResearchNote = { ...emptyNote("ORCL"), stop: 200, updatedAt: "2026-11-01T00:00:00.000Z" };
     let p = 190;
     const facts = async (): Promise<ThesisFacts> => price(p);
     const first = await checkThesis("ana", note, alerts, facts, new Date("2026-11-20T15:00:00Z"));
@@ -199,15 +199,15 @@ describe("checking a thesis with stored alerts", () => {
     p = 210;
     const later = await checkThesis("ana", note, alerts, facts, new Date("2026-11-20T17:00:00Z"));
     expect(later.status).toBe("onTrack");
-    expect((await alerts.history("ana", "AAPL", 10)).map((a) => [a.key, a.clearedAt])).toEqual([["stop:200", "2026-11-20T17:00:00.000Z"]]);
+    expect((await alerts.history("ana", "ORCL", 10)).map((a) => [a.key, a.clearedAt])).toEqual([["stop:200", "2026-11-20T17:00:00.000Z"]]);
     // Hit again the same day: at risk again, with the same alert (no second firing).
     p = 195;
     const back = await checkThesis("ana", note, alerts, facts, new Date("2026-11-20T18:00:00Z"));
     expect(back.status).toBe("atRisk");
-    expect((await alerts.history("ana", "AAPL", 10)).map((a) => [a.firedAt, a.clearedAt])).toEqual([[first.alerts[0].firedAt, null]]);
-    await alerts.remove("ana", "AAPL");
-    expect(await alerts.history("ana", "AAPL", 10)).toEqual([]);
-    expect(await alerts.history("bob", "AAPL", 10)).toEqual([]);
+    expect((await alerts.history("ana", "ORCL", 10)).map((a) => [a.firedAt, a.clearedAt])).toEqual([[first.alerts[0].firedAt, null]]);
+    await alerts.remove("ana", "ORCL");
+    expect(await alerts.history("ana", "ORCL", 10)).toEqual([]);
+    expect(await alerts.history("bob", "ORCL", 10)).toEqual([]);
   });
 });
 

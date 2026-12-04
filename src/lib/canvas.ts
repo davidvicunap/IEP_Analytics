@@ -401,9 +401,10 @@ const LAYOUTS: Record<Exclude<Template, "blank">, Slot[]> = {
   ],
 };
 
-export function newCanvas(input: { id: string; name: string; template: Template; symbol: string; ids: () => string }, now: string): CanvasDoc {
-  const symbol = cleanSymbol(input.symbol) ?? "AAPL";
-  const slots = input.template === "blank" ? [] : LAYOUTS[input.template];
+/** A template needs a company: without one the canvas starts blank (there is no default ticker). */
+export function newCanvas(input: { id: string; name: string; template: Template; symbol: string | null; ids: () => string }, now: string): CanvasDoc {
+  const symbol = cleanSymbol(input.symbol);
+  const slots = input.template === "blank" || !symbol ? [] : LAYOUTS[input.template];
   const widgets = slots.map((s, i) => parseWidget({ ...s, id: input.ids(), z: i + 1, symbol, link: 1 })!);
   return { id: input.id, name: cleanName(input.name) || "Canvas", widgets, view: { x: 24, y: 24, zoom: 1 }, updatedAt: now };
 }

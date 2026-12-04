@@ -103,15 +103,15 @@ await test("search: a slow answer for an older query never replaces the newer on
 
 await test("search: Enter during loading waits for the answer instead of guessing", async () => {
   const p = await page();
-  await p.route(/\/api\/search\?q=apple/, async (r) => {
+  await p.route(/\/api\/search\?q=oracle/, async (r) => {
     await new Promise((res) => setTimeout(res, 500));
-    r.fulfill(json([{ symbol: "AAPL", name: "Apple Inc." }]));
+    r.fulfill(json([{ symbol: "ORCL", name: "Oracle Corporation" }]));
   });
   await p.goto(base + "/");
   const box = searchBox(p);
-  await box.fill("apple");
+  await box.fill("oracle");
   await box.press("Enter");
-  await p.waitForURL(/\/stock\/AAPL/, { timeout: 5000 });
+  await p.waitForURL(/\/stock\/ORCL/, { timeout: 5000 });
   await p.context().close();
 });
 
@@ -136,7 +136,7 @@ await test("search: failure is distinct from no results, and Enter retries", asy
 await test("search: keyboard selection, Escape and focus", async () => {
   const p = await page();
   await p.route(/\/api\/search/, (r) => r.fulfill(json([{ symbol: "MSFT", name: "Microsoft" }, { symbol: "MSTR", name: "MicroStrategy" }])));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.keyboard.press("/"); // shortcut focuses the header search
   const box = searchBox(p);
   assert(await box.evaluate((el) => el === document.activeElement), "/ didn't focus search");
@@ -161,7 +161,7 @@ await test("search: keyboard selection, Escape and focus", async () => {
 
 await test("search: ignores the / shortcut inside editable content; Ctrl+K works", async () => {
   const p = await page();
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.evaluate(() => {
     const d = document.createElement("div");
     d.contentEditable = "true";
@@ -181,8 +181,8 @@ await test("search: ignores the / shortcut inside editable content; Ctrl+K works
 
 await test("command palette: Ctrl+K goes to a stock's section, follows it, switches theme and opens pages, by keyboard", async () => {
   const p = await page({ lang: "en" });
-  await p.goto(base + "/stock/AAPL");
-  await p.getByRole("heading", { name: "Apple Inc." }).waitFor();
+  await p.goto(base + "/stock/ORCL");
+  await p.getByRole("heading", { name: "Oracle Corporation" }).waitFor();
   // A key pressed before the page's scripts are running does nothing: press again until it opens
   // (Ctrl+K toggles, so only once the dialog has had time to appear).
   const open = async () => {
@@ -270,24 +270,24 @@ await test("navigation: research, canvas and screener; More holds the method; th
 
 await test("stock page: the thesis is the main action; its tab shows only the plan until there's something to add trades and notes to", async () => {
   const p = await page({ lang: "en", planMode: "" }); // an empty notebook opens on the guided plan
-  const blank = { symbol: "AAPL", thesis: "", bull: "", bear: "", fairValue: null, entry: null, stop: null, target: null, direction: "up", reviewBy: null, checks: [], opened: null, closed: null, log: [], updatedAt: null };
+  const blank = { symbol: "ORCL", thesis: "", bull: "", bear: "", fairValue: null, entry: null, stop: null, target: null, direction: "up", reviewBy: null, checks: [], opened: null, closed: null, log: [], updatedAt: null };
   let note = blank;
-  await p.route(/\/api\/research\/AAPL$/, (r) => (r.request().method() === "GET" ? r.fulfill(json({ ok: true, fetchedAt: "x", data: note })) : r.continue()));
+  await p.route(/\/api\/research\/ORCL$/, (r) => (r.request().method() === "GET" ? r.fulfill(json({ ok: true, fetchedAt: "x", data: note })) : r.continue()));
   await p.route(/\/api\/trades$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: [] })));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   const main = p.getByTestId("thesis-button");
   await main.getByText("Write my thesis").waitFor();
   assert((await main.getAttribute("class")).includes("bg-primary"), "the thesis button is the page's primary action");
   assert((await p.locator("#research-card").count()) === 0, "an empty thesis card on the overview");
   await main.click();
   await p.waitForURL(/tab=research/);
-  await p.getByRole("heading", { name: "Why does AAPL interest you?" }).waitFor();
+  await p.getByRole("heading", { name: "Why does ORCL interest you?" }).waitFor();
   assert((await p.locator("#trades").count()) === 0, "trades offered before there's a thesis");
   assert((await p.getByRole("heading", { name: "Dated notes" }).count()) === 0, "dated notes offered before there's a thesis");
   await axe(p);
   // Once saved: the button goes back to it, and trades and notes join the tab.
   note = { ...blank, thesis: "Services keep growing.", fairValue: 250, updatedAt: "2026-11-20T00:00:00Z" };
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await main.getByText("My thesis").waitFor();
   await p.locator("#research-card").getByText("Services keep growing.").waitFor();
   await main.click();
@@ -295,7 +295,7 @@ await test("stock page: the thesis is the main action; its tab shows only the pl
   await p.getByRole("heading", { name: "Dated notes" }).waitFor();
   // Phones: the thesis button fills the row; the canvas and follow buttons are icons with names.
   await p.setViewportSize({ width: 390, height: 844 });
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await main.waitFor();
   assert((await p.getByRole("link", { name: "Canvas" }).first().isVisible()) && (await p.getByRole("button", { name: "Follow" }).first().isVisible()), "icon buttons keep their names");
   const box = await main.boundingBox();
@@ -341,7 +341,7 @@ await test("chart indicators: chosen once, every TradingView chart opens with th
   const p = await page({ lang: "en" });
   await p.route(/tradingview\.com|tradingview-widget\.com/, (r) => r.abort());
   const embedded = () => p.evaluate(() => [...document.querySelectorAll(".tradingview-widget-container script")].map((s) => JSON.parse(s.textContent || "{}").studies ?? null));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   // One small menu, not a wall of chips: closed until asked for, closed again with Escape.
   const menu = p.getByTestId("studies-menu");
   await menu.click();
@@ -357,7 +357,7 @@ await test("chart indicators: chosen once, every TradingView chart opens with th
   await p.getByTestId("studies-menu").click();
   assert(await p.getByRole("group", { name: "Saved indicators" }).getByRole("checkbox", { name: "RSI", exact: true }).isChecked(), "kept on reload");
   // A canvas chart window opens with the same indicators, and the canvas bar has the same menu.
-  await p.evaluate(() => localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-tv", name: "TV", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "chart", x: 0, y: 0, w: 640, h: 400, z: 1, symbol: "AAPL", link: 1, interval: "D" }] }])));
+  await p.evaluate(() => localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-tv", name: "TV", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "chart", x: 0, y: 0, w: 640, h: 400, z: 1, symbol: "ORCL", link: 1, interval: "D" }] }])));
   await p.goto(base + "/canvas?c=c-tv");
   await until(async () => JSON.stringify(await embedded()) === JSON.stringify([["BB@tv-basicstudies", "RSI@tv-basicstudies"]]), "canvas chart studies");
   await p.getByTestId("studies-menu").click();
@@ -370,7 +370,7 @@ await test("chart indicators: chosen once, every TradingView chart opens with th
 await test("search: touch selection on a phone (expandable header search)", async () => {
   const p = await page({ width: 375, height: 740, touch: true });
   await p.route(/\/api\/search/, (r) => r.fulfill(json([{ symbol: "NVDA", name: "NVIDIA" }])));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.getByRole("button", { name: "Buscar" }).tap();
   const box = searchBox(p);
   await box.fill("nvi");
@@ -407,7 +407,7 @@ await test("your companies: 45 followed stocks are all listed and priced, in quo
 });
 
 await test("your companies: missing prices and an expired beta session are said plainly", async () => {
-  const p = await hubWithFollowed({ watchlist: ["AAPL", "MSFT", "KO"] });
+  const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO"] });
   let mode = "partial";
   await p.route(/\/api\/quotes/, async (r) => {
     if (mode === "401") return r.fulfill(json({ error: "beta_required" }, 401));
@@ -419,7 +419,7 @@ await test("your companies: missing prices and an expired beta session are said 
   });
   await p.goto(base + "/");
   await p.getByText("No pudimos cargar 1 de 3 precios.", { exact: false }).waitFor();
-  assert((await p.getByTestId("company-AAPL").getByText("$").count()) > 0, "AAPL lost its price");
+  assert((await p.getByTestId("company-ORCL").getByText("$").count()) > 0, "ORCL lost its price");
   mode = "401";
   await p.reload();
   await p.getByText("Tu acceso a la beta caducó", { exact: false }).first().waitFor();
@@ -427,7 +427,7 @@ await test("your companies: missing prices and an expired beta session are said 
 });
 
 await test("your companies: following from a stock page puts it on the hub; unfollowing can be undone", async () => {
-  const p = await hubWithFollowed({ watchlist: ["AAPL"] });
+  const p = await hubWithFollowed({ watchlist: ["ORCL"] });
   await p.goto(base + "/stock/NVDA");
   await p.getByRole("button", { name: "Seguir", exact: true }).click();
   await p.getByText("Sigues NVDA: está en tus empresas", { exact: false }).waitFor();
@@ -436,7 +436,7 @@ await test("your companies: following from a stock page puts it on the hub; unfo
   await p.getByText("Dejaste de seguir NVDA.").waitFor();
   await p.getByRole("button", { name: "Deshacer" }).click();
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("iep.watchlist")));
-  assert(JSON.stringify(saved) === JSON.stringify(["AAPL", "NVDA"]), `after undo: ${saved}`);
+  assert(JSON.stringify(saved) === JSON.stringify(["ORCL", "NVDA"]), `after undo: ${saved}`);
   await p.goto(base + "/");
   await p.getByTestId("company-NVDA").getByText("Siguiendo").waitFor();
   // The old list's address opens the hub.
@@ -446,7 +446,7 @@ await test("your companies: following from a stock page puts it on the hub; unfo
 });
 
 await test("your companies: corrupted storage is cleaned up, not fatal", async () => {
-  const p = await hubWithFollowed({ watchlist: ["aapl", "AAPL", 7, "<b>", "ko"] });
+  const p = await hubWithFollowed({ watchlist: ["orcl", "ORCL", 7, "<b>", "ko"] });
   await p.goto(base + "/");
   await p.waitForFunction(() => document.querySelectorAll("[data-testid^='company-']").length === 2);
   assert(p.errors.length === 0, p.errors.join(" | "));
@@ -454,7 +454,7 @@ await test("your companies: corrupted storage is cleaned up, not fatal", async (
 });
 
 await test("your companies: each row says the next thing to know (a new filing, results soon); a failed SEC summary leaves it quiet", async () => {
-  const p = await hubWithFollowed({ watchlist: ["AAPL", "MSFT", "KO"], lang: "en" });
+  const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO"], lang: "en" });
   const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   const snap = (symbol, o) => ({
     symbol,
@@ -464,11 +464,11 @@ await test("your companies: each row says the next thing to know (a new filing, 
   await p.route(/\/api\/sec\/snapshot\//, (r) => {
     const s = decodeURIComponent(r.request().url().split("/snapshot/")[1]);
     if (s === "KO") return r.fulfill(json({ ok: false, error: "upstream" }, 502));
-    const o = s === "AAPL" ? { recent: [{ accn: "0000320193-26-000099", form: "8-K", filed: day(-2), reportDate: null, primaryDocument: "a.htm", items: [] }] } : { next: day(10) };
+    const o = s === "ORCL" ? { recent: [{ accn: "0001341439-26-000099", form: "8-K", filed: day(-2), reportDate: null, primaryDocument: "a.htm", items: [] }] } : { next: day(10) };
     return r.fulfill(json({ ok: true, data: snap(s, o), fetchedAt: new Date().toISOString() }));
   });
   await p.goto(base + "/");
-  await p.getByTestId("company-AAPL").getByText(/^New 8-K filed /).waitFor();
+  await p.getByTestId("company-ORCL").getByText(/^New 8-K filed /).waitFor();
   await p.getByTestId("company-MSFT").getByText(/^Results around .* \(in 10 days\)$/).waitFor();
   await p.getByTestId("company-KO").waitFor();
   assert((await p.getByTestId("company-KO").locator("[data-next]").count()) === 0, "a failed summary made up a next event");
@@ -477,7 +477,7 @@ await test("your companies: each row says the next thing to know (a new filing, 
 });
 
 await test("your companies: a fair value typed on a row is saved to the notebook, fills the difference and is watched; zero is refused, Escape cancels, an empty box removes it", async () => {
-  const p = await page({ watchlist: ["AAPL", "GOOGL"], lang: "en" }); // the demo's own notebook store, not a stub
+  const p = await page({ watchlist: ["ORCL", "GOOGL"], lang: "en" }); // the demo's own notebook store, not a stub
   await p.goto(base + "/");
   const row = p.getByTestId("company-GOOGL");
   const label = "Your fair value for GOOGL, in dollars";
@@ -514,7 +514,7 @@ await test("your companies: a fair value typed on a row is saved to the notebook
 });
 
 await test("your companies: a phone keeps the page from scrolling sideways", async () => {
-  const p = await hubWithFollowed({ watchlist: ["AAPL", "MSFT", "KO"], width: 320, height: 640, touch: true });
+  const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO"], width: 320, height: 640, touch: true });
   await p.goto(base + "/");
   await p.getByTestId("company-KO").waitFor();
   const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -535,7 +535,7 @@ await test("against its industry: one table with the industry's median, where th
       ok: true,
       fetchedAt: new Date().toISOString(),
       data: {
-        symbol: "AAPL", cik: 320193, businessType: "general", sic: 3571, sicDescription: "Electronic computers",
+        symbol: "ORCL", cik: 1341439, businessType: "general", sic: 7372, sicDescription: "Services-Prepackaged Software",
         period: { label: "FY2025", end: "2025-09-27" }, peersYear: 2025,
         ratios: [
           row("operatingMargin", "profitability", 0.33),
@@ -547,7 +547,7 @@ await test("against its industry: one table with the industry's median, where th
       },
     })),
   );
-  await p.goto(base + "/stock/AAPL?tab=business&view=highlights");
+  await p.goto(base + "/stock/ORCL?tab=business&view=highlights");
   const table = p.getByRole("region", { name: "Against its industry" });
   const margin = table.locator("[data-ratio=operatingMargin]");
   await margin.waitFor();
@@ -585,7 +585,7 @@ await test("comps: peers without a price are named in one line, not empty rows; 
       fetchedAt: new Date().toISOString(),
       data: {
         year: 2025,
-        target: { ...peer("AAPL", 400e9, 3.4e12), price: 230, businessType: "standard", sicDescription: "Electronic computers" },
+        target: { ...peer("ORCL", 400e9, 3.4e12), price: 230, businessType: "standard", sicDescription: "Services-Prepackaged Software" },
         peers: [peer("DELL", 95e9, 80e9), peer("HPQ", 54e9, 30e9), peer("CSCO", 54e9, 230e9), peer("SMCI", 15e9, null), peer("ANET", 7e9, null)],
         suggested: true,
         unknown: [],
@@ -594,7 +594,7 @@ await test("comps: peers without a price are named in one line, not empty rows; 
       },
     })),
   );
-  await p.goto(base + "/stock/AAPL?tab=valuation&view=comps");
+  await p.goto(base + "/stock/ORCL?tab=valuation&view=comps");
   const table = p.getByRole("region", { name: "Comparable companies" });
   await table.getByText("DELL", { exact: true }).waitFor();
   assert((await table.getByText("SMCI", { exact: true }).count()) === 0, "an unpriced peer is still a table row");
@@ -616,8 +616,8 @@ await test("comps: peers without a price are named in one line, not empty rows; 
 
 const report = (section, accn) => {
   const reports = [
-    { accn: "0000320193-26-000026", form: "10-K", filed: "2026-11-03", reportDate: "2026-09-26", primaryDocument: "a.htm" },
-    { accn: "0000320193-25-000079", form: "10-K", filed: "2025-10-31", reportDate: "2025-09-27", primaryDocument: "b.htm" },
+    { accn: "0001341439-26-000026", form: "10-K", filed: "2026-11-03", reportDate: "2026-09-26", primaryDocument: "a.htm" },
+    { accn: "0001341439-25-000079", form: "10-K", filed: "2025-10-31", reportDate: "2025-09-27", primaryDocument: "b.htm" },
   ];
   const para = (t) => ({ k: "p", t });
   const content =
@@ -638,11 +638,11 @@ const report = (section, accn) => {
         }
       : section === "mdna"
         ? null
-        : { key: section, chars: 300, truncated: true, blocks: [para("Apple designs smartphones."), { k: "table", rows: [["2026", "2025"], ["Net sales", "$416,161", "$391,035"]] }] };
+        : { key: section, chars: 300, truncated: true, blocks: [para("Oracle sells databases and cloud services."), { k: "table", rows: [["2026", "2025"], ["Total revenues", "$57,399", "$52,961"]] }] };
   return {
-    symbol: "AAPL",
-    cik: 320193,
-    name: "Apple Inc.",
+    symbol: "ORCL",
+    cik: 1341439,
+    name: "Oracle Corporation",
     filing: reports.find((r) => r.accn === accn) ?? reports[0], // the requested report, like the real endpoint
     reports,
     section,
@@ -660,9 +660,9 @@ await test("filing reader: sections in the URL, risk changes flagged, only-chang
     asked.push(`${u.searchParams.get("s")}|${u.searchParams.get("accn") ?? ""}`);
     r.fulfill(json({ ok: true, data: report(u.searchParams.get("s"), u.searchParams.get("accn")), fetchedAt: new Date().toISOString() }));
   });
-  await p.goto(base + "/stock/AAPL/report");
-  await p.getByRole("heading", { level: 1, name: "Apple Inc.: informe anual 10-K" }).waitFor();
-  await p.getByText("Apple designs smartphones.").waitFor();
+  await p.goto(base + "/stock/ORCL/report");
+  await p.getByRole("heading", { level: 1, name: "Oracle Corporation: informe anual 10-K" }).waitFor();
+  await p.getByText("Oracle sells databases and cloud services.").waitFor();
   await p.getByText("Esta sección es muy larga", { exact: false }).waitFor();
   await p.getByRole("button", { name: "Riesgos", exact: true }).tap();
   await p.waitForURL(/s=risks/);
@@ -674,17 +674,17 @@ await test("filing reader: sections in the URL, risk changes flagged, only-chang
   await axe(p);
   await p.getByRole("button", { name: "Análisis de la dirección" }).tap();
   await p.getByText("No encontramos esta sección en este informe", { exact: false }).waitFor();
-  await p.getByLabel("Informe", { exact: true }).selectOption("0000320193-25-000079");
-  await p.waitForURL(/accn=0000320193-25-000079/);
+  await p.getByLabel("Informe", { exact: true }).selectOption("0001341439-25-000079");
+  await p.waitForURL(/accn=0001341439-25-000079/);
   // The older report is read before going back (going back at once could cancel the read).
-  await until(() => asked.includes("mdna|0000320193-25-000079"), () => `requests: ${asked}`);
+  await until(() => asked.includes("mdna|0001341439-25-000079"), () => `requests: ${asked}`);
   await p.getByText("No encontramos esta sección en este informe", { exact: false }).waitFor();
-  assert((await p.getByLabel("Informe", { exact: true }).inputValue()) === "0000320193-25-000079", "older report not selected");
+  assert((await p.getByLabel("Informe", { exact: true }).inputValue()) === "0001341439-25-000079", "older report not selected");
   await p.goBack();
   await p.waitForURL((u) => !u.search.includes("accn"));
   // Back reads the latest report again; the picker follows once it's in.
   const picker = p.getByLabel("Informe", { exact: true });
-  await until(async () => (await picker.inputValue()) === "0000320193-26-000026", async () => `back didn't return to the latest report (shows ${await picker.inputValue()})`);
+  await until(async () => (await picker.inputValue()) === "0001341439-26-000026", async () => `back didn't return to the latest report (shows ${await picker.inputValue()})`);
   const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(over <= 0, `page overflows by ${over}px`);
   assert(p.errors.length === 0, p.errors.join(" | "));
@@ -695,11 +695,11 @@ await test("filing reader: a failed read says why and retries in place", async (
   const p = await page();
   let fail = true;
   await p.route(/\/api\/sec\/report\//, (r) => (fail ? r.fulfill(json({ ok: false, error: "upstream" }, 502)) : r.fulfill(json({ ok: true, data: report("business"), fetchedAt: new Date().toISOString() }))));
-  await p.goto(base + "/stock/AAPL/report");
+  await p.goto(base + "/stock/ORCL/report");
   await p.getByRole("button", { name: "Reintentar" }).waitFor();
   fail = false;
   await p.getByRole("button", { name: "Reintentar" }).click();
-  await p.getByText("Apple designs smartphones.").waitFor();
+  await p.getByText("Oracle sells databases and cloud services.").waitFor();
   await p.context().close();
 });
 
@@ -713,7 +713,7 @@ await test("chart: TradingView keeps its full height after its script resizes th
       body: `(()=>{const c=document.currentScript.parentElement;c.style.cssText="height:100%;width:100%";const f=document.createElement("iframe");f.style.cssText="display:block;height:100%;width:100%";c.replaceChildren(f);})();`,
     }),
   );
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" });
   const h = await p.locator(".tradingview-widget-container iframe").evaluate((f) => f.getBoundingClientRect().height);
   assert(h >= 400, `chart is ${h}px tall`);
@@ -731,7 +731,7 @@ async function syncedPage(opts) {
 
 await test("account sync: a followed list saved on one device appears on another, and edits travel both ways", async () => {
   // Device A: has stocks from before sync existed; its first sync uploads them.
-  const a = await syncedPage({ watchlist: ["ZION", "AAPL"] });
+  const a = await syncedPage({ watchlist: ["ZION", "ORCL"] });
   await a.goto(base + "/");
   await a.locator("[data-sync=synced]").waitFor();
   // Device B: a fresh browser with its own list: it gets A's stocks and keeps its own.
@@ -756,11 +756,11 @@ await test("account sync: a followed list saved on one device appears on another
 });
 
 await test("account sync: when the account can't be reached, edits stay in this browser and it says so", async () => {
-  const p = await page({ watchlist: ["AAPL"] });
+  const p = await page({ watchlist: ["ORCL"] });
   await p.route(/\/api\/prefs/, (r) => r.fulfill(json({ ok: false, error: "upstream" }, 502)));
   await p.goto(base + "/");
   await p.getByText("No pudimos guardar en tu cuenta. Se guarda en este navegador y lo reintentamos.").waitFor();
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.getByRole("button", { name: "Siguiendo" }).click();
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("iep.watchlist")));
   assert(Array.isArray(saved) && saved.length === 0, `kept locally: ${JSON.stringify(saved)}`);
@@ -773,9 +773,9 @@ await test("account sync: when the account can't be reached, edits stay in this 
 
 await test("next earnings: a listed date with estimates, an SEC estimate labelled as such, nothing when unknown", async () => {
   const p = await page();
-  let answer = { ok: true, data: { symbol: "AAPL", next: { kind: "listed", date: "2099-02-04", epsEstimate: 2.9, revenueEstimate: 156e9 }, fmpIssue: null }, fetchedAt: new Date().toISOString() };
+  let answer = { ok: true, data: { symbol: "ORCL", next: { kind: "listed", date: "2099-02-04", epsEstimate: 2.9, revenueEstimate: 156e9 }, fmpIssue: null }, fetchedAt: new Date().toISOString() };
   await p.route(/\/api\/earnings\//, (r) => r.fulfill(json(answer)));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.locator("[data-earnings=listed]").getByText("Próximos resultados: 4 feb 2099", { exact: false }).waitFor();
   await p.getByText("BPA esperado por los analistas: $2.90", { exact: false }).waitFor();
   answer = { ok: true, data: { symbol: "MSFT", next: { kind: "estimated", date: "2099-01-28", basedOn: "2098-01-29" }, fmpIssue: "rate_limited" }, fetchedAt: new Date().toISOString() };
@@ -812,7 +812,7 @@ await test("methodology: reachable from the footer, contents link to sections, i
 
 await test("stock: tabs are history entries; keyboard Home/End; old tab links land on the new place", async () => {
   const p = await page();
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   assert((await p.getByRole("tab").count()) === 5, "five tabs");
   await p.getByRole("tab", { name: "Finanzas", exact: true }).click();
   await p.waitForURL(/tab=business/);
@@ -833,10 +833,10 @@ await test("stock: tabs are history entries; keyboard Home/End; old tab links la
   await p.waitForURL((u) => !u.search.includes("tab="));
   await p.waitForFunction(() => document.getElementById("tab-overview")?.getAttribute("aria-selected") === "true");
   // Links from before the merge land on the new place, without an extra history entry.
-  await p.goto(base + "/stock/AAPL?tab=news");
+  await p.goto(base + "/stock/ORCL?tab=news");
   await p.waitForURL(/tab=filings&view=news/);
   assert((await p.getByRole("tab", { name: "Informes" }).getAttribute("aria-selected")) === "true", "old news link");
-  await p.goto(base + "/stock/AAPL?tab=chart");
+  await p.goto(base + "/stock/ORCL?tab=chart");
   await p.waitForURL((u) => !u.search.includes("tab="));
   await p.context().close();
 });
@@ -879,7 +879,7 @@ function financialsPayload() {
     ok: true,
     fetchedAt: new Date().toISOString(),
     data: {
-      symbol: "AAPL", cik: 320193, entityName: "Apple Inc.", fetchedAt: new Date().toISOString(), annual,
+      symbol: "ORCL", cik: 1341439, entityName: "Oracle Corporation", fetchedAt: new Date().toISOString(), annual,
       quarterly: { periods: [], lines: {} },
       shares: { points: [], splits: [{ after: "2022-07-01", before: "2022-10-01", ratio: 4 }], reliableFrom: null },
     },
@@ -890,7 +890,7 @@ await test("financials: highlights in words, statements in one unit, three readi
   const p = await page();
   await p.route(/\/api\/sec\/financials\//, (r) => r.fulfill(json(financialsPayload())));
   // The overview shows the first three findings and opens the full view.
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   const card = p.locator("#highlights-card");
   await card.getByText(/^Los ingresos crecieron un 10% al año/).waitFor();
   assert((await card.locator("li").count()) === 3, "three findings on the overview");
@@ -922,7 +922,7 @@ await test("financials: highlights in words, statements in one unit, three readi
   const phone = await page({ width: 360, height: 780, touch: true });
   await phone.route(/\/api\/sec\/financials\//, (r) => r.fulfill(json(financialsPayload())));
   for (const view of ["highlights", "income"]) {
-    await phone.goto(base + `/stock/AAPL?tab=business&view=${view}`);
+    await phone.goto(base + `/stock/ORCL?tab=business&view=${view}`);
     await phone.getByText(view === "income" ? "Cifras en miles de millones de dólares; negativos entre paréntesis." : /^Los ingresos crecieron/).waitFor();
     const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert(over <= 0, `${view}: page overflows by ${over}px`);
@@ -933,7 +933,7 @@ await test("financials: highlights in words, statements in one unit, three readi
 
 await test("overview: Lo esencial says why when no source can answer", async () => {
   const p = await page();
-  await p.goto(base + "/stock/AAPL"); // demo: no SEC database
+  await p.goto(base + "/stock/ORCL"); // demo: no SEC database
   await p.locator("#highlights-card").getByText("La fuente de datos no está configurada.").waitFor();
   await p.context().close();
 });
@@ -944,11 +944,11 @@ await test("data tabs: an expired beta session asks to sign in again and comes b
   const p = await page();
   // The gate answers 401 without our envelope; before, most tabs showed an empty message.
   await p.route(/\/api\/sec\/(quality|ratios)\//, (r) => r.fulfill(json({ error: "beta_required" }, 401)));
-  await p.goto(base + "/stock/AAPL?tab=business");
+  await p.goto(base + "/stock/ORCL?tab=business");
   await p.getByText("Tu acceso a la beta caducó. Vuelve a entrar para ver esta sección.").first().waitFor();
   const link = p.getByRole("link", { name: "Volver a entrar a la beta" }).first();
   const href = await link.getAttribute("href");
-  assert(href === "/beta?next=%2Fstock%2FAAPL%3Ftab%3Dbusiness", `href ${href}`);
+  assert(href === "/beta?next=%2Fstock%2FORCL%3Ftab%3Dbusiness", `href ${href}`);
   assert(!(await p.getByText("rechazó nuestra credencial").count()), "blamed the data provider");
   await axe(p);
   await p.context().close();
@@ -960,7 +960,7 @@ await test("data tabs: a failed read offers a retry that asks again in place", a
   await p.route(/\/api\/sec\/insiders\//, (r) =>
     ++calls === 1 ? r.fulfill({ status: 502, contentType: "text/html", body: "<html>bad gateway</html>" }) : r.fulfill(json({ ok: false, error: "not_configured" }, 503)),
   );
-  await p.goto(base + "/stock/AAPL?tab=filings&view=insiders");
+  await p.goto(base + "/stock/ORCL?tab=filings&view=insiders");
   await p.getByText("El proveedor de datos no responde. Inténtalo de nuevo más tarde.").waitFor();
   await p.getByRole("button", { name: "Reintentar" }).click();
   await p.getByText("La fuente de datos no está configurada.").waitFor();
@@ -1293,8 +1293,11 @@ await test("trading canvas: a template, linked windows, notes and a plan written
   await p.goto(base + "/canvas");
   await p.getByRole("heading", { level: 1, name: "Trading Canvas" }).waitFor();
   await axe(p);
-  // Start: the company and a template.
+  // Start: the company and a template. There's no default company: nothing to create until one is picked.
   const start = p.getByRole("main");
+  await p.getByTestId("start-symbol").getByText("None yet").waitFor();
+  await p.getByText("Choose a company first.").waitFor();
+  assert(await p.getByRole("button", { name: "Create canvas" }).isDisabled(), "a template canvas was offered without a company");
   await searchInside(start, "MSFT");
   await p.getByTestId("start-symbol").getByText("MSFT").waitFor();
   await p.getByRole("radio", { name: /Technical desk/ }).click();
@@ -1373,9 +1376,10 @@ await test("trading canvas: a template, linked windows, notes and a plan written
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 
-  // On a phone the add menu is a sheet and nothing scrolls sideways.
-  const m = await page({ lang: "en", width: 390, height: 844, touch: true });
+  // On a phone the add menu is a sheet and nothing scrolls sideways. The first company you follow is the default.
+  const m = await page({ lang: "en", width: 390, height: 844, touch: true, watchlist: ["KO"] });
   await m.goto(base + "/canvas");
+  await m.getByTestId("start-symbol").getByText("KO").waitFor();
   await m.getByRole("button", { name: "Create canvas" }).click();
   await m.waitForURL(/\/canvas\?c=c-/);
   await m.getByRole("button", { name: "Add window" }).tap();
@@ -1525,16 +1529,16 @@ await test("live thesis: when the check fails, the home page says so and offers 
 // ---- AI explanation (its endpoint answered with fixtures: no Claude calls in tests) ------------
 
 const explainFacts = [
-  { id: "F1", label: "Revenue · Q4 FY2026", value: "$102.5B (+8% vs Q4 FY2025)", source: "10-K filed on 2026-10-31", href: "https://www.sec.gov/Archives/edgar/data/320193/000032019326000105/" },
+  { id: "F1", label: "Revenue · Q4 FY2026", value: "$102.5B (+8% vs Q4 FY2025)", source: "10-K filed on 2026-10-31", href: "https://www.sec.gov/Archives/edgar/data/1341439/000134143926000105/" },
   { id: "F2", label: "Quality tests (Buffett) passed", value: "9 of 10 (good)", source: "10-K FY2025" },
   { id: "F3", label: "Today's multiple against its 5-year average", value: "34.2x / 27.1x (weak)", source: "price from Financial Modeling Prep and SEC figures" },
 ];
-const explainBase = { symbol: "AAPL", lang: "en", facts: explainFacts, explanation: null, generatedAt: null, model: null, canGenerate: true };
+const explainBase = { symbol: "ORCL", lang: "en", facts: explainFacts, explanation: null, generatedAt: null, model: null, canGenerate: true };
 
 await test("AI explanation: written on request, every sentence links to the facts it cites; off and empty states are plain", async () => {
   const p = await page({ lang: "en" });
   let posts = 0;
-  await p.route(/\/api\/explain\/AAPL/, (r) => {
+  await p.route(/\/api\/explain\/ORCL/, (r) => {
     if (r.request().method() === "POST") {
       posts++;
       return r.fulfill(json({ ok: true, fetchedAt: "2026-11-20T15:00:00Z", data: { ...explainBase, generatedAt: "2026-11-20T15:00:00Z", model: "claude-opus-5-5", explanation: {
@@ -1545,7 +1549,7 @@ await test("AI explanation: written on request, every sentence links to the fact
     }
     r.fulfill(json({ ok: true, fetchedAt: "2026-11-20T15:00:00Z", data: explainBase }));
   });
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   const panel = p.locator("#explain");
   await panel.getByText("There's no explanation yet for the latest figures.").waitFor();
   await panel.getByRole("button", { name: "Write the explanation" }).click();
@@ -1564,9 +1568,9 @@ await test("AI explanation: written on request, every sentence links to the fact
 
   // Not turned on here: no panel at all, rather than one that says it's off.
   const off = await page({ lang: "es" });
-  await off.route(/\/api\/explain\/AAPL/, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-20T15:00:00Z", data: { ...explainBase, lang: "es", canGenerate: false, why: "not_configured" } })));
-  const asked = off.waitForResponse((r) => /\/api\/explain\/AAPL/.test(r.url()));
-  await off.goto(base + "/stock/AAPL");
+  await off.route(/\/api\/explain\/ORCL/, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-20T15:00:00Z", data: { ...explainBase, lang: "es", canGenerate: false, why: "not_configured" } })));
+  const asked = off.waitForResponse((r) => /\/api\/explain\/ORCL/.test(r.url()));
+  await off.goto(base + "/stock/ORCL");
   await asked;
   await off.getByRole("heading", { name: "Último trimestre" }).waitFor();
   assert((await off.locator("#explain").count()) === 0, "panel shown while the feature is off");
@@ -1574,8 +1578,8 @@ await test("AI explanation: written on request, every sentence links to the fact
 
   // Too many requests: the writing fails plainly and can be tried later.
   const busy = await page({ lang: "en" });
-  await busy.route(/\/api\/explain\/AAPL/, (r) => (r.request().method() === "POST" ? r.fulfill(json({ ok: false, error: "rate_limited" }, 429)) : r.fulfill(json({ ok: true, fetchedAt: "x", data: explainBase }))));
-  await busy.goto(base + "/stock/AAPL");
+  await busy.route(/\/api\/explain\/ORCL/, (r) => (r.request().method() === "POST" ? r.fulfill(json({ ok: false, error: "rate_limited" }, 429)) : r.fulfill(json({ ok: true, fetchedAt: "x", data: explainBase }))));
+  await busy.goto(base + "/stock/ORCL");
   await busy.locator("#explain").getByRole("button", { name: "Write the explanation" }).click();
   await busy.locator("#explain").getByText(/You asked for several explanations in a row/).waitFor();
   await busy.context().close();
@@ -1647,21 +1651,21 @@ await test("screener: on a phone the results scroll inside their box, never the 
 await test("quarter in review: the latest quarter against a year ago and the quarter before, with its reports", async () => {
   const p = await page({ lang: "en" });
   const row = (key, now, yearAgo, prior, vsYearAgo, vsPrior) => ({ key, now, yearAgo, prior, vsYearAgo, vsPrior });
-  await p.route(/\/api\/sec\/quarter\//, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-08T07:00:00Z", data: { symbol: "AAPL", cik: 320193, review: {
+  await p.route(/\/api\/sec\/quarter\//, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-08T07:00:00Z", data: { symbol: "ORCL", cik: 1341439, review: {
     quarter: "2026-Q3", label: "Q4 FY2026", end: "2026-09-26", yearAgoLabel: "Q4 FY2025", priorLabel: "Q3 FY2026",
-    filing: { accn: "0000320193-26-000026", form: "10-K", filed: "2026-10-30" },
+    filing: { accn: "0001341439-26-000026", form: "10-K", filed: "2026-10-30" },
     rows: [row("revenue", 114.477e9, 102.466e9, 109.4e9, 0.1172, 0.0462), row("grossMargin", 0.4789, 0.4718, 0.5005, 0.0071, -0.0217), row("eps", null, null, 1.57, null, null)],
   } } })));
-  await p.route(/\/api\/sec\/filings\//, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-08T07:00:00Z", data: { cik: 320193, older: { available: false, loaded: false, from: null }, filings: [
-    { accn: "0000320193-26-000025", form: "8-K", filed: "2026-10-30", reportDate: "2026-10-30", primaryDocument: "aapl-8k.htm", description: "8-K", items: ["2.02", "9.01"], inlineXbrl: true },
+  await p.route(/\/api\/sec\/filings\//, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-08T07:00:00Z", data: { cik: 1341439, older: { available: false, loaded: false, from: null }, filings: [
+    { accn: "0001341439-26-000025", form: "8-K", filed: "2026-10-30", reportDate: "2026-10-30", primaryDocument: "orcl-8k.htm", description: "8-K", items: ["2.02", "9.01"], inlineXbrl: true },
   ] } })));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   const card = p.locator("#quarter");
   await card.getByText("Revenue +11.7% versus the same quarter a year ago.").waitFor();
   await card.getByText("+0.7 pts").waitFor(); // margins in points
   assert((await card.getByRole("columnheader").allInnerTexts()).join("|").includes("vs. Q4 FY2025"), "year-ago column");
-  assert((await card.getByRole("link", { name: /10-K report/ }).getAttribute("href")).endsWith("/0000320193-26-000026-index.htm"), "10-K link");
-  assert((await card.getByRole("link", { name: /Earnings release/ }).getAttribute("href")).endsWith("/aapl-8k.htm"), "release link");
+  assert((await card.getByRole("link", { name: /10-K report/ }).getAttribute("href")).endsWith("/0001341439-26-000026-index.htm"), "10-K link");
+  assert((await card.getByRole("link", { name: /Earnings release/ }).getAttribute("href")).endsWith("/orcl-8k.htm"), "release link");
   await axe(p);
   await p.context().close();
 });
@@ -1676,7 +1680,7 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
     await p.goto(base + "/");
     await axe(p);
     const box = searchBox(p);
-    await box.fill("apple");
+    await box.fill("oracle");
     await p.getByRole("option").first().waitFor();
     await box.press("Enter");
     await p.waitForURL(/\/stock\//);
@@ -1697,7 +1701,7 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
 
 await test("language switch loads the other dictionary and keeps the page working", async () => {
   const p = await page();
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.getByRole("heading", { name: "Lo esencial" }).first().waitFor();
   await p.getByRole("button", { name: /^ES,/ }).click();
   await p.getByRole("heading", { name: "Highlights" }).first().waitFor();

@@ -19,7 +19,7 @@ const controller = () => (shared ??= new SearchController());
 const STOCK_PAGE = /^\/stock\/([^/]+)/;
 
 /**
- * Ctrl/⌘+K: one box for going anywhere and doing the common things ("AAPL valuation", "follow
+ * Ctrl/⌘+K: one box for going anywhere and doing the common things ("MSFT valuation", "follow
  * KO", "dark"). Words are matched in the browser; only company names are searched. A modal
  * dialog with a combobox: arrows move, Enter runs, Escape closes and focus returns where it was.
  */

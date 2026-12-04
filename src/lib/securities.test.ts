@@ -10,13 +10,13 @@ import { parseCompanyTickers } from "./sec";
 const SEC_SAMPLE = {
   fields: ["cik", "name", "ticker", "exchange"],
   data: [
-    [320193, "Apple Inc.", "AAPL", "Nasdaq"],
-    [1418121, "Apple Hospitality REIT, Inc.", "APLE", "NYSE"],
+    [21344, "COCA COLA CO", "KO", "NYSE"],
+    [317540, "Coca-Cola Consolidated, Inc.", "COKE", "Nasdaq"],
     [789019, "MICROSOFT CORP", "MSFT", "Nasdaq"],
     [1067983, "BERKSHIRE HATHAWAY INC", "BRK-B", "NYSE"],
     [9999999, "Some OTC Co", "OTCX", "OTC"],
     [8888888, "No Exchange Co", "NOEX", null],
-    [320193, "Apple Inc.", "AAPL", "Nasdaq"],
+    [21344, "COCA COLA CO", "KO", "NYSE"],
     ["bad", "Broken row", "BAD", "NYSE"],
   ],
 };
@@ -33,8 +33,9 @@ beforeAll(async () => {
 describe("parseCompanyTickers", () => {
   it("keeps exchange-listed tickers once and drops OTC, missing exchanges and bad rows", () => {
     const rows = parseCompanyTickers(SEC_SAMPLE);
-    expect(rows.map((r) => r.symbol)).toEqual(["AAPL", "APLE", "MSFT", "BRK-B"]);
-    expect(rows[0]).toMatchObject({ cik: 320193, exchange: "NASDAQ" });
+    expect(rows.map((r) => r.symbol)).toEqual(["KO", "COKE", "MSFT", "BRK-B"]);
+    expect(rows[0]).toMatchObject({ cik: 21344, exchange: "NYSE" });
+    expect(rows[1]).toMatchObject({ cik: 317540, exchange: "NASDAQ" });
   });
 
   it("rejects an unexpected payload instead of wiping data", () => {
@@ -53,10 +54,10 @@ describe("securities table (real migration on PGlite)", () => {
   });
 
   it("ranks exact symbol, then symbol prefix, then name matches", async () => {
-    expect((await searchSecurities(db, "aapl")).map((r) => r.symbol)).toEqual(["AAPL"]);
-    // "ap" is a symbol prefix of APLE and appears in the name "Apple Inc." (AAPL).
-    expect((await searchSecurities(db, "ap")).map((r) => r.symbol)).toEqual(["APLE", "AAPL"]);
-    expect((await searchSecurities(db, "apple")).map((r) => r.symbol)).toEqual(["AAPL", "APLE"]);
+    expect((await searchSecurities(db, "ko")).map((r) => r.symbol)).toEqual(["KO"]);
+    // "co" is a symbol prefix of COKE and appears in the names "COCA COLA CO" (KO) and "MICROSOFT CORP".
+    expect((await searchSecurities(db, "co")).map((r) => r.symbol)).toEqual(["COKE", "KO", "MSFT"]);
+    expect((await searchSecurities(db, "coca")).map((r) => r.symbol)).toEqual(["KO", "COKE"]);
     expect((await searchSecurities(db, "microsoft"))[0]).toMatchObject({ symbol: "MSFT", exchange: "NASDAQ" });
     expect((await searchSecurities(db, "brk-b"))[0].symbol).toBe("BRK-B");
   });

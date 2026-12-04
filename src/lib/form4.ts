@@ -68,7 +68,7 @@ function footnoteIds(node: unknown, out = new Set<string>()): Set<string> {
 }
 
 const PLAN = /10b5-1/i;
-const NOT_PLAN = /not\s+(?:made\s+)?pursuant\s+to\s+(?:a\s+)?(?:rule\s+)?10b5-1/i;
+const NOT_PLAN = /not\s+(?:made\s+|effected\s+)?pursuant\s+to\s+(?:a\s+)?(?:rule\s+)?10b5-1/i;
 
 export function parseForm4(xml: string, accn: string): InsiderTx[] {
   const doc = obj(parser.parse(xml).ownershipDocument);

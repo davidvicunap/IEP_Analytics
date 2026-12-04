@@ -760,6 +760,8 @@ const esDeep = {
     empty: "Este lienzo está vacío.",
     emptyHint: "Añade una ventana o empieza con una plantilla.",
     useTemplate: "Usar una plantilla",
+    noSymbol: "Ninguna aún",
+    pickFirst: "Elige primero una empresa.",
     loading: "Cargando la ventana…",
     shortcuts: "Atajos",
     keys: [

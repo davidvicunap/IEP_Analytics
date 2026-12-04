@@ -33,18 +33,18 @@ describe("stock page status", () => {
 
   it("tells a provider outage apart from an unknown ticker", async () => {
     page.result = { kind: "unavailable", issue: "rate_limited" };
-    const el = (await run("AAPL")) as { type: unknown; props: { issue: string } };
+    const el = (await run("ORCL")) as { type: unknown; props: { issue: string } };
     expect(el.type).toBe(DataUnavailable);
     expect(el.props.issue).toBe("rate_limited");
   });
 
   it("renders the page with the quote and the streaming sections", async () => {
-    const quote = { symbol: "AAPL", name: "Apple", price: 1, change: 0, changePercent: 0 };
-    page.result = { kind: "ok", identity: { symbol: "AAPL", name: "Apple" }, quote, fetchedAt: "t", priceIssue: null };
-    const el = (await run("aapl")) as { type: unknown; props: { quote: { symbol: string }; identity: { symbol: string } } };
+    const quote = { symbol: "ORCL", name: "Oracle", price: 1, change: 0, changePercent: 0 };
+    page.result = { kind: "ok", identity: { symbol: "ORCL", name: "Oracle" }, quote, fetchedAt: "t", priceIssue: null };
+    const el = (await run("orcl")) as { type: unknown; props: { quote: { symbol: string }; identity: { symbol: string } } };
     expect(el.type).toBe(StockView);
-    expect(el.props.identity.symbol).toBe("AAPL");
-    expect(el.props.quote.symbol).toBe("AAPL");
+    expect(el.props.identity.symbol).toBe("ORCL");
+    expect(el.props.quote.symbol).toBe("ORCL");
   });
 
   it("opens a company with no price at all, saying why", async () => {

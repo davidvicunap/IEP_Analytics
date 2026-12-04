@@ -12,8 +12,10 @@ interface Seed {
 }
 
 const SEEDS: Record<string, Seed> = {
-  AAPL: { name: "Apple Inc.", sector: "Technology", industry: "Consumer Electronics", price: 230, revenue: 391e9,
-    f: { pe: 35, ps: 9, pb: 50, netMargin: 0.24, grossMargin: 0.46, roe: 1.5, debtToEquity: 1.8, currentRatio: 0.9, dividendYield: 0.0045 } },
+  ORCL: { name: "Oracle Corporation", sector: "Technology", industry: "Software", price: 210, revenue: 57e9,
+    f: { pe: 40, ps: 10, pb: 30, netMargin: 0.21, grossMargin: 0.7, roe: 0.9, debtToEquity: 4.5, currentRatio: 0.8, dividendYield: 0.009 } },
+  PEP: { name: "PepsiCo, Inc.", sector: "Consumer Defensive", industry: "Beverages", price: 150, revenue: 92e9,
+    f: { pe: 22, ps: 2.2, pb: 11, netMargin: 0.1, grossMargin: 0.54, roe: 0.5, debtToEquity: 2.4, currentRatio: 0.85, dividendYield: 0.037 } },
   MSFT: { name: "Microsoft Corporation", sector: "Technology", industry: "Software", price: 430, revenue: 245e9,
     f: { pe: 36, ps: 13, pb: 11, netMargin: 0.36, grossMargin: 0.69, roe: 0.33, debtToEquity: 0.3, currentRatio: 1.3, dividendYield: 0.0075 } },
   NVDA: { name: "NVIDIA Corporation", sector: "Technology", industry: "Semiconductors", price: 135, revenue: 130e9,
