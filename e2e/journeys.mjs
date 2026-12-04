@@ -41,7 +41,7 @@ const browser = await chromium.launch();
 let users = 0;
 /** A demo user of its own: an empty notebook and no trades, whatever earlier journeys saved. */
 const newUser = () => `j${Date.now().toString(36)}-${++users}`;
-// secSample: let SEC and valuation requests reach the demo server (its recorded SEC sample) instead of the "not configured" stub.
+// secSample: let SEC, valuation and score requests reach the demo server (its recorded SEC sample) instead of the "not configured" stub.
 async function page({ width = 1280, height = 900, lang = "es", theme = "light", watchlist = [], touch = false, planMode = "form", user = null, colorScheme = "light", secSample = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: lang === "es" ? "es-US" : "en-US", colorScheme });
   await ctx.addCookies([{ name: "lang", value: lang, url: base }, ...(user ? [{ name: "iep.demo-user", value: user, url: base }] : [])]);
@@ -59,7 +59,7 @@ async function page({ width = 1280, height = 900, lang = "es", theme = "light", 
   );
   await ctx.route(/tradingview\.com/, (r) => r.abort());
   await ctx.route(/\/api\/prefs/, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
-  if (!secSample) await ctx.route(/\/api\/(sec|valuation)\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
+  if (!secSample) await ctx.route(/\/api\/(sec|valuation|scores)\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
   const p = await ctx.newPage();
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
@@ -1588,6 +1588,38 @@ await test("live thesis: a stop and a condition raise alerts in the tab, on the 
   await p.getByRole("button", { name: "Reopen thesis" }).click();
   await status.getByText("At risk").waitFor();
   await p.getByText("Reopened · price $240.00").waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("health checks: Piotroski, Altman and Beneish from the 10-Ks, each part by year, and no made-up prices in the demo", async () => {
+  const p = await page({ lang: "en", secSample: true, width: 390, height: 844, touch: true });
+  const sec = p.locator("section[aria-labelledby=hl-scores]");
+  await p.goto(base + "/stock/NVDA?tab=business&view=highlights");
+  await sec.getByRole("heading", { name: "Health checks" }).waitFor();
+  await sec.getByText(/^\d of 9$/).waitFor();
+  // NVDA is a manufacturer: the original Z needs market prices, and the demo's are simulated.
+  await sec.getByText("The original Z needs real market prices. Demo prices are simulated, so it isn't calculated in the demo.").first().waitFor();
+  // Fast sales growth lifts the M-score past the line, and the page says that's what did it.
+  await sec.getByText(/^Above −1\.78: like the companies caught in the study$/).waitFor();
+  await sec.getByText("What lifts it most: Sales growth (SGI).").waitFor();
+  // Every part by year, each year linked to its 10-K.
+  await sec.getByText("Beneish M-score · Parts by year").click();
+  const table = sec.getByRole("region", { name: "Beneish M-score: parts by fiscal year" });
+  await table.waitFor();
+  const link = table.getByRole("link", { name: /^FY\d{4}: the 10-K on SEC\.gov$/ }).last();
+  const href = await link.getAttribute("href");
+  assert(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/1045810\/\d+\/[\d-]+-index\.htm$/.test(href), `10-K link ${href}`);
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll at 390 px");
+  await axe(p);
+  // ORCL isn't a manufacturer (Z″, no prices) and reports no gross profit: those scores say so.
+  await p.goto(base + "/stock/ORCL?tab=business&view=highlights");
+  await sec.getByText("Altman Z″-score", { exact: true }).waitFor();
+  await sec.getByText(/^\d+\.\d\d$/).first().waitFor();
+  await sec.getByText("Can't compute without gross profit.").first().waitFor();
+  // A bank gets none of them, and is told why.
+  await p.goto(base + "/stock/JPM?tab=business&view=highlights");
+  await sec.getByText(/These scores don't fit banks and insurers/).waitFor();
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });

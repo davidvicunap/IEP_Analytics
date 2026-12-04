@@ -6,6 +6,7 @@ import { fmtBig, fmtNum, fmtSignedPct } from "@/lib/format";
 import { KEY_METRICS, cagr, findings, fmtPerShare, metricSeries, type Finding, type KeyMetric } from "@/lib/financialsView";
 import type { StatementSet } from "@/lib/secFinancials";
 import { useFinancials } from "./financialsHooks";
+import ForensicScores from "./ForensicScores";
 import { IssueNote, Skeleton, SourceNote } from "./ui";
 import { Stat, StatList } from "./ui/stat";
 
@@ -42,10 +43,10 @@ export default function FinancialHighlights({ symbol }: { symbol: string }) {
 
   const annual = state.data.annual;
   if (annual.periods.length < 2) return <p className="text-sm text-muted-foreground">{t.fin.hl.noHistory}</p>;
-  return <Highlights annual={annual} fetchedAt={state.fetchedAt} lang={lang} />;
+  return <Highlights symbol={symbol} annual={annual} fetchedAt={state.fetchedAt} lang={lang} />;
 }
 
-function Highlights({ annual, fetchedAt, lang }: { annual: StatementSet; fetchedAt: string; lang: Lang }) {
+function Highlights({ symbol, annual, fetchedAt, lang }: { symbol: string; annual: StatementSet; fetchedAt: string; lang: Lang }) {
   const { t } = useI18n();
   const hl = t.fin.hl;
   const found = useMemo(() => findings(annual, SPAN), [annual]);
@@ -79,6 +80,8 @@ function Highlights({ annual, fetchedAt, lang }: { annual: StatementSet; fetched
       )}
 
       <SourceNote source={hl.source} asOf={fetchedAt} how={<p>{fill(hl.method, { n: String(SPAN) })}</p>} />
+
+      <ForensicScores symbol={symbol} />
     </div>
   );
 }

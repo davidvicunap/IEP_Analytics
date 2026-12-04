@@ -107,6 +107,21 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "health-scores",
+      title: "Chequeos de salud: Piotroski, Altman y Beneish",
+      body: [
+        "En Finanzas › Lo esencial, tres puntuaciones clásicas de los últimos cinco ejercicios, calculadas con los 10-K. Cada una muestra sus componentes por año y enlaza el 10-K del que sale cada año. Señalan qué revisar; no son una recomendación. [lib/forensic.ts]",
+        {
+          list: [
+            "Piotroski F (Piotroski 2000), de 0 a 9: un punto por rentabilidad sobre activos positiva, flujo de caja operativo positivo, rentabilidad mayor que el año anterior, flujo de caja mayor que el beneficio, menos deuda a largo plazo sobre activos medios (o sin deuda), mayor ratio de liquidez, no más acciones diluidas, mayor margen bruto y mayor rotación de activos. Lo que mide es la mejora frente al año anterior; 8–9 es alta y 0–1 baja, como en el estudio.",
+            "Altman Z (Altman 1968) para fabricantes (SIC 2000–3999): 1,2 × capital circulante ÷ activos + 1,4 × beneficios retenidos ÷ activos + 3,3 × beneficio operativo ÷ activos + 0,6 × valor de mercado ÷ pasivo + 1,0 × ventas ÷ activos; por encima de 2,99 zona segura, por debajo de 1,81 zona de riesgo. El valor de mercado es el cierre del último día hábil del ejercicio (FMP, el mismo historial de 5 años que Valoración) × las acciones de la portada del 10-K o 10-Q, ajustadas por splits. Para el resto, Z″ (Altman, Hartzell y Peck 1995): 6,56, 3,26, 6,72 y 1,05 × patrimonio ÷ pasivo, sin ventas ni precios; por encima de 2,6 segura, por debajo de 1,1 de riesgo.",
+            "Beneish M (Beneish 1999, ocho variables): −4,84 + 0,92 DSRI + 0,528 GMI + 0,404 AQI + 0,892 SGI + 0,115 DEPI − 0,172 SGAI + 4,679 TATA − 0,327 LVGI. Por encima de −1,78 se parece a las empresas descubiertas manipulando en el estudio. Una empresa que crece muy deprisa puede pasar el umbral solo por sus ventas, por eso se dice qué componente la sube más. Los devengos son (beneficio neto − flujo de caja operativo) ÷ activo total (Beneish, Lee y Nichols 2013); la calidad de activos usa el activo corriente y el inmovilizado material neto.",
+          ],
+        },
+        "Una cifra que falta deja ese año en blanco y dice cuál es; nunca cuenta como cero. Si el informe no etiqueta el pasivo total, se calcula como activo total − patrimonio y se indica. No se calculan para bancos ni aseguradoras. En la demo no hay precios reales, así que la Z original de los fabricantes (NVDA, KO) dice que necesita precios. Las fórmulas se comprueban contra scripts/reference/forensic_reference.py, escrito aparte a partir de los artículos.",
+      ],
+    },
+    {
       id: "valuation",
       title: "Valoración",
       body: [
@@ -320,6 +335,21 @@ const en: MethodologyText = {
         },
         "Banks: ROE ≥ 12% and ROA ≥ 1% in 80% of the years, growth in EPS and book value per share, and buybacks. Insurers: the same without ROA. REITs aren't scored: because of depreciation, their net income doesn't reflect the cash they earn.",
         "Level: “high” when it passes at least 75% of the tests that could be judged, “mixed” from 50%, “low” below that; “little data” when fewer than 4 were judged.",
+      ],
+    },
+    {
+      id: "health-scores",
+      title: "Health checks: Piotroski, Altman and Beneish",
+      body: [
+        "On Financials › Highlights, three classic scores for the last five fiscal years, computed from the 10-Ks. Each shows its parts by year and links the 10-K each year comes from. They point at what to look into; they aren't a recommendation. [lib/forensic.ts]",
+        {
+          list: [
+            "Piotroski F (Piotroski 2000), 0 to 9: a point each for positive return on assets, positive operating cash flow, return on assets up on the year before, cash flow above profit, lower long-term debt over average assets (or no debt), a higher current ratio, no more diluted shares, a higher gross margin and higher asset turnover. It measures improvement on the year before; 8–9 is high and 0–1 low, as in the study.",
+            "Altman Z (Altman 1968) for manufacturers (SIC 2000–3999): 1.2 × working capital ÷ assets + 1.4 × retained earnings ÷ assets + 3.3 × operating income ÷ assets + 0.6 × market value ÷ liabilities + 1.0 × sales ÷ assets; above 2.99 safe, below 1.81 distress. Market value is the close on the fiscal year's last trading day (FMP, the same 5-year history as Valuation) × the shares on the 10-K or 10-Q cover, adjusted for splits. For everyone else, Z″ (Altman, Hartzell and Peck 1995): 6.56, 3.26, 6.72 and 1.05 × equity ÷ liabilities, with no sales term and no prices; above 2.6 safe, below 1.1 distress.",
+            "Beneish M (Beneish 1999, eight variables): −4.84 + 0.92 DSRI + 0.528 GMI + 0.404 AQI + 0.892 SGI + 0.115 DEPI − 0.172 SGAI + 4.679 TATA − 0.327 LVGI. Above −1.78 resembles the companies caught manipulating in the study. A company growing very fast can cross the line on its sales alone, so the part that lifts it most is named. Accruals are (net income − operating cash flow) ÷ total assets (Beneish, Lee and Nichols 2013); asset quality uses current assets and net PP&E.",
+          ],
+        },
+        "A missing figure leaves that year blank and says which one; it never counts as zero. When the filing doesn't tag total liabilities, they're worked out as total assets − equity, and that's shown. Banks and insurers get none of these. The demo has no real prices, so the original Z for manufacturers (NVDA, KO) says it needs them. The formulas are checked against scripts/reference/forensic_reference.py, written separately from the papers.",
       ],
     },
     {
