@@ -110,7 +110,9 @@ export function SortTh({
   onSort: () => void;
 } & CellFlags & { className?: string }) {
   return (
-    <Th num={num} pin={pin} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"} className={className}>
+    // The button runs down to the header rule and its label sits 8 px above it, on the same
+    // line as a plain header in the same row (`pb-0` here, `pb-2` on the button).
+    <Th num={num} pin={pin} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"} className={cn("pb-0", className)}>
       <button
         type="button"
         onClick={onSort}
@@ -118,7 +120,7 @@ export function SortTh({
         // At least 44 × 44 on phones, also for a short label ("D/P"); a figure's header stays
         // flush right over its column.
         className={cn(
-          "inline-flex min-h-11 min-w-11 items-center gap-1 whitespace-nowrap hover:text-fg sm:min-h-8 sm:min-w-0",
+          "inline-flex min-h-11 min-w-11 items-end gap-1 pb-2 align-bottom whitespace-nowrap hover:text-fg sm:min-h-8 sm:min-w-0",
           num && "justify-end",
           active && "font-medium text-fg",
         )}
