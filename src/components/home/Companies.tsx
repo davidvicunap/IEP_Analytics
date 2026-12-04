@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtDate, fmtNum, fmtPrice } from "@/lib/format";
 import type { CanvasDoc } from "@/lib/canvas";
+import { symbolsOf, useCanvasesByDate } from "@/lib/canvasClient";
 import { companyRows, nextEvent, type NextEvent } from "@/lib/companies";
 import { fmtMoney } from "@/lib/money";
 import { holdingLight, holdingReasons, totals, type Light, type Reason } from "@/lib/portfolio";
@@ -37,7 +38,7 @@ const REASON_TONE: Record<Light, string> = { red: "text-down", amber: "text-warn
  * Today's price next to your fair value, what you own and what it's worth, the next thing to
  * know (an alert, a new filing, results soon) and a way into its canvas.
  */
-export default function Companies({ canvasFor }: { canvasFor: (symbol: string) => CanvasDoc | null }) {
+export default function Companies({ initialFollowed = null }: { initialFollowed?: string[] | null }) {
   const { t, lang } = useI18n();
   const R = t.research;
   const H = t.hub;
@@ -49,18 +50,23 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
   const open = useMemo(() => positions(book(trades ?? [], info.splits).open), [trades, info.splits]);
   const held = open.map((p) => p.symbol);
 
-  const followed = useWatchlist().list;
+  const local = useWatchlist().list;
   const hydrated = useHydrated();
+  // Canvases live in this browser: none on the server render and hydration.
+  const canvases = useCanvasesByDate();
+  const canvasFor = (symbol: string): CanvasDoc | null => (hydrated ? (canvases.find((c) => symbolsOf(c).includes(symbol)) ?? null) : null);
+  // The server render and hydration use the list this browser last mirrored to a cookie (null: unknown, so wait for it).
+  const followed = hydrated ? local : (initialFollowed ?? local);
   // Notebooks first (in their order), then stocks held without one, then those only followed.
   const rows = useMemo(() => companyRows({ notes: (notes ?? []).map((n) => n.symbol), held, followed }), [notes, held, followed]);
   const symbols = useMemo(() => rows.map((r) => r.symbol), [rows]);
-  const ready = !!notes && (!!trades || tradesRes.state.status === "error") && hydrated;
+  const ready = !!notes && (!!trades || tradesRes.state.status === "error") && (hydrated || initialFollowed !== null);
   const q = useQuotes(symbols, { enabled: ready && symbols.length > 0 });
   const price = (s: string) => q.items.find((i) => i.symbol === s)?.quote?.price ?? null;
   const theses = useTheses();
   const statusOf = (s: string) => (theses.state.status === "ok" ? theses.state.data.items.find((i) => i.symbol === s)?.status : undefined);
   const unseenAlerts = (s: string) => (theses.state.status === "ok" ? (theses.state.data.items.find((i) => i.symbol === s)?.alerts.filter((a) => !a.dismissedAt).length ?? 0) : 0);
-  const snaps = useSnapshots(symbols);
+  const snaps = useSnapshots(symbols, ready);
   const quoteOf = (s: string) => q.items.find((i) => i.symbol === s)?.quote ?? null;
   const [today] = useState(localToday);
 
@@ -189,8 +195,9 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
                   </span>
                   <span className="w-24">
                     <span className="sr-only">{R.cols.price}: </span>
-                    {p === null ? <span className="text-muted-foreground">—</span> : <span className="font-medium">{fmtPrice(p, lang)}</span>}
-                    {quote && <span className="block"><Change pct={quote.changePercent} className="text-xs" /></span>}
+                    {p === null ? <span className="text-muted-foreground">—</span> : <span className="font-medium" data-quote>{fmtPrice(p, lang)}</span>}
+                    {/* The day's change line is kept empty until the quote arrives, so rows don't grow. */}
+                    <span className="block min-h-4 text-xs">{quote && <Change pct={quote.changePercent} className="text-xs" />}</span>
                   </span>
                   <span className="hidden w-16 sm:block">
                     <span className="sr-only">{R.cols.gap}: </span>

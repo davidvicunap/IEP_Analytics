@@ -104,6 +104,10 @@ export function createSharedLoader(fetcher?: Fetcher) {
     forget(url: string) {
       inflight.delete(url);
     },
+    /** Starts from an answer the page already has (the server's seed); a request in flight wins. */
+    prime<T>(url: string, result: ViewResult<T>) {
+      if (result.ok && !inflight.has(url)) inflight.set(url, Promise.resolve(result as ViewResult<unknown>));
+    },
   };
 }
 

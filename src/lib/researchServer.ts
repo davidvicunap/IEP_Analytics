@@ -4,6 +4,15 @@ import { getDb } from "@/db/client";
 import { BETA_COOKIE, isGateEnabled, parseInviteCodes, verifyToken } from "./beta";
 import { isDemo } from "./data";
 import { memoryStore, postgresStore, type ResearchStore } from "./researchStore";
+import { processSingleton } from "./demoMemory";
+
+/**
+ * Demo mode with the gate off only (browser checks on demo data): a check can open its own
+ * empty notebook with this cookie, so what one check saved doesn't show in the next. Ignored
+ * whenever there is a data key or the beta gate is on.
+ */
+export const DEMO_USER_COOKIE = "iep.demo-user";
+const DEMO_USER = /^[a-z0-9-]{1,40}$/;
 
 /**
  * The notebook owner: the label of the invite code in the beta cookie ("david" in
@@ -12,18 +21,20 @@ import { memoryStore, postgresStore, type ResearchStore } from "./researchStore"
  * (local development) everyone is "local". Null: no valid invite.
  */
 export async function notebookOwner(cookies: { get(name: string): { value: string } | undefined }): Promise<string | null> {
-  if (!isGateEnabled()) return "local";
+  if (!isGateEnabled()) {
+    const demoUser = isDemo() ? cookies.get(DEMO_USER_COOKIE)?.value : undefined;
+    return demoUser && DEMO_USER.test(demoUser) ? `demo-${demoUser}` : "local";
+  }
   const invite = await verifyToken(cookies.get(BETA_COOKIE)?.value, parseInviteCodes(process.env.BETA_INVITE_CODES));
   return invite?.label ?? null;
 }
 
-let demoStore: ResearchStore | null = null;
 
 /** Postgres when configured; in demo mode without a database, an in-memory store. */
 export function researchStore(): ResearchStore | null {
   const db = getDb();
   if (db) return postgresStore(db);
-  if (isDemo()) return (demoStore ??= memoryStore());
+  if (isDemo()) return processSingleton("research", memoryStore);
   return null;
 }
 

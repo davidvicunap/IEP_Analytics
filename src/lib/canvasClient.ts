@@ -12,6 +12,15 @@ export function useCanvases(): CanvasDoc[] {
   return useSyncExternalStore(canvasStore.subscribe, canvasStore.read, () => NONE);
 }
 
+/** This browser's canvases, most recently changed first. */
+export function useCanvasesByDate(): CanvasDoc[] {
+  const canvases = useCanvases();
+  return [...canvases].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+}
+
+/** Symbols a canvas shows, in the order they first appear. */
+export const symbolsOf = (c: CanvasDoc) => [...new Set(c.widgets.map((w) => w.symbol).filter((s): s is string => !!s))];
+
 /** Replaces one canvas (or adds it), keeping the others' order. */
 export function saveCanvas(doc: CanvasDoc) {
   const all = canvasStore.read();

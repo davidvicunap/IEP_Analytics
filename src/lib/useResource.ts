@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { INITIAL, fetchViewResult, reduce, sharedLoader, type Resource, type ResourceEvent } from "./resource";
+import { useSeed } from "./seed";
 
 export interface ResourceOptions<T> {
   /** Keep the last data on screen while a new URL loads (state is `loading` with `previous`). */
@@ -19,10 +20,16 @@ export interface ResourceOptions<T> {
  * - A new URL or `retry()` starts over; an older response never overwrites a newer one.
  * - Requests are aborted (or ignored, when shared) on URL change and unmount.
  * - A background pass that fails keeps the data already shown and stops polling.
+ * - When the server already read this URL for the page (a seed, see seed.tsx), it starts from
+ *   that answer and doesn't ask again until `retry()` or a new URL.
  */
 export function useResource<T>(url: string, opts: ResourceOptions<T> = {}): { state: Resource<T>; retry: () => void } {
   const { keepPrevious = false, shared = false, again, maxPasses = 1, againMs = 1000 } = opts;
-  const [state, dispatch] = useReducer(reduce as (s: Resource<T>, e: ResourceEvent<T>) => Resource<T>, INITIAL as Resource<T>);
+  const seed = useSeed<T>(url);
+  const [state, dispatch] = useReducer(reduce as (s: Resource<T>, e: ResourceEvent<T>) => Resource<T>, seed, (s): Resource<T> => (s?.ok ? { status: "ok", data: s.data, fetchedAt: s.fetchedAt } : (INITIAL as Resource<T>)));
+  // The URL whose seed is on screen, until something asks again.
+  const seededUrl = useRef(seed?.ok ? url : null);
+  const seedRef = useRef(seed);
   const [attempt, setAttempt] = useState(0);
   // `again` is usually an inline arrow: read the latest one without restarting the request.
   const againRef = useRef(again);
@@ -31,6 +38,14 @@ export function useResource<T>(url: string, opts: ResourceOptions<T> = {}): { st
   });
 
   useEffect(() => {
+    if (seededUrl.current !== null) {
+      const fromServer = seededUrl.current === url && attempt === 0;
+      seededUrl.current = null;
+      if (fromServer) {
+        if (shared && seedRef.current) sharedLoader.prime(url, seedRef.current);
+        return;
+      }
+    }
     const ctrl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let passes = 0;

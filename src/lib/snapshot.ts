@@ -2,9 +2,10 @@
 // latest report, this week's filings and when results are next expected. One database read and
 // the filings list (cached), so a row answers in milliseconds and the CDN can keep it.
 import { getDb } from "@/db/client";
+import { mapLimit } from "./data";
 import { getFilings } from "./filings";
 import { getSecurity } from "./securities";
-import { pickFilings, type SnapshotPayload } from "./snapshotShared";
+import { pickFilings, type SnapshotBatch, type SnapshotPayload } from "./snapshotShared";
 import type { Result } from "./types";
 
 export async function getSnapshot(symbol: string): Promise<Result<SnapshotPayload>> {
@@ -20,4 +21,12 @@ export async function getSnapshot(symbol: string): Promise<Result<SnapshotPayloa
   const r = await getFilings(security.symbol);
   const filings: SnapshotPayload["filings"] = r.ok ? { ok: true, data: pickFilings(r.data.filings) } : { ok: false, error: r.error };
   return { ok: true, data: { symbol: security.symbol, cik: security.cik, filings }, fetchedAt: new Date().toISOString() };
+}
+
+/** Several rows at once, a few at a time (the filings list may have to come from the SEC). */
+const BATCH_CONCURRENCY = 4;
+
+export async function getSnapshots(symbols: string[]): Promise<SnapshotBatch> {
+  const results = await mapLimit(symbols, BATCH_CONCURRENCY, getSnapshot);
+  return { items: Object.fromEntries(symbols.map((s, i) => [s, results[i]])) };
 }

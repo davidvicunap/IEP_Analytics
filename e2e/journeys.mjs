@@ -38,9 +38,12 @@ const assert = (cond, msg) => {
 };
 
 const browser = await chromium.launch();
-async function page({ width = 1280, height = 900, lang = "es", theme = "light", watchlist = [], touch = false, planMode = "form" } = {}) {
+let users = 0;
+/** A demo user of its own: an empty notebook and no trades, whatever earlier journeys saved. */
+const newUser = () => `j${Date.now().toString(36)}-${++users}`;
+async function page({ width = 1280, height = 900, lang = "es", theme = "light", watchlist = [], touch = false, planMode = "form", user = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: lang === "es" ? "es-US" : "en-US" });
-  await ctx.addCookies([{ name: "lang", value: lang, url: base }]);
+  await ctx.addCookies([{ name: "lang", value: lang, url: base }, ...(user ? [{ name: "iep.demo-user", value: user, url: base }] : [])]);
   await ctx.addInitScript(
     ([theme, list, planMode]) => {
       if (!sessionStorage.getItem("seeded")) {
@@ -78,6 +81,11 @@ async function axe(p) {
 // The stock search (other selects on the page are comboboxes too).
 const searchBox = (p) => p.getByRole("combobox", { name: /Buscar una acción|Search a stock/ });
 const json = (body, status = 200, headers = {}) => ({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
+/** Saves a notebook in the demo store, as the page's user (the home page reads them on the server). */
+async function saveNote(p, symbol, fields) {
+  const r = await p.context().request.put(`${base}/api/research/${symbol}`, { data: fields });
+  assert(r.ok(), `saving ${symbol}: ${r.status()}`);
+}
 
 // ---- Search ---------------------------------------------------------------------------------
 
@@ -305,10 +313,7 @@ await test("stock page: the thesis is the main action; its tab shows only the pl
 });
 
 await test("research hub: how to start when empty; theses with today's price and their canvas; a stock opens its canvas or starts one", async () => {
-  const p = await page({ lang: "en" });
-  let notes = [];
-  await p.route(/\/api\/research$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: notes })));
-  await p.route(/\/api\/trades$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: [] }))); // the demo store outlives a run
+  const p = await page({ lang: "en", user: newUser() });
   await p.goto(base + "/");
   await p.getByRole("heading", { level: 1, name: "My research" }).waitFor();
   await p.getByRole("heading", { name: "How it works" }).waitFor();
@@ -316,8 +321,8 @@ await test("research hub: how to start when empty; theses with today's price and
   assert((await p.getByRole("link", { name: "New canvas" }).getAttribute("href")) === "/canvas?new=1", "new canvas");
   await axe(p);
   // A thesis on KO and a canvas showing KO.
-  const note = (symbol, thesis, fairValue) => ({ symbol, thesis, bull: "", bear: "", fairValue, entry: null, stop: null, target: null, direction: "up", reviewBy: null, checks: [], opened: null, closed: null, log: [], updatedAt: "2026-11-20T00:00:00Z" });
-  notes = [note("KO", "Pricing power holds.", 80), note("MSFT", "Cloud keeps compounding.", null)];
+  await saveNote(p, "KO", { thesis: "Pricing power holds.", fairValue: 80 });
+  await saveNote(p, "MSFT", { thesis: "Cloud keeps compounding." });
   await p.evaluate(() =>
     localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-ko", name: "KO desk", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "glance", x: 0, y: 0, w: 400, h: 464, z: 1, symbol: "KO", link: 1 }] }])),
   );
@@ -383,13 +388,8 @@ await test("search: touch selection on a phone (expandable header search)", asyn
 
 const many = Array.from({ length: 45 }, (_, i) => `W${String.fromCharCode(65 + (i % 26))}${i >= 26 ? "Q" : ""}`);
 
-/** The hub with nothing but the followed list (the demo store's notebooks and trades outlive a run). */
-async function hubWithFollowed(opts) {
-  const p = await page(opts);
-  await p.route(/\/api\/research$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: [] })));
-  await p.route(/\/api\/trades$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: [] })));
-  return p;
-}
+/** The hub with nothing but the followed list: a user of its own, with no notebooks or trades. */
+const hubWithFollowed = (opts) => page({ ...opts, user: newUser() });
 
 await test("your companies: 45 followed stocks are all listed and priced, in quote pages of at most 30", async () => {
   const p = await hubWithFollowed({ watchlist: many });
@@ -417,10 +417,20 @@ await test("your companies: missing prices and an expired beta session are said 
     body.missing = [{ symbol: "KO", error: "rate_limited" }];
     r.fulfill(json(body));
   });
+  // First visit: the browser hasn't left the server a copy of its list yet, so it asks for the prices.
   await p.goto(base + "/");
   await p.getByText("No pudimos cargar 1 de 3 precios.", { exact: false }).waitFor();
   assert((await p.getByTestId("company-ORCL").getByText("$").count()) > 0, "ORCL lost its price");
+  // Next visit: the server knows the list and sends the prices with the page; nothing is asked again.
+  let asked = 0;
+  p.on("request", (r) => r.url().includes("/api/quotes") && asked++);
+  await p.reload();
+  await p.getByTestId("company-ORCL").locator("[data-quote]").waitFor();
+  await p.waitForTimeout(500);
+  assert(asked === 0, `prices asked for again: ${asked}`);
+  // When the browser does ask (here, without the list's copy) and the session has expired, it says so.
   mode = "401";
+  await p.context().clearCookies({ name: "iep.followed" });
   await p.reload();
   await p.getByText("Tu acceso a la beta caducó", { exact: false }).first().waitFor();
   await p.context().close();
@@ -461,17 +471,25 @@ await test("your companies: each row says the next thing to know (a new filing, 
     cik: 1,
     filings: { ok: true, data: { report: null, recent: o.recent ?? [], nextResults: o.next ? { date: o.next, basedOn: day(-355) } : null } },
   });
-  await p.route(/\/api\/sec\/snapshot\//, (r) => {
-    const s = decodeURIComponent(r.request().url().split("/snapshot/")[1]);
-    if (s === "KO") return r.fulfill(json({ ok: false, error: "upstream" }, 502));
-    const o = s === "ORCL" ? { recent: [{ accn: "0001341439-26-000099", form: "8-K", filed: day(-2), reportDate: null, primaryDocument: "a.htm", items: [] }] } : { next: day(10) };
-    return r.fulfill(json({ ok: true, data: snap(s, o), fetchedAt: new Date().toISOString() }));
+  const asked = [];
+  await p.route(/\/api\/sec\/snapshots\?/, (r) => {
+    const symbols = new URL(r.request().url()).searchParams.get("s").split(",");
+    asked.push(...symbols);
+    const at = new Date().toISOString();
+    const item = (s) => {
+      if (s === "KO") return { ok: false, error: "upstream" };
+      const o = s === "ORCL" ? { recent: [{ accn: "0001341439-26-000099", form: "8-K", filed: day(-2), reportDate: null, primaryDocument: "a.htm", items: [] }] } : { next: day(10) };
+      return { ok: true, data: snap(s, o), fetchedAt: at };
+    };
+    return r.fulfill(json({ ok: true, data: { items: Object.fromEntries(symbols.map((s) => [s, item(s)])) }, fetchedAt: at }));
   });
   await p.goto(base + "/");
   await p.getByTestId("company-ORCL").getByText(/^New 8-K filed /).waitFor();
   await p.getByTestId("company-MSFT").getByText(/^Results around .* \(in 10 days\)$/).waitFor();
   await p.getByTestId("company-KO").waitFor();
   assert((await p.getByTestId("company-KO").locator("[data-next]").count()) === 0, "a failed summary made up a next event");
+  // One request for the whole list: no row asked for twice.
+  assert(asked.length === new Set(asked).size && asked.length === 3, `summaries asked: ${asked.join(",")}`);
   await axe(p);
   await p.context().close();
 });
@@ -1133,39 +1151,45 @@ await test("guided plan: reasons from the data, suggested levels with their reas
 });
 
 await test("phone alerts: turn on (saved with the language), send a test, turn off; a blocked browser and an iPhone outside the app are told what to do", async () => {
-  const p = await page({ lang: "en" });
+  const user = newUser();
+  const p = await page({ lang: "en", user });
   // Headless Chromium has no push service: the browser's push and permission APIs are stood in for.
   await p.addInitScript(() => {
     let perm = sessionStorage.getItem("perm") || "default";
     Object.defineProperty(Notification, "permission", { get: () => perm, configurable: true });
-    Notification.requestPermission = async () => (perm = window.__nextPermission || "granted");
-    let current = null;
+    Notification.requestPermission = async () => {
+      perm = window.__nextPermission || "granted";
+      sessionStorage.setItem("perm", perm); // a granted permission outlives a reload
+      return perm;
+    };
+    // The subscription outlives a reload (sessionStorage), as a real one would.
+    const make = (key) => ({
+      endpoint: "https://push.example.com/send/e2e",
+      options: { applicationServerKey: key },
+      toJSON() {
+        return { endpoint: this.endpoint, expirationTime: null, keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } };
+      },
+      async unsubscribe() {
+        current = null;
+        sessionStorage.removeItem("sub");
+        return true;
+      },
+    });
+    let current = sessionStorage.getItem("sub") ? make(null) : null;
     PushManager.prototype.subscribe = async function (o) {
-      current = {
-        endpoint: "https://push.example.com/send/e2e",
-        options: { applicationServerKey: new Uint8Array(o.applicationServerKey).buffer },
-        toJSON() {
-          return { endpoint: this.endpoint, expirationTime: null, keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } };
-        },
-        async unsubscribe() {
-          current = null;
-          return true;
-        },
-      };
+      current = make(new Uint8Array(o.applicationServerKey).buffer);
+      sessionStorage.setItem("sub", "1");
       return current;
     };
     PushManager.prototype.getSubscription = async () => current;
   });
   await p.route("**/api/push/test", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, fetchedAt: new Date().toISOString(), data: { devices: 1, sent: 1 } }) }));
   // The channels show on the hub only once something is watched (a thesis with a fair value here).
-  let notes = [];
-  await p.route(/\/api\/research$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: notes })));
-  await p.route(/\/api\/trades$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: [] }))); // the demo store outlives a run
   await p.goto(base + "/research");
   await p.getByRole("heading", { level: 1, name: "My research" }).waitFor();
   await p.getByRole("heading", { name: "How it works" }).waitFor();
   assert((await p.getByTestId("push-settings").count()) === 0, "alert channels offered with nothing watched");
-  notes = [{ symbol: "KO", thesis: "Pricing power.", bull: "", bear: "", fairValue: 80, entry: null, stop: null, target: null, direction: "up", reviewBy: null, checks: [], opened: null, closed: null, log: [], updatedAt: "2026-11-20T00:00:00Z" }];
+  await saveNote(p, "KO", { thesis: "Pricing power.", fairValue: 80 });
   await p.reload();
   const box = p.getByTestId("push-settings");
   const saved = p.waitForRequest((r) => r.url().endsWith("/api/push") && r.method() === "POST");
@@ -1177,9 +1201,26 @@ await test("phone alerts: turn on (saved with the language), send a test, turn o
   await box.getByRole("button", { name: "Send a test alert" }).click();
   await box.getByText(/Sent: it should arrive/).waitFor();
   await axe(p);
+  // Next visit: one line, its place kept from the first paint (the server knows alerts were on); the settings open in a sheet.
+  await p.reload();
+  const short = p.getByTestId("push-short");
+  await short.getByText("Alerts are on for this device.").waitFor();
+  assert((await p.getByRole("heading", { name: "Where we alert you" }).count()) === 0, "the setup panel is still on the page");
+  assert(/data-testid="push-short"/.test(await (await p.context().request.get(base + "/")).text()), "the server didn't reserve the line");
+  await short.getByRole("button", { name: "Alert settings" }).click();
+  const sheet = p.getByRole("dialog", { name: "Where we alert you" });
+  await sheet.getByText("On for this device.").waitFor();
+  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished))); // audited once it has slid in
+  await axe(p);
+  await sheet.getByRole("button", { name: "Close alert settings" }).click();
+  await sheet.waitFor({ state: "detached" });
+  await short.getByRole("button", { name: "Alert settings" }).click();
   const removed = p.waitForRequest((r) => r.url().endsWith("/api/push") && r.method() === "DELETE");
-  await box.getByRole("button", { name: "Turn off on this device" }).click();
+  await sheet.getByRole("button", { name: "Turn off on this device" }).click();
   assert((await removed).postDataJSON().endpoint === "https://push.example.com/send/e2e", "wrong endpoint removed");
+  await sheet.getByRole("button", { name: "Turn on alerts on this device" }).waitFor(); // the sheet stays while it's open
+  await sheet.getByRole("button", { name: "Close alert settings" }).click();
+  await box.getByRole("button", { name: "Turn on alerts on this device" }).waitFor(); // then the setup panel is back
   // Blocked in the browser (refused at the prompt, or earlier): says how to allow it.
   await p.evaluate(() => sessionStorage.setItem("perm", "denied"));
   await p.reload();
@@ -1189,12 +1230,11 @@ await test("phone alerts: turn on (saved with the language), send a test, turn o
   await p.context().close();
 
   // An iPhone in Safari (not added to the home screen) has no push: the page says how to get it.
-  const ios = await page({ lang: "en", width: 390, height: 844, touch: true });
+  const ios = await page({ lang: "en", width: 390, height: 844, touch: true, user });
   await ios.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
     delete window.PushManager;
   });
-  await ios.route(/\/api\/research$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: notes })));
   await ios.goto(base + "/research");
   await ios.getByTestId("push-settings").getByText(/Add to Home Screen/).waitFor();
   await ios.context().close();
@@ -1516,8 +1556,8 @@ await test("live thesis: a stop and a condition raise alerts in the tab, on the 
 });
 
 await test("live thesis: when the check fails, the home page says so and offers a retry", async () => {
-  const p = await page({ lang: "en", watchlist: ["JPM"] });
-  await p.route(/\/api\/research$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-20T15:00:00Z", data: [{ symbol: "JPM", thesis: "", bull: "", bear: "", fairValue: null, entry: null, stop: 1, target: null, direction: "up", reviewBy: null, checks: [], opened: null, closed: null, log: [], updatedAt: "2026-11-20T10:00:00Z" }] })));
+  const p = await page({ lang: "en", watchlist: ["JPM"], user: newUser() });
+  await saveNote(p, "JPM", { stop: 1 });
   await p.route(/\/api\/theses$/, (r) => r.fulfill(json({ ok: false, error: "upstream" }, 502)));
   await p.goto(base + "/");
   await p.locator("#theses").getByRole("button", { name: /Try again|Retry/ }).waitFor();

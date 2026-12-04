@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BETA_COOKIE, parseInviteCodes, tokenForCode } from "./beta";
-import { notebookOwner, sameOrigin } from "./researchServer";
+import { DEMO_USER_COOKIE, notebookOwner, sameOrigin } from "./researchServer";
 
 const jar = (value?: string) => ({ get: (name: string) => (name === BETA_COOKIE && value ? { value } : undefined) });
 
@@ -20,6 +20,21 @@ describe("notebook owner", () => {
   it("is 'local' with the gate off (local development)", async () => {
     vi.stubEnv("BETA_GATE", "off");
     expect(await notebookOwner(jar())).toBe("local");
+  });
+
+  it("in demo mode with the gate off, a browser check may open its own notebook; never with a data key or the gate on", async () => {
+    const demo = (value: string) => ({ get: (name: string) => (name === DEMO_USER_COOKIE ? { value } : undefined) });
+    vi.stubEnv("BETA_GATE", "off");
+    vi.stubEnv("FMP_API_KEY", "");
+    vi.stubEnv("DEMO_MODE", "1");
+    expect(await notebookOwner(demo("j1-7"))).toBe("demo-j1-7");
+    expect(await notebookOwner(demo("Not Valid!"))).toBe("local");
+    expect(await notebookOwner(demo("x".repeat(41)))).toBe("local");
+    vi.stubEnv("FMP_API_KEY", "a-key");
+    expect(await notebookOwner(demo("j1-7"))).toBe("local");
+    vi.stubEnv("BETA_GATE", "on");
+    vi.stubEnv("BETA_INVITE_CODES", "david:IEP-AAAA-BBBB-CCCC");
+    expect(await notebookOwner(demo("j1-7"))).toBeNull();
   });
 });
 

@@ -3,6 +3,7 @@
 // trades, the followed list, thesis alerts, SEC summaries) and renders the result.
 import { daysUntil } from "./earnings";
 import type { FilingRef } from "./snapshotShared";
+import { book, positions, type Trade } from "./trades";
 
 export interface CompanyRow {
   symbol: string;
@@ -55,4 +56,15 @@ export function nextEvent(input: {
     if (days >= 0 && days <= RESULTS_WINDOW_DAYS) return { kind: "results", date: input.nextResults.date, days };
   }
   return null;
+}
+
+/**
+ * The hub's symbols in list order, as the server can work them out before the page is
+ * interactive (notebooks, open positions, the followed list's cookie copy). Splits aren't
+ * applied here: in the rare case they change what is still held, the browser asks for the
+ * difference.
+ */
+export function hubSymbols(input: { notes: { symbol: string }[]; trades: Trade[]; followed: string[] }): string[] {
+  const held = positions(book(input.trades).open).map((p) => p.symbol);
+  return companyRows({ notes: input.notes.map((n) => n.symbol), held, followed: input.followed }).map((r) => r.symbol);
 }

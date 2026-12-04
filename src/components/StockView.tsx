@@ -371,7 +371,7 @@ function StockHeader({
       {quote ? (
         <>
           <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p className="figure text-[34px] sm:text-[40px]">{fmtPrice(quote.price, lang)}</p>
+            <p className="figure text-[34px] sm:text-[40px]" data-quote>{fmtPrice(quote.price, lang)}</p>
             <p className="flex items-center gap-2">
               <Change value={quote.change} pct={quote.changePercent} className="text-[15px] font-semibold" />
               <span className="text-xs text-muted-foreground">{t.ux.vsPrevClose}</span>

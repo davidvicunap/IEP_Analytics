@@ -5,6 +5,7 @@ import { getDb, type Db } from "@/db/client";
 import { trades } from "@/db/schema";
 import { isDemo } from "./data";
 import type { Trade } from "./trades";
+import { processSingleton } from "./demoMemory";
 
 export interface TradeStore {
   list(owner: string): Promise<Trade[]>;
@@ -84,10 +85,9 @@ export function memoryTrades(): TradeStore {
   };
 }
 
-let demo: TradeStore | null = null;
 export function tradeStore(): TradeStore | null {
   const db = getDb();
   if (db) return postgresTrades(db);
-  if (isDemo()) return (demo ??= memoryTrades());
+  if (isDemo()) return processSingleton("trades", memoryTrades);
   return null;
 }

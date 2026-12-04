@@ -86,6 +86,19 @@ describe("shared loader", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it("takes an answer the server already read (a seed) without asking", async () => {
+    const fetcher = vi.fn(async () => json(200, ok));
+    const l = createSharedLoader(fetcher);
+    const seeded = { ok: true as const, data: { from: "server" }, fetchedAt: "2026-12-04T15:00:00Z" };
+    l.prime("/a", seeded);
+    expect(await l.load("/a")).toBe(seeded);
+    l.prime("/b", { ok: false, error: "upstream" }); // a failure is never kept
+    await l.load("/b");
+    l.prime("/a", ok); // nor does a seed replace an answer already there
+    expect(await l.load("/a")).toBe(seeded);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
   it("forgets a URL on request (retry)", async () => {
     const fetcher = vi.fn(async () => json(200, ok));
     const l = createSharedLoader(fetcher);

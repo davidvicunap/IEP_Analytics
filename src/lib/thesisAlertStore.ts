@@ -5,6 +5,7 @@ import { getDb, type Db } from "@/db/client";
 import { thesisAlerts } from "@/db/schema";
 import { isDemo } from "./data";
 import type { Signal, SignalData, SignalKind, StoredAlert, Tone } from "./thesis";
+import { processSingleton } from "./demoMemory";
 
 export interface AlertStore {
   /** Active alerts plus any fired since `since` (for de-duplication). */
@@ -122,12 +123,11 @@ export function memoryAlerts(): AlertStore {
   };
 }
 
-let demo: AlertStore | null = null;
 
 /** Postgres when configured; in demo mode without a database, in memory. */
 export function alertStore(): AlertStore | null {
   const db = getDb();
   if (db) return postgresAlerts(db);
-  if (isDemo()) return (demo ??= memoryAlerts());
+  if (isDemo()) return processSingleton("alerts", memoryAlerts);
   return null;
 }

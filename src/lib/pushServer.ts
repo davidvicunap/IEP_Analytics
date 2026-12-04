@@ -12,6 +12,7 @@ import en from "./i18n/en";
 import es from "./i18n/es";
 import type { CoreDict } from "./i18n/es";
 import type { PushMessage, PushSub } from "./push";
+import { processSingleton } from "./demoMemory";
 
 export interface StoredSub extends PushSub {
   lang: Lang;
@@ -95,11 +96,10 @@ export function memoryPush(): PushStore {
   };
 }
 
-let demo: PushStore | null = null;
 export function pushStore(): PushStore | null {
   const db = getDb();
   if (db) return postgresPush(db);
-  if (isDemo()) return (demo ??= memoryPush());
+  if (isDemo()) return processSingleton("push", memoryPush);
   return null;
 }
 
