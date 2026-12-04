@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { normalizeSymbol } from "@/lib/data";
 import { getFinancials } from "@/lib/financials";
 import { quarterReview, type QuarterReview } from "@/lib/quarterReview";
+import { issueStatus } from "@/lib/types";
 
 export const maxDuration = 30;
 
@@ -17,7 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ symbol:
   if (!symbol) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   const fin = await getFinancials(symbol);
   if (!fin.ok) {
-    const status = fin.error === "not_found" ? 404 : fin.error === "not_configured" ? 503 : 502;
+    const status = issueStatus(fin.error);
     return NextResponse.json(fin, { status, headers: { "Cache-Control": "no-store" } });
   }
   const data: QuarterPayload = { symbol, cik: fin.data.cik, review: quarterReview(fin.data.quarterly, fin.data.shares.splits) };

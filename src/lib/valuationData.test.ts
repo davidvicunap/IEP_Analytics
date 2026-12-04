@@ -127,7 +127,7 @@ describe("getValuation", () => {
 
   it("refuses to mix simulated prices with real filings in demo mode", async () => {
     demo.on = true;
-    expect(await getValuation("ME")).toEqual({ ok: false, error: "not_configured" });
+    expect(await getValuation("ME")).toEqual({ ok: false, error: "demo_prices" });
   });
 
   it("passes through quote errors such as plan restrictions", async () => {

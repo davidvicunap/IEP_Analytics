@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { normalizeSymbol } from "@/lib/data";
 import { getFilings } from "@/lib/filings";
+import { issueStatus } from "@/lib/types";
 
 export const maxDuration = 30;
 
@@ -10,7 +11,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ symbol: 
   if (!symbol) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   const older = new URL(req.url).searchParams.get("older") === "1";
   const result = await getFilings(symbol, older);
-  const status = result.ok ? 200 : result.error === "not_found" ? 404 : result.error === "not_configured" ? 503 : 502;
+  const status = result.ok ? 200 : issueStatus(result.error);
   return NextResponse.json(result, {
     status,
     headers: result.ok ? { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600" } : { "Cache-Control": "no-store" },

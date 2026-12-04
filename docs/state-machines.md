@@ -48,7 +48,7 @@ if (state.status === "error") return <IssueNote issue={state.issue} onRetry={ret
 return <View data={state.data} asOf={state.fetchedAt} />;
 ```
 
-The route returns `Result<T>`, with the HTTP status from the issue: `not_found` → 404, `not_configured` → 503, everything else → 502.
+The route returns `Result<T>`, with the HTTP status from the issue (`issueStatus` in `lib/types.ts`): `not_found` and `not_in_sample` → 404, `not_configured` and `demo_prices` → 503, everything else → 502.
 
 ## Catalog
 

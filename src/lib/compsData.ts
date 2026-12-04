@@ -143,8 +143,9 @@ export async function buildComps(db: Db, symbol: string, requested: string[] | n
 }
 
 export async function getComps(symbol: string, requested: string[] | null): Promise<Result<CompsPayload>> {
+  if (isDemo()) return { ok: false, error: "demo_prices" }; // market values need real prices
   const db = getDb();
-  if (!db || isDemo()) return { ok: false, error: "not_configured" };
+  if (!db) return { ok: false, error: "not_configured" };
   try {
     return await buildComps(db, symbol, requested);
   } catch (e) {

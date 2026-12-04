@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseScreen, runScreen, type ScreenerPayload } from "@/lib/screener";
 import { getUniverse } from "@/lib/screenerData";
+import { issueStatus } from "@/lib/types";
 
 export const maxDuration = 30;
 
@@ -8,7 +9,7 @@ export const maxDuration = 30;
 export async function GET(req: Request) {
   const u = await getUniverse();
   if (!u.ok) {
-    const status = u.error === "not_found" ? 404 : u.error === "not_configured" ? 503 : 502;
+    const status = issueStatus(u.error);
     return NextResponse.json(u, { status, headers: { "Cache-Control": "no-store" } });
   }
   const screen = parseScreen(new URL(req.url).searchParams);

@@ -51,7 +51,7 @@ export function isRetryable(issue: ViewIssue): boolean {
   return issue === "upstream" || issue === "rate_limited";
 }
 
-const DATA_ISSUES = new Set<DataIssue>(["not_configured", "not_found", "plan_restricted", "rate_limited", "unauthorized", "upstream"]);
+const DATA_ISSUES = new Set<DataIssue>(["not_configured", "not_found", "plan_restricted", "rate_limited", "unauthorized", "upstream", "not_in_sample", "demo_prices"]);
 
 /**
  * Reads any response from our API as a ViewResult:

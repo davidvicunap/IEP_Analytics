@@ -24,4 +24,6 @@ Measurement knobs (demo data only, never real data):
 - `IEP_TRACE=1` logs every data-facade call, to count provider calls per journey.
 - `DEMO_PRICE_FALLBACK=HIMS:none,SMCI:close,AMD:stored` makes those demo symbols behave as if FMP refused their quote (set by `npm run start:demo`).
 
+SEC and valuation requests are stubbed as "not configured" unless a journey asks for the demo's recorded SEC sample (`page({ secSample: true })`): the "demo SEC sample" journey checks real statements for a sample company, the note naming the sample, a company outside it, valuation refusing simulated prices and the screener on the sample.
+
 The demo's notebooks and trades live in the server's memory and outlive a run. A journey that needs a clean slate gets its own demo user (`page({ user: newUser() })`: the `iep.demo-user` cookie, honored only in demo mode with the gate off) and saves notebooks through the real API (`saveNote`). Don't stub `/api/research` or `/api/trades` for the home page: it reads them on the server.

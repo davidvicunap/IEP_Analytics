@@ -1,6 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { normalizeSymbol } from "@/lib/data";
 import { getInsiders } from "@/lib/insiders";
+import { issueStatus } from "@/lib/types";
 
 export const maxDuration = 30;
 
@@ -10,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ symbol:
   if (!symbol) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   // Stored data answers at once; a stale read finishes after the response.
   const result = await getInsiders(symbol, { background: (work) => after(work) });
-  const status = result.ok ? 200 : result.error === "not_found" ? 404 : result.error === "not_configured" ? 503 : 502;
+  const status = result.ok ? 200 : issueStatus(result.error);
   // While filings are still being read, every request should see (and continue) the progress.
   const cacheable = result.ok && result.data.pending === 0;
   return NextResponse.json(result, {

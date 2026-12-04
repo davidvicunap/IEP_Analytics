@@ -11,6 +11,7 @@ import { form4XmlUrl, parseForm4, summarize, type InsiderSummary, type InsiderTx
 import { secJson, secText, submissionsUrl } from "./sec";
 import { getSecurity } from "./securities";
 import type { DataIssue, Result } from "./types";
+import { usingSample } from "./secSample";
 
 export const WINDOW_DAYS = 365;
 const LOOKBACK_DAYS = WINDOW_DAYS + 45; // filings arrive up to 2 business days after the trade, plus late filers
@@ -191,6 +192,7 @@ export async function buildInsiders(
 }
 
 export async function getInsiders(symbol: string, opts: { background?: Background } = {}): Promise<Result<InsidersPayload>> {
+  if (usingSample()) return { ok: false, error: "not_in_sample" }; // Form 4 filings aren't recorded
   const db = getDb();
   if (!db) return { ok: false, error: "not_configured" };
   try {

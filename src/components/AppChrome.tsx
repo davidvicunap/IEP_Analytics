@@ -11,7 +11,7 @@ import BottomNav from "./BottomNav";
 import { Toaster } from "./ui";
 
 /** Header, footer and navigation for the app; the beta gate renders without them. */
-export default function AppChrome({ demo, children }: { demo: boolean; children: React.ReactNode }) {
+export default function AppChrome({ demo, sampleAt = null, children }: { demo: boolean; sampleAt?: string | null; children: React.ReactNode }) {
   const pathname = usePathname();
   const { t } = useI18n();
   const gate = pathname === "/beta" || pathname.startsWith("/beta/");
@@ -36,7 +36,7 @@ export default function AppChrome({ demo, children }: { demo: boolean; children:
     return (
       <div className="flex h-dvh flex-col overflow-hidden">
         {skip}
-        <Header demo={demo} />
+        <Header demo={demo} sampleAt={sampleAt} />
         <main id="main" tabIndex={-1} className="relative min-h-0 w-full flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom))] outline-none md:pb-0">
           {children}
         </main>
@@ -53,7 +53,7 @@ export default function AppChrome({ demo, children }: { demo: boolean; children:
       >
         {t.ux.skip}
       </a>
-      <Header demo={demo} />
+      <Header demo={demo} sampleAt={sampleAt} />
       <main id="main" tabIndex={-1} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-24 md:pb-10 outline-none min-h-[calc(100dvh-3.5rem)]">
         {children}
       </main>

@@ -34,6 +34,8 @@ describe("quality payload", () => {
   });
 
   it("says when there's no database to look the company up", async () => {
+    vi.stubEnv("NODE_ENV", "production"); // live mode: demo mode would read the SEC sample
     expect(await getQuality("TEST")).toEqual({ ok: false, error: "not_configured" });
+    vi.unstubAllEnvs();
   });
 });

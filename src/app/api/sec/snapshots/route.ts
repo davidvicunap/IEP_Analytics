@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { normalizeSymbol } from "@/lib/data";
 import { getSnapshots } from "@/lib/snapshot";
+import { secFetchedAt } from "@/lib/secSample";
 import { batchSettled, batchSymbols } from "@/lib/snapshotShared";
 
 export const maxDuration = 30;
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
   if (!symbols) return NextResponse.json({ ok: false, error: "not_found" }, { status: 400 });
   const batch = await getSnapshots(symbols);
   return NextResponse.json(
-    { ok: true, data: batch, fetchedAt: new Date().toISOString() },
+    { ok: true, data: batch, fetchedAt: secFetchedAt() },
     { headers: { "Cache-Control": batchSettled(batch) ? "public, s-maxage=1800, stale-while-revalidate=3600" : "no-store" } },
   );
 }

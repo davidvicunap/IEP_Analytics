@@ -41,7 +41,8 @@ const browser = await chromium.launch();
 let users = 0;
 /** A demo user of its own: an empty notebook and no trades, whatever earlier journeys saved. */
 const newUser = () => `j${Date.now().toString(36)}-${++users}`;
-async function page({ width = 1280, height = 900, lang = "es", theme = "light", watchlist = [], touch = false, planMode = "form", user = null, colorScheme = "light" } = {}) {
+// secSample: let SEC and valuation requests reach the demo server (its recorded SEC sample) instead of the "not configured" stub.
+async function page({ width = 1280, height = 900, lang = "es", theme = "light", watchlist = [], touch = false, planMode = "form", user = null, colorScheme = "light", secSample = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: lang === "es" ? "es-US" : "en-US", colorScheme });
   await ctx.addCookies([{ name: "lang", value: lang, url: base }, ...(user ? [{ name: "iep.demo-user", value: user, url: base }] : [])]);
   await ctx.addInitScript(
@@ -58,7 +59,7 @@ async function page({ width = 1280, height = 900, lang = "es", theme = "light", 
   );
   await ctx.route(/tradingview\.com/, (r) => r.abort());
   await ctx.route(/\/api\/prefs/, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
-  await ctx.route(/\/api\/(sec|valuation)\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
+  if (!secSample) await ctx.route(/\/api\/(sec|valuation)\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
   const p = await ctx.newPage();
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
@@ -1786,6 +1787,38 @@ await test("slow network: home shows search and skeletons before quotes arrive",
   await p.getByRole("heading", { level: 1 }).waitFor();
   await searchBox(p).waitFor();
   await p.getByText("$").first().waitFor({ timeout: 30_000 });
+  await p.context().close();
+});
+
+await test("demo SEC sample: real statements for its companies, labeled; others and price-based views say why they're missing", async () => {
+  // No stubs: the demo server answers from demo/sec-sample (recorded SEC responses).
+  const fin = await (await fetch(base + "/api/sec/financials/MSFT")).json();
+  assert(fin.ok, "the sample has MSFT");
+  const last = fin.data.annual.periods.at(-1).label;
+  const revenue = (fin.data.annual.lines.revenue.at(-1).value / 1e9).toFixed(1);
+  const p = await page({ lang: "en", secSample: true });
+  await p.goto(base + "/stock/MSFT?tab=business&view=income");
+  await p.getByRole("note").getByText(/SEC figures for MSFT, NVDA, KO, JPM and ORCL are real, recorded/).waitFor();
+  const table = p.getByRole("region", { name: /^Income · Annual/ });
+  await table.getByRole("row", { name: /^Revenue/ }).waitFor();
+  assert((await table.innerText()).includes(last), `the latest fiscal year (${last}) is a column`);
+  assert((await table.getByRole("row", { name: /^Revenue/ }).innerText()).includes(revenue), `MSFT's ${last} revenue (${revenue}B) from the sample`);
+  await p.getByText(/^Source: SEC EDGAR/).first().waitFor();
+  // A bank's quality checks, from the same sample.
+  await p.goto(base + "/stock/JPM");
+  await p.getByRole("heading", { name: "Highlights" }).first().waitFor();
+  assert(!(await p.getByText("The data source isn't configured.").count()), "no 'not configured' on a sample company");
+  // A company outside the sample says so; it isn't "not found" or "not configured".
+  await p.goto(base + "/stock/HIMS?tab=business");
+  await p.getByText(/^Not in the demo's SEC sample\./).first().waitFor();
+  // Valuation needs real prices: it explains why it's off instead of mixing in simulated ones.
+  await p.goto(base + "/stock/MSFT?tab=valuation");
+  await p.getByText(/^This needs real market prices\. Demo prices are simulated/).first().waitFor();
+  // The screener runs over the sample's companies.
+  await p.goto(base + "/screener");
+  await p.getByRole("link", { name: /NVDA/ }).first().waitFor();
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
 

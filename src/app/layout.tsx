@@ -9,6 +9,7 @@ import en from "@/lib/i18n/en";
 import type { Lang } from "@/lib/format";
 import AppChrome from "@/components/AppChrome";
 import { isDemo } from "@/lib/data";
+import { sampleManifest, usingSample } from "@/lib/secSample";
 import { THEME_COLOR, THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
@@ -46,7 +47,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-dvh flex flex-col">
         <I18nProvider initialLang={lang} dict={lang === "en" ? en : es}>
-          <AppChrome demo={isDemo()}>{children}</AppChrome>
+          <AppChrome demo={isDemo()} sampleAt={usingSample() ? sampleManifest()!.recordedAt : null}>
+            {children}
+          </AppChrome>
         </I18nProvider>
       </body>
     </html>

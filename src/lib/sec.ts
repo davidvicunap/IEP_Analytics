@@ -1,6 +1,7 @@
 // SEC EDGAR client. SEC data is public; the SEC asks every client to identify itself
 // with a User-Agent that includes contact details, and to stay under 10 requests/second.
 import type { NewSecurity } from "@/db/schema";
+import { SampleMiss, sampleJson, usingSample } from "./secSample";
 
 export const SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json";
 
@@ -70,6 +71,7 @@ export class SecHttpError extends Error {
 
 /** Raw text (Form 4 XML) with the same pacing and identification as JSON requests. */
 export async function secText(url: string, timeoutMs = 15_000): Promise<string> {
+  if (usingSample()) throw new SampleMiss(url);
   await secSlot();
   const res = await fetch(url, {
     headers: { "User-Agent": secUserAgent(), Accept: "application/xml,text/xml,*/*" },
@@ -80,7 +82,9 @@ export async function secText(url: string, timeoutMs = 15_000): Promise<string> 
   return res.text();
 }
 
+/** JSON from the SEC; in demo mode, the recorded sample's answer (never the network). */
 export async function secJson(url: string, timeoutMs = 20_000): Promise<unknown> {
+  if (usingSample()) return sampleJson(url);
   await secSlot();
   const res = await fetch(url, {
     headers: { "User-Agent": secUserAgent(), Accept: "application/json" },

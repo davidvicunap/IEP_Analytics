@@ -1,7 +1,8 @@
 // Server-side: ratios with context (own 10-year history and sector percentiles) for a ticker.
 import { unstable_cache } from "next/cache";
-import { getDb, type Db } from "@/db/client";
+import type { Db } from "@/db/client";
 import { getFinancials, type FinancialsPayload } from "./financials";
+import { liveCached, secDb } from "./secSample";
 import { ensureSic, latestMetricsYear, peerInputs, type PeerRow } from "./peers";
 import {
   RATIOS, REVENUE_BASED, applies, businessType, computeRatios, inputsFromStatements, median, percentileRank, ratioNote,
@@ -146,20 +147,17 @@ class RatiosError extends Error {
 
 // Only successful payloads are cached: an error is thrown out of the cache and turned back
 // into a Result, so a transient SEC failure isn't remembered for hours.
-const cachedRatios = unstable_cache(
-  async (symbol: string): Promise<{ data: RatiosPayload; fetchedAt: string }> => {
-    const db = getDb();
-    if (!db) throw new RatiosError("not_configured");
-    const r = await buildRatios(db, symbol);
-    if (!r.ok) throw new RatiosError(r.error);
-    return { data: r.data, fetchedAt: r.fetchedAt };
-  },
-  ["sec-ratios-v2"],
-  { revalidate: 21_600, tags: ["sec"] },
-);
+async function loadRatios(symbol: string): Promise<{ data: RatiosPayload; fetchedAt: string }> {
+  const db = await secDb();
+  if (!db) throw new RatiosError("not_configured");
+  const r = await buildRatios(db, symbol);
+  if (!r.ok) throw new RatiosError(r.error);
+  return { data: r.data, fetchedAt: r.fetchedAt };
+}
+
+const cachedRatios = liveCached(loadRatios, unstable_cache(loadRatios, ["sec-ratios-v2"], { revalidate: 21_600, tags: ["sec"] }));
 
 export async function getRatios(symbol: string): Promise<Result<RatiosPayload>> {
-  if (!getDb()) return { ok: false, error: "not_configured" };
   try {
     const { data, fetchedAt } = await cachedRatios(symbol);
     return { ok: true, data, fetchedAt };

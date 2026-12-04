@@ -1,7 +1,7 @@
 // Server-side: SEC financial statements for a ticker, cached for a day.
 import { unstable_cache } from "next/cache";
-import { getDb } from "@/db/client";
 import { secUserAgent } from "./sec";
+import { liveCached, sampleIssue, sampleJson, secDb, secFetchedAt, secMissing, usingSample } from "./secSample";
 import { companyFactsUrl, parseCompanyFacts, type Financials } from "./secFinancials";
 import { getSecurity } from "./securities";
 import type { DataIssue, Result } from "./types";
@@ -15,6 +15,7 @@ class SecError extends Error {
 }
 
 async function fetchFinancials(cik: number): Promise<Financials & { fetchedAt: string }> {
+  if (usingSample()) return { ...parseCompanyFacts(sampleJson(companyFactsUrl(cik))), fetchedAt: secFetchedAt() };
   let res: Response;
   try {
     res = await fetch(companyFactsUrl(cik), {
@@ -33,22 +34,25 @@ async function fetchFinancials(cik: number): Promise<Financials & { fetchedAt: s
 }
 
 // Only successful, parsed results are cached (a few KB, not the multi-MB raw payload).
-const cachedFinancials = unstable_cache((cik: number) => fetchFinancials(cik), ["sec-financials-v6"], {
-  revalidate: 86_400,
-  tags: ["sec"],
-});
+const cachedFinancials = liveCached(
+  fetchFinancials,
+  unstable_cache((cik: number) => fetchFinancials(cik), ["sec-financials-v6"], {
+    revalidate: 86_400,
+    tags: ["sec"],
+  }),
+);
 
 export async function getFinancials(symbol: string): Promise<Result<FinancialsPayload>> {
-  const db = getDb();
+  const db = await secDb();
   if (!db) return { ok: false, error: "not_configured" };
   try {
     const security = await getSecurity(db, symbol);
-    if (!security) return { ok: false, error: "not_found" };
+    if (!security) return { ok: false, error: secMissing() };
     const data = await cachedFinancials(security.cik);
     if (data.annual.periods.length === 0 && data.quarterly.periods.length === 0) return { ok: false, error: "not_found" };
     return { ok: true, data: { ...data, symbol: security.symbol }, fetchedAt: data.fetchedAt };
   } catch (e) {
-    const kind: DataIssue = e instanceof SecError ? e.kind : "upstream";
+    const kind: DataIssue = e instanceof SecError ? e.kind : (sampleIssue(e) ?? "upstream");
     console.error(
       JSON.stringify({ event: "sec_financials_error", symbol, kind, message: e instanceof Error ? e.message : String(e) }),
     );

@@ -65,7 +65,8 @@ export function revenueCagr5(annual: StatementSet): number | null {
 
 export async function getValuation(symbol: string): Promise<Result<ValuationPayload>> {
   const db = getDb();
-  if (!db || isDemo()) return { ok: false, error: "not_configured" }; // never mix simulated prices with real filings
+  if (isDemo()) return { ok: false, error: "demo_prices" }; // never mix simulated prices with real filings
+  if (!db) return { ok: false, error: "not_configured" };
 
   const quote = await getQuote(symbol);
   if (!quote.ok) return quote;

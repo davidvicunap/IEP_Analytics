@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useI18n } from "@/lib/i18n";
+import { fmtDate } from "@/lib/format";
+import { fill, useI18n } from "@/lib/i18n";
 import CommandPalette from "./CommandPalette";
 import { ExploreMenu } from "./ExploreMenu";
 import TickerSearch from "./TickerSearch";
@@ -22,8 +23,9 @@ export function isTypingTarget(e: KeyboardEvent): boolean {
 
 const iconBtn = "grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:text-fg hover:bg-panel-2";
 
-export default function Header({ demo }: { demo: boolean }) {
-  const { t } = useI18n();
+/** `sampleAt`: when the demo's SEC sample was recorded (demo mode serves it instead of the SEC). */
+export default function Header({ demo, sampleAt = null }: { demo: boolean; sampleAt?: string | null }) {
+  const { t, lang } = useI18n();
   const path = usePathname();
   const onHome = path === "/";
   const [open, setOpen] = useState(false); // narrow-screen search panel
@@ -149,8 +151,8 @@ export default function Header({ demo }: { demo: boolean }) {
       {demo && (
         <p role="note" className="flex items-center justify-center gap-2 border-t border-line bg-warn-bg px-4 py-1.5 text-xs text-fg">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn" aria-hidden="true" />
-          <span className="sm:hidden">{t.app.demoShort}</span>
-          <span className="hidden sm:inline">{t.app.demo}</span>
+          <span className="sm:hidden">{sampleAt ? t.app.demoSampleShort : t.app.demoShort}</span>
+          <span className="hidden sm:inline">{sampleAt ? fill(t.app.demoSample, { d: fmtDate(sampleAt.slice(0, 10), lang) }) : t.app.demo}</span>
         </p>
       )}
     </header>
