@@ -9,6 +9,7 @@ import en from "@/lib/i18n/en";
 import type { Lang } from "@/lib/format";
 import AppChrome from "@/components/AppChrome";
 import { isDemo } from "@/lib/data";
+import { THEME_COLOR, THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: { default: "Investment Edge Platform (IEP)", template: "%s · IEP" },
@@ -23,14 +24,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#1f1e1c" },
-    { media: "(prefers-color-scheme: light)", color: "#fbf6ed" },
-  ],
+  // Dark by default (D3); the theme toggle switches it for a saved light theme.
+  themeColor: THEME_COLOR.dark,
 };
 
-// Applies the saved theme before paint to avoid a flash.
-const themeScript = `try{var t=localStorage.getItem('iep.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
 
 async function detectLang(): Promise<Lang> {
   const c = (await cookies()).get("lang")?.value;
@@ -44,7 +41,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang} suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* The saved theme, or dark, before anything paints (no flash). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-dvh flex flex-col">
         <I18nProvider initialLang={lang} dict={lang === "en" ? en : es}>

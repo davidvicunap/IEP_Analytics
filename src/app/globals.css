@@ -2,15 +2,10 @@
 @import "tw-animate-css";
 @import "./shadcn.css";
 
-/* Dark: the saved choice, or the system's when nothing is saved. */
+/* Dark unless light was chosen (D3): the head script sets data-theme before the first paint. */
 @custom-variant dark {
-  &:where([data-theme="dark"], [data-theme="dark"] *) {
+  &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
     @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
-      @slot;
-    }
   }
 }
 
@@ -129,58 +124,8 @@
   color-scheme: light;
 }
 
-/* Dark: drawn on Graphite, the ink ramp, with Sky and Sage a few steps lighter. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --background: var(--graphite-900);
-    --foreground: var(--graphite-100);
-    --card: #272624;
-    --card-foreground: var(--graphite-100);
-    --popover: #272624;
-    --popover-foreground: var(--graphite-100);
-    --primary: var(--graphite-100);
-    --primary-foreground: var(--graphite-900);
-    --primary-hover: var(--graphite-50);
-    --secondary: #31302d;
-    --secondary-foreground: var(--graphite-100);
-    /* Muted text (graphite-400) needs a surface darker than graphite-800 to keep AA. */
-    --muted: #31302d;
-    --muted-foreground: var(--graphite-400);
-    --accent: #31302d;
-    --accent-foreground: var(--graphite-100);
-    --destructive: #ff8078;
-    --border: var(--graphite-800);
-    --border-strong: var(--graphite-700);
-    --input: var(--graphite-700);
-    --ring: var(--sky-400);
-    --up: var(--sage-300);
-    --down: #ff8078;
-    --warn: #e9be55;
-    --info: var(--sky-300);
-    --up-bg: var(--sage-900);
-    --down-bg: #301c18;
-    --warn-bg: #2c2414;
-    --info-bg: var(--sky-900);
-    --series-1: var(--sky-500);
-    --series-2: #d95926;
-    --series-3: #199e70;
-    --series-4: #c98500;
-    --series-5: #d55181;
-    --series-6: #008300;
-    --chart-1: var(--sky-400);
-    --chart-2: var(--sky-800);
-    --chart-3: var(--sky-600);
-    --chart-4: var(--sky-500);
-    --chart-5: var(--sky-900);
-    --grid: #31302d;
-    --axis: var(--graphite-800);
-    --brand-dot: var(--sky-600);
-    --elev-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
-    color-scheme: dark;
-  }
-}
-
-:root[data-theme="dark"] {
+/* Dark (the default): drawn on Graphite, the ink ramp, with Sky and Sage a few steps lighter. */
+:root:not([data-theme="light"]) {
   --background: var(--graphite-900);
   --foreground: var(--graphite-100);
   --card: #272624;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
+import { applyTheme, currentTheme, syncThemeColor, type Theme } from "@/lib/theme";
 import { MoonIcon, SunIcon } from "./icons";
 
 const btn = "grid place-items-center h-11 min-w-11 px-2 rounded-lg text-muted-foreground hover:text-fg hover:bg-panel-2 text-[13px] font-medium";
@@ -17,21 +18,8 @@ export function LangToggle() {
   );
 }
 
-type Theme = "dark" | "light";
-
-const currentTheme = (): Theme => {
-  const attr = document.documentElement.dataset.theme;
-  return attr === "light" || attr === "dark" ? attr : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-};
-
-/** Sets and remembers the theme; the toggle and the charts follow (the "iep-theme" event). */
-export function applyTheme(next: Theme) {
-  document.documentElement.dataset.theme = next;
-  try {
-    localStorage.setItem("iep.theme", next);
-  } catch {}
-  window.dispatchEvent(new Event("iep-theme"));
-}
+/** Sets and remembers the theme (kept here for the command palette's import). */
+export { applyTheme };
 
 export function ThemeToggle() {
   const { t } = useI18n();
@@ -39,6 +27,7 @@ export function ThemeToggle() {
 
   useEffect(() => {
     setTheme(currentTheme());
+    syncThemeColor(); // the server sends dark's top-bar colour; a saved light theme corrects it
     const sync = () => setTheme(currentTheme());
     window.addEventListener("iep-theme", sync);
     return () => window.removeEventListener("iep-theme", sync);

@@ -1,27 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { currentTheme, DEFAULT_THEME, type Theme } from "@/lib/theme";
 import { ExpandIcon } from "./icons";
 
-/** The app's resolved theme, kept in sync with the theme toggle and the system setting. */
-export function useResolvedTheme(): "dark" | "light" {
-  const read = () => {
-    if (typeof document === "undefined") return "dark" as const;
-    const attr = document.documentElement.dataset.theme;
-    if (attr === "light" || attr === "dark") return attr;
-    return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  };
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+/** The app's theme, kept in sync with the theme toggle. */
+export function useResolvedTheme(): Theme {
+  const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
   useEffect(() => {
-    const update = () => setTheme(read());
+    const update = () => setTheme(currentTheme());
     update();
-    const mq = matchMedia("(prefers-color-scheme: dark)");
     window.addEventListener("iep-theme", update);
-    mq.addEventListener("change", update);
-    return () => {
-      window.removeEventListener("iep-theme", update);
-      mq.removeEventListener("change", update);
-    };
+    return () => window.removeEventListener("iep-theme", update);
   }, []);
   return theme;
 }

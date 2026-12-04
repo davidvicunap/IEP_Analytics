@@ -41,15 +41,15 @@ const browser = await chromium.launch();
 let users = 0;
 /** A demo user of its own: an empty notebook and no trades, whatever earlier journeys saved. */
 const newUser = () => `j${Date.now().toString(36)}-${++users}`;
-async function page({ width = 1280, height = 900, lang = "es", theme = "light", watchlist = [], touch = false, planMode = "form", user = null } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: lang === "es" ? "es-US" : "en-US" });
+async function page({ width = 1280, height = 900, lang = "es", theme = "light", watchlist = [], touch = false, planMode = "form", user = null, colorScheme = "light" } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: lang === "es" ? "es-US" : "en-US", colorScheme });
   await ctx.addCookies([{ name: "lang", value: lang, url: base }, ...(user ? [{ name: "iep.demo-user", value: user, url: base }] : [])]);
   await ctx.addInitScript(
     ([theme, list, planMode]) => {
       if (!sessionStorage.getItem("seeded")) {
         // An empty notebook opens on the guided plan; journeys use the form unless they test the guide.
         if (planMode) localStorage.setItem("iep.planMode", planMode);
-        localStorage.setItem("iep.theme", theme);
+        if (theme) localStorage.setItem("iep.theme", theme); // null: a first visit, nothing chosen yet
         localStorage.setItem("iep.watchlist", JSON.stringify(list));
         sessionStorage.setItem("seeded", "1");
       }
@@ -338,6 +338,31 @@ await test("research hub: how to start when empty; theses with today's price and
   await p.getByText("KO desk").first().waitFor();
   await p.goto(base + "/canvas?s=MSFT");
   await p.getByTestId("start-symbol").getByText("MSFT").waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("theme: dark on a first visit even on a light system; the choice is remembered and the TradingView chart follows it", async () => {
+  const p = await page({ lang: "en", theme: null, colorScheme: "light" });
+  await p.route(/tradingview\.com|tradingview-widget\.com/, (r) => r.abort());
+  const chartTheme = () => p.evaluate(() => [...document.querySelectorAll(".tradingview-widget-container script")].map((s) => JSON.parse(s.textContent || "{}").theme ?? null));
+  const background = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const topBar = () => p.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content"));
+  await p.goto(base + "/stock/ORCL");
+  assert((await p.evaluate(() => document.documentElement.dataset.theme)) === "dark", "not dark on a first visit");
+  assert((await background()) === "rgb(31, 30, 28)", `background ${await background()}`);
+  await until(async () => JSON.stringify(await chartTheme()) === JSON.stringify(["dark"]), async () => `chart theme ${JSON.stringify(await chartTheme())}`);
+  assert((await topBar()) === "#1f1e1c", `top bar ${await topBar()}`);
+  await axe(p);
+  // Light, once chosen, is kept on reload and on other pages; the chart and the top bar follow.
+  await p.getByRole("button", { name: "Theme: Light" }).click();
+  await until(async () => JSON.stringify(await chartTheme()) === JSON.stringify(["light"]), "chart didn't follow the toggle");
+  await p.reload();
+  assert((await p.evaluate(() => document.documentElement.dataset.theme)) === "light", "light not remembered");
+  assert((await background()) === "rgb(251, 246, 237)", `background ${await background()}`);
+  await until(async () => (await topBar()) === "#fbf6ed", async () => `top bar ${await topBar()}`);
+  await until(async () => JSON.stringify(await chartTheme()) === JSON.stringify(["light"]), "chart not light after reload");
+  await axe(p);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
