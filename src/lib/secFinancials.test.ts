@@ -236,6 +236,32 @@ describe("revenue: largest total wins", () => {
   });
 });
 
+describe("lines added up from their parts", () => {
+  const K = { accn: "0000000001-26-000001", form: "10-K", filed: "2026-02-20" };
+  const Y = { start: "2025-01-01", end: "2025-12-31" };
+  const Y0 = { start: "2024-01-01", end: "2024-12-31" };
+  const make = (gaap: object) => parseCompanyFacts({ cik: 1, entityName: "X", facts: { "us-gaap": { NetIncomeLoss: usd([{ ...Y, val: 5e9, ...K }, { ...Y0, val: 4e9, ...K }]), ...gaap } } });
+
+  it("adds selling and marketing to general and administrative when SG&A isn't tagged as one", () => {
+    const f = make({
+      SellingAndMarketingExpense: usd([{ ...Y, val: 20e9, ...K }, { ...Y0, val: 18e9, ...K }]),
+      GeneralAndAdministrativeExpense: usd([{ ...Y, val: 7e9, ...K }]),
+    });
+    expect(f.annual.lines.sga!.at(-1)).toMatchObject({ value: 27e9, concept: "SellingAndMarketingExpense + GeneralAndAdministrativeExpense", derived: "formula", accn: K.accn });
+    // A year with one part missing stays empty rather than counting half of it.
+    expect(f.annual.lines.sga![0].value).toBeNull();
+  });
+
+  it("prefers the reported total", () => {
+    const f = make({
+      SellingGeneralAndAdministrativeExpense: usd([{ ...Y, val: 30e9, ...K }]),
+      SellingAndMarketingExpense: usd([{ ...Y, val: 20e9, ...K }]),
+      GeneralAndAdministrativeExpense: usd([{ ...Y, val: 7e9, ...K }]),
+    });
+    expect(f.annual.lines.sga!.at(-1)).toMatchObject({ value: 30e9, concept: "SellingGeneralAndAdministrativeExpense" });
+  });
+});
+
 describe("per-share figures across a split", () => {
   // FY2017 only appears in filings made before a 4-for-1 split; FY2018 in one made after it.
   const fact = (end: string, val: number, filed: string) => ({ start: `${Number(end.slice(0, 4)) - 1}${end.slice(4, 8)}${String(Number(end.slice(8)) + 1).padStart(2, "0")}`, end, val, accn: `a-${filed}`, form: "10-K", filed });

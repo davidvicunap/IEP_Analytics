@@ -35,11 +35,13 @@ export const STATEMENT_ROWS: Record<StatementKey, Row[]> = {
     { key: "receivables" },
     { key: "inventory" },
     { key: "currentAssets", total: true },
+    { key: "ppe" },
     { key: "totalAssets", total: true },
     { key: "currentLiabilities" },
     { key: "currentDebt" },
     { key: "longTermDebt" },
     { key: "totalLiabilities", total: true },
+    { key: "retainedEarnings" },
     { key: "equity", total: true },
   ],
   cashflow: [

@@ -112,6 +112,8 @@ const esDeep = {
       totalAssets: "Activos totales",
       totalLiabilities: "Pasivos totales",
       longTermDebt: "Deuda a largo plazo",
+      ppe: "Inmovilizado material (neto)",
+      retainedEarnings: "Beneficios retenidos (déficit)",
       equity: "Patrimonio",
       operatingCashFlow: "Flujo de caja operativo",
       capex: "Inversión en activos (capex)",

@@ -113,6 +113,8 @@ const enDeep: DeepDict = {
       totalAssets: "Total assets",
       totalLiabilities: "Total liabilities",
       longTermDebt: "Long-term debt",
+      ppe: "Property, plant and equipment (net)",
+      retainedEarnings: "Retained earnings (deficit)",
       equity: "Shareholders' equity",
       operatingCashFlow: "Operating cash flow",
       capex: "Capital expenditures (capex)",

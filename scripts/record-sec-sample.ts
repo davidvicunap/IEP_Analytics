@@ -45,7 +45,7 @@ const pick = (o: Json | undefined, keys: Iterable<string>): Json => Object.fromE
 /** companyfacts with only the concepts the statements read (and no labels or descriptions). */
 function trimFacts(full: Json): Json {
   const facts = full.facts as { "us-gaap"?: Json; dei?: Json };
-  const concepts = new Set(LINES.flatMap((l) => [...l.concepts, ...(l.fallback ?? [])]));
+  const concepts = new Set(LINES.flatMap((l) => [...l.concepts, ...(l.fallback ?? []), ...(l.sum ?? [])]));
   const units = (c: unknown) => ({ units: (c as { units: unknown }).units });
   const gaap = Object.fromEntries(Object.entries(pick(facts["us-gaap"], concepts)).map(([k, v]) => [k, units(v)]));
   const dei = Object.fromEntries(Object.entries(pick(facts.dei, ["EntityCommonStockSharesOutstanding"])).map(([k, v]) => [k, units(v)]));
