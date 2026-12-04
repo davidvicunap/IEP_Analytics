@@ -20,17 +20,7 @@ export default function HighlightsCard({ symbol, onOpen }: { symbol: string; onO
   const { state, retry } = useFinancials(symbol);
   const title = t.stock.views.highlights;
 
-  if (state.status === "loading")
-    return (
-      <Panel bare className="lg:pt-6" title={title} id="highlights-card">
-        <div className="space-y-2" aria-busy="true">
-          <p role="status" className="sr-only">{t.fin.loading}</p>
-          <Skeleton className="h-4 w-11/12" />
-          <Skeleton className="h-4 w-10/12" />
-          <Skeleton className="h-4 w-9/12" />
-        </div>
-      </Panel>
-    );
+  if (state.status === "loading") return <HighlightsCardSkeleton />;
   if (state.status === "error")
     return (
       <Panel bare className="lg:pt-6" title={title} id="highlights-card">
@@ -62,6 +52,34 @@ export default function HighlightsCard({ symbol, onOpen }: { symbol: string; onO
             <ChevronRightIcon size={14} />
           </button>
         )}
+      </div>
+    </Panel>
+  );
+}
+
+/**
+ * The card while its figures load, shaped like the loaded card (three findings of two lines and
+ * the footer row) so nothing below it moves when they arrive. Also the overview's fallback
+ * while the stock tabs' text loads, so it uses only the base dictionary.
+ */
+export function HighlightsCardSkeleton() {
+  const { t } = useI18n();
+  return (
+    <Panel bare className="lg:pt-6" title={t.stock.views.highlights} id="highlights-card">
+      <div aria-busy="true">
+        <p role="status" className="sr-only">{t.ux.loading}</p>
+        <ul className="space-y-2.5" aria-hidden="true">
+          {["w-11/12", "w-10/12", "w-9/12"].map((w) => (
+            // Two lines of text-sm leading-relaxed are 46 px: 15 px bars, 4 px above, 8 between, 4 below.
+            <li key={w} className="flex flex-col gap-2 py-1">
+              <Skeleton className="h-[0.9375rem] w-full" />
+              <Skeleton className={`h-[0.9375rem] ${w}`} />
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex h-11 items-center sm:h-5" aria-hidden="true">
+          <Skeleton className="h-3 w-40" />
+        </div>
       </div>
     </Panel>
   );

@@ -816,18 +816,29 @@ await test("account sync: when the account can't be reached, edits stay in this 
 /** A company's SEC series for tests: steady growth, a seed per symbol so peers differ. */
 
 await test("next earnings: a listed date with estimates, an SEC estimate labelled as such, nothing when unknown", async () => {
+  // A company in the demo's SEC sample: the server reads its date with the page, so the line is
+  // in the first paint and the browser doesn't ask.
+  const html = await (await fetch(base + "/stock/ORCL")).text();
+  assert(/data-earnings="(listed|estimated)"/.test(html), "ORCL's earnings line is in the server's HTML");
   const p = await page();
-  let answer = { ok: true, data: { symbol: "ORCL", next: { kind: "listed", date: "2099-02-04", epsEstimate: 2.9, revenueEstimate: 156e9 }, fmpIssue: null }, fetchedAt: new Date().toISOString() };
-  await p.route(/\/api\/earnings\//, (r) => r.fulfill(json(answer)));
+  const asked = [];
+  p.on("request", (r) => /\/api\/earnings\//.test(r.url()) && asked.push(r.url()));
   await p.goto(base + "/stock/ORCL");
+  await p.locator("[data-earnings]").waitFor();
+  await p.waitForTimeout(500);
+  assert(asked.length === 0, `the browser asked for a date the page already had: ${asked.join(", ")}`);
+  // Companies outside the sample: the server has no answer, so the browser asks (stubbed here).
+  let answer = { ok: true, data: { symbol: "PEP", next: { kind: "listed", date: "2099-02-04", epsEstimate: 2.9, revenueEstimate: 156e9 }, fmpIssue: null }, fetchedAt: new Date().toISOString() };
+  await p.route(/\/api\/earnings\//, (r) => r.fulfill(json(answer)));
+  await p.goto(base + "/stock/PEP");
   await p.locator("[data-earnings=listed]").getByText("Próximos resultados: 4 feb 2099", { exact: false }).waitFor();
   await p.getByText("BPA esperado por los analistas: $2.90", { exact: false }).waitFor();
-  answer = { ok: true, data: { symbol: "MSFT", next: { kind: "estimated", date: "2099-01-28", basedOn: "2098-01-29" }, fmpIssue: "rate_limited" }, fetchedAt: new Date().toISOString() };
-  await p.goto(base + "/stock/MSFT");
+  answer = { ok: true, data: { symbol: "AMZN", next: { kind: "estimated", date: "2099-01-28", basedOn: "2098-01-29" }, fmpIssue: "rate_limited" }, fetchedAt: new Date().toISOString() };
+  await p.goto(base + "/stock/AMZN");
   await p.locator("[data-earnings=estimated]").getByText("hacia el", { exact: false }).waitFor();
   await p.getByText("Estimado a partir de los resultados", { exact: false }).waitFor();
-  answer = { ok: true, data: { symbol: "KO", next: { kind: "unknown" }, fmpIssue: "not_found" }, fetchedAt: new Date().toISOString() };
-  await p.goto(base + "/stock/KO");
+  answer = { ok: true, data: { symbol: "TSLA", next: { kind: "unknown" }, fmpIssue: "not_found" }, fetchedAt: new Date().toISOString() };
+  await p.goto(base + "/stock/TSLA");
   await p.getByRole("heading", { level: 1 }).waitFor();
   await p.waitForTimeout(500);
   assert((await p.locator("[data-earnings]").count()) === 0, "unknown date shown");

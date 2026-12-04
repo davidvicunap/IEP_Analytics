@@ -9,7 +9,7 @@ import { fmtAsOf, fmtBig, fmtDate, fmtNum, fmtPrice, rangePosition } from "@/lib
 import type { StockIdentity, StockSections } from "@/lib/data";
 import type { DataIssue, DataSource, Profile, Quote, Result } from "@/lib/types";
 import { useRecent } from "@/lib/watchlist";
-import HighlightsCard from "./HighlightsCard";
+import HighlightsCard, { HighlightsCardSkeleton } from "./HighlightsCard";
 import ExplainPanel from "./ExplainPanel";
 import QuarterCard from "./QuarterCard";
 import { FairValueLine, ResearchCard, ThesisButton } from "./research/FairValue";
@@ -518,7 +518,7 @@ function Overview({
       </div>
       <div className="max-lg:contents lg:space-y-4 min-w-0">
         <div className="order-1">
-          <Section fallback={<Skeleton className="h-32" />}>
+          <Section fallback={<HighlightsCardSkeleton />}>
             <DeepI18n>
               <HighlightsCard symbol={identity.symbol} onOpen={() => goTo("business", "highlights")} />
             </DeepI18n>

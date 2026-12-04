@@ -17,6 +17,7 @@ import { riskStore, useRisk } from "@/lib/riskClient";
 import { track } from "@/lib/track";
 import type { Direction } from "@/lib/thesis";
 import type { Candle } from "@/lib/types";
+import { earningsUrl } from "@/lib/apiUrls";
 import { useResource } from "@/lib/useResource";
 import type { EarningsPayload } from "@/lib/earningsData";
 import type { VerdictPoint } from "@/lib/verdict";
@@ -421,7 +422,7 @@ function ReviewPicker({ symbol, value, onChange }: { symbol: string; value: stri
   const P = t.plan;
   const T = t.thesis;
   const id = useId();
-  const { state } = useResource<EarningsPayload>(`/api/earnings/${encodeURIComponent(symbol)}`, { shared: true });
+  const { state } = useResource<EarningsPayload>(earningsUrl(symbol), { shared: true });
   const next = state.status === "ok" && state.data.next.kind !== "unknown" ? state.data.next.date : null;
   const [today] = useState(localToday);
   const options = reviewOptions(today, next);
