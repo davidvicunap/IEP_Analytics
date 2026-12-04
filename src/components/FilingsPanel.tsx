@@ -55,7 +55,7 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
   const loadingOlder = state.status === "loading";
   const visible = filtered.slice(0, shown);
   const chip = (on: boolean) =>
-    `h-8 px-3 rounded-full text-ui font-medium border ${on ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted-foreground hover:text-fg hover:bg-panel-2"}`;
+    `h-11 sm:h-8 px-3 rounded-full text-ui font-medium border ${on ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted-foreground hover:text-fg hover:bg-panel-2"}`;
 
   return (
     <div className="space-y-4">
@@ -80,7 +80,7 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
               value={query}
               onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }}
               placeholder={t.filings.searchPlaceholder}
-              className="h-9 w-64 max-w-full rounded-lg border border-input bg-card px-2 text-sm"
+              className="h-11 w-64 max-w-full rounded-lg border border-input bg-card px-2 text-sm sm:h-9"
             />
           </div>
           <p className="text-xs text-muted-foreground" role="status">{fill(t.filings.count, { n: filtered.length })}</p>
