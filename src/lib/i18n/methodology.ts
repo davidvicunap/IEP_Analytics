@@ -20,7 +20,7 @@ const es: MethodologyText = {
   intro:
     "De dónde sale cada número de Investment Edge Platform (IEP) y cómo se calcula. La regla general: cada cifra muestra su fuente y su fecha, un fallo se muestra como fallo (nunca se rellena con datos inventados) y los datos de demostración nunca se mezclan con los reales. Es una herramienta educativa: describe, no recomienda comprar ni vender.",
   contents: "Contenido",
-  updated: "Refleja el funcionamiento de la app a noviembre de 2026.",
+  updated: "Refleja el funcionamiento de la app a diciembre de 2026.",
   sections: [
     {
       id: "sources",
@@ -183,6 +183,28 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "risk",
+      title: "Rentabilidad y riesgo",
+      body: [
+        "Estas fórmulas sostienen las herramientas de cartera, tamaño de posición y opciones. Son cálculos sobre precios pasados: describen lo que pasó, no predicen lo que pasará.",
+        {
+          list: [
+            "Rentabilidad de un periodo: precio ÷ precio anterior − 1. Tasa anual compuesta (CAGR): (valor final ÷ valor inicial)^(1 ÷ años) − 1.",
+            "Un año son 252 sesiones para acciones y ETF, y 365 días para criptomonedas, que cotizan todos los días.",
+            "Volatilidad anual: desviación típica muestral (n − 1) de las rentabilidades diarias × √252.",
+            "Sharpe: (rentabilidad media − tipo sin riesgo del periodo) ÷ su desviación típica × √252. Sortino: lo mismo, pero dividiendo por la desviación de los periodos por debajo del tipo sin riesgo (Sortino y Price, contando todos los periodos).",
+            "Caída máxima: la mayor caída desde un máximo anterior, y cuánto duró desde ese máximo hasta recuperarlo (o hasta hoy, si no se ha recuperado).",
+            "Beta: covarianza con el índice ÷ varianza del índice, en los mismos periodos. Correlación de Pearson, de −1 a 1.",
+            "Valor en riesgo (VaR) al 95 %: la pérdida que no se superó en el 95 % de los periodos. Histórico: el percentil 5 de las rentabilidades, interpolado como PERCENTILE.INC de Excel; necesita al menos 20 observaciones. Paramétrico: supone una distribución normal con la media y la desviación de la muestra. El VaR condicional (CVaR) es la pérdida media más allá del VaR.",
+            "Opciones: Black-Scholes-Merton para opciones europeas, con rentabilidad por dividendo continua. Theta se da por año y por día natural (÷ 365); vega y rho, por punto porcentual (÷ 100).",
+            "Tamaño de posición: fracción fija (cuenta × % en riesgo ÷ distancia de la entrada al stop, redondeado hacia abajo y nunca más de lo que la cuenta puede pagar); stop por ATR (entrada ∓ n × el rango verdadero medio de las últimas 14 sesiones); criterio de Kelly, f* = p − (1 − p) ÷ b.",
+            "Indicadores: media simple; media exponencial (α = 2 ÷ (n + 1), empezando por la media simple); RSI con el suavizado de Wilder.",
+          ],
+        },
+        "Cuando un cálculo no tiene sentido (pocos datos, una serie que no se mueve, una entrada imposible) se dice por qué y no se muestra ningún número. Cada fórmula se comprueba contra valores publicados (por ejemplo, los ejemplos de Hull para Black-Scholes) o calculados aparte con la biblioteca estándar de Python.",
+      ],
+    },
+    {
       id: "limits",
       title: "Límites",
       body: [
@@ -197,7 +219,7 @@ const en: MethodologyText = {
   intro:
     "Where every number in Investment Edge Platform (IEP) comes from and how it's calculated. The general rule: every figure shows its source and time, a failure is shown as a failure (never filled with made-up data) and demo data is never mixed with real data. It's an educational tool: it describes, it doesn't recommend buying or selling.",
   contents: "Contents",
-  updated: "Describes how the app works as of November 2026.",
+  updated: "Describes how the app works as of December 2026.",
   sections: [
     {
       id: "sources",
@@ -357,6 +379,28 @@ const en: MethodologyText = {
             "Kept in each browser: recently viewed stocks and chosen comps peers.",
           ],
         },
+      ],
+    },
+    {
+      id: "risk",
+      title: "Return and risk",
+      body: [
+        "These formulas sit under the portfolio, position-sizing and options tools. They're calculations on past prices: they describe what happened, not what will.",
+        {
+          list: [
+            "A period's return: price ÷ previous price − 1. Compound annual growth (CAGR): (end value ÷ start value)^(1 ÷ years) − 1.",
+            "A year is 252 sessions for stocks and ETFs, and 365 days for crypto, which trades every day.",
+            "Annual volatility: the sample standard deviation (n − 1) of daily returns × √252.",
+            "Sharpe: (mean return − the period's risk-free rate) ÷ its standard deviation × √252. Sortino: the same, divided by the deviation of the periods below the risk-free rate instead (Sortino and Price, counting every period).",
+            "Maximum drawdown: the largest fall from an earlier peak, and how long it lasted from that peak until it was regained (or until today, if it hasn't been).",
+            "Beta: covariance with the index ÷ the index's variance, over the same periods. Pearson correlation, from −1 to 1.",
+            "Value at risk (VaR) at 95 %: the loss not exceeded in 95 % of the periods. Historical: the 5th percentile of the returns, interpolated like Excel's PERCENTILE.INC; it needs at least 20 observations. Parametric: assumes a normal distribution with the sample's mean and deviation. Conditional VaR (CVaR) is the average loss beyond the VaR.",
+            "Options: Black–Scholes–Merton for European options, with a continuous dividend yield. Theta is given per year and per calendar day (÷ 365); vega and rho per percentage point (÷ 100).",
+            "Position size: fixed fraction (account × % at risk ÷ the distance from entry to stop, rounded down and never more than the account can pay for); ATR stop (entry ∓ n × the average true range of the last 14 sessions); Kelly criterion, f* = p − (1 − p) ÷ b.",
+            "Indicators: simple moving average; exponential moving average (α = 2 ÷ (n + 1), starting from the simple average); RSI with Wilder's smoothing.",
+          ],
+        },
+        "When a calculation has no meaning (too little data, a series that doesn't move, an impossible input), we say why and show no number. Every formula is checked against published values (Hull's Black–Scholes examples, for instance) or values computed separately with Python's standard library.",
       ],
     },
     {

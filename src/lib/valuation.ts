@@ -1,6 +1,7 @@
 // Valuation multiples from SEC fundamentals and market prices. Pure functions: the server
 // assembles the inputs (valuationData.ts) and the same code runs in tests.
-import { median, percentileRank, type BusinessType } from "./ratios";
+import { percentileRank, type BusinessType } from "./ratios";
+import { beta, mean, median, stdev } from "./quant";
 import type { LineKey, SharesHistory, StatementSet } from "./secFinancials";
 
 export type MultipleKey = "pe" | "evEbitda" | "ps" | "pb" | "fcfYield";
@@ -201,17 +202,8 @@ export function marketBeta(stock: Candle[], market: Candle[]): { value: number; 
     rm.push(m.get(months[i])! / m.get(months[i - 1])! - 1);
   }
   if (rs.length < MIN_BETA_MONTHS) return null;
-  const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length;
-  const ms = mean(rs);
-  const mm = mean(rm);
-  let cov = 0;
-  let varM = 0;
-  for (let i = 0; i < rs.length; i++) {
-    cov += (rs[i] - ms) * (rm[i] - mm);
-    varM += (rm[i] - mm) ** 2;
-  }
-  if (!(varM > 0)) return null;
-  return { value: cov / varM, months: rs.length };
+  const b = beta(rs, rm);
+  return b.ok ? { value: b.value, months: rs.length } : null;
 }
 
 // ---- History analysis -------------------------------------------------------------------------
@@ -275,10 +267,11 @@ export interface SeriesStats {
 }
 
 export function seriesStats(values: number[]): SeriesStats | null {
-  if (values.length === 0) return null;
-  const mean = values.reduce((a, b) => a + b, 0) / values.length;
-  const sd = Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length);
-  return { n: values.length, mean, median: median(values)!, sd, min: Math.min(...values), max: Math.max(...values) };
+  const m = mean(values);
+  const sd = stdev(values, "population");
+  const md = median(values);
+  if (!m.ok || !sd.ok || !md.ok) return null;
+  return { n: values.length, mean: m.value, median: md.value, sd: sd.value, min: Math.min(...values), max: Math.max(...values) };
 }
 
 /**

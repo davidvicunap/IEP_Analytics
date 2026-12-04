@@ -18,7 +18,7 @@ npm run e2e                                # browser journeys (see e2e/README.md
 
 ## Where things are
 
-- `src/lib/`: data access, financial maths and state machines, all pure and unit-tested. `fmp.ts` and `sec*.ts` are the providers; `data.ts` is the facade; `resource.ts` holds the client fetch machine.
+- `src/lib/`: data access, financial maths and state machines, all pure and unit-tested. Quant maths (returns, risk ratios, drawdown, VaR, Black–Scholes, sizing, indicators) lives in `src/lib/quant/`: no I/O, every formula tested against a published value or `scripts/reference/quant_reference.py` (Python's standard library), and a failed calculation returns its reason, never NaN or 0. `fmp.ts` and `sec*.ts` are the providers; `data.ts` is the facade; `resource.ts` holds the client fetch machine.
 - `src/app/api/*`: JSON routes that return `Result<T>` (`{ ok, data, fetchedAt }` or `{ ok: false, error: DataIssue }`).
 - `src/components/`: views. The home page is the research hub (`home/ResearchHub.tsx`: "Your companies": theses, holdings and followed stocks in one list (`home/Companies.tsx` over `lib/companies.ts`), and canvases; `/portfolio` and `/watchlist` redirect there). Stock page tabs live in `StockView.tsx` (Overview, Finanzas, Valuation, Filings, My research); Finanzas is `FinancialHighlights.tsx` + `FinancialStatements.tsx` over `lib/financialsView.ts`; the Trading Canvas (infinite canvas of windows, `/canvas`, `?s=MSFT` opens or starts one for a company; there is no default company) in `canvas/`, its model in `lib/canvas.ts`. Panels shown inside a canvas window render without their box under `<InWindow>`.
 - Comps market values are SEC cover-page shares × price (`lib/marketCap.ts`); no paid market-cap feed.
