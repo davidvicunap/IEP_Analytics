@@ -116,6 +116,11 @@
   --chart-5: var(--sky-100);
   --grid: var(--stone-100);
   --axis: var(--stone-300);
+  /* Lines that aren't data: a reference (a median, a target) in ink, the edges of a band in a
+     quieter neutral. Status colours (warn, info) never draw data. Both keep 3:1 on the card. */
+  --chart-reference: var(--graphite-700);
+  --chart-band: var(--graphite-500);
+  --chart-negative: var(--down);
   /* The data point at the end of the logo's line. */
   --brand-dot: var(--sky-500);
 
@@ -168,6 +173,9 @@
   --chart-5: var(--sky-900);
   --grid: #31302d;
   --axis: var(--graphite-800);
+  --chart-reference: var(--graphite-200);
+  --chart-band: var(--graphite-500);
+  --chart-negative: var(--down);
   --brand-dot: var(--sky-600);
   --elev-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
   color-scheme: dark;
@@ -200,6 +208,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-reference: var(--chart-reference);
+  --color-chart-band: var(--chart-band);
+  --color-chart-negative: var(--chart-negative);
 
   /* The ramps themselves, for the rare place that needs a step by name (bg-stone-200, text-sky-700…). */
   --color-stone-50: var(--stone-50);

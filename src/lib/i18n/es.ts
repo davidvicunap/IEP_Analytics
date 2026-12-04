@@ -326,6 +326,7 @@ const es = {
     latest: "Últimos comunicados oficiales",
   },
   ux: {
+    showTable: "Ver los datos en una tabla",
     howCalculated: "Cómo se calcula",
     sectionsOf: "Secciones de {s}",
     vsPrevClose: "vs. cierre anterior",

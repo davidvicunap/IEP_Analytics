@@ -326,6 +326,7 @@ const en: CoreDict = {
     latest: "Latest official releases",
   },
   ux: {
+    showTable: "Show the data as a table",
     howCalculated: "How it's calculated",
     sectionsOf: "{s} sections",
     vsPrevClose: "vs. previous close",

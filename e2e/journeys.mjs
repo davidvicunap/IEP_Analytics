@@ -1822,6 +1822,51 @@ await test("demo SEC sample: real statements for its companies, labeled; others 
   await p.context().close();
 });
 
+await test("valuation history: the chart names its lines and shows its figures as a table", async () => {
+  // Demo prices are simulated, so the demo server answers demo_prices here; a stubbed payload
+  // (60 month-ends of a P/E between 20 and 32) stands in for a real one.
+  const monthly = Array.from({ length: 60 }, (_, i) => {
+    const d = new Date(Date.UTC(2021, 11 + i + 1, 0));
+    return { date: d.toISOString().slice(0, 10), pe: 26 + 6 * Math.sin(i / 6), evEbitda: null, ps: null, pb: null, fcfYield: null };
+  });
+  const multiples = ["pe", "evEbitda", "ps", "pb", "fcfYield"].map((key) => ({ key, applicable: key === "pe", higherIsCheaper: false, value: key === "pe" ? 28.4 : null, note: null, own: null }));
+  const payload = {
+    symbol: "MSFT",
+    businessType: "general",
+    price: 400,
+    marketCap: 3e12,
+    quoteAt: "2026-12-03T21:00:00.000Z",
+    ttm: null,
+    multiples,
+    monthly,
+    history: { issue: null, from: monthly[0].date },
+    maker: { issue: "notApplicable", ttmLabel: null, base: null, data: null, defaults: null, conventions: [], beta: null, rf: null, erp: null, ratesIssue: null },
+  };
+  for (const theme of ["dark", "light"]) {
+    const p = await page({ lang: "en", theme });
+    await p.route(/\/api\/valuation\/MSFT$/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, data: payload, fetchedAt: payload.quoteAt }) }));
+    await p.goto(base + "/stock/MSFT?tab=valuation&view=history");
+    const section = p.locator("#multiple-history");
+    await section.locator("canvas").first().waitFor();
+    const legend = await section.getByRole("listitem").allInnerTexts();
+    assert(legend.some((x) => x.includes("Median")) && legend.some((x) => x.includes("+1σ / −1σ")), `the legend names the median and the band: ${legend.join(" | ")}`);
+    await section.getByText("See the monthly data").click();
+    const table = section.getByRole("region", { name: /^P\/E/ });
+    await table.waitFor();
+    // Month-ends, then today (the quote over the latest TTM), plus the header row.
+    assert((await table.getByRole("row").count()) === monthly.length + 2, "one row per month and today, plus the header");
+    // The median and band are drawn in neutral ink, never in a status colour.
+    const colors = await p.evaluate(() => {
+      const s = getComputedStyle(document.documentElement);
+      return ["--chart-reference", "--chart-band", "--warn", "--info"].map((n) => s.getPropertyValue(n).trim());
+    });
+    assert(colors[0] && colors[1] && !colors.slice(2).includes(colors[0]) && !colors.slice(2).includes(colors[1]), `reference/band tokens: ${colors.join(", ")}`);
+    await axe(p);
+    assert(p.errors.length === 0, p.errors.join(" | "));
+    await p.context().close();
+  }
+});
+
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed} passed, ${failed} failed`);

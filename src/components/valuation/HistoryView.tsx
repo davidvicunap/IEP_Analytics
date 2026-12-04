@@ -9,6 +9,7 @@ import type { MultipleRow, ValuationPayload } from "@/lib/valuationData";
 import type { DataIssue } from "@/lib/types";
 import { Explain, IssueNote, Panel } from "../ui";
 import { DataTable, RowHeader, Td, Th, Tr } from "../ui/table";
+import { ChartFrame } from "../ui/chart";
 
 const MultipleChart = dynamic(() => import("./MultipleChart"), {
   ssr: false,
@@ -148,7 +149,15 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
       <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="min-w-0">
           {showChart ? (
-            <>
+            <ChartFrame
+              legend={[
+                { label: h.short[key], mark: "line", color: "var(--chart-1)" },
+                { label: h.median, mark: "line", color: "var(--chart-reference)" },
+                { label: `${h.plus} / ${h.minus}`, mark: "dash", color: "var(--chart-band)" },
+              ]}
+              table={<MonthlyData k={key} points={points} lang={lang} />}
+              tableLabel={h.dataTable}
+            >
               <MultipleChart
                 points={points}
                 median={stats.median}
@@ -165,22 +174,7 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
                   sd: fmtMultiple(key, stats.sd, lang),
                 })}
               />
-              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-muted-foreground" aria-hidden="true">
-                <li className="inline-flex items-center gap-1.5">
-                  <span className="h-0.5 w-4 rounded bg-chart-1" />
-                  {h.short[key]}
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <span className="h-0.5 w-4 rounded bg-info" />
-                  {h.median}
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <span className="w-4 border-t border-dashed border-warn" />
-                  {h.plus} / {h.minus}
-                </li>
-              </ul>
-              <MonthlyData k={key} points={points} lang={lang} />
-            </>
+            </ChartFrame>
           ) : (
             <p className="rounded-lg bg-panel-2 p-4 text-sm text-muted-foreground">{h.noHistory}</p>
           )}
@@ -256,25 +250,22 @@ function MonthlyData({ k, points, lang }: { k: MultipleKey; points: { date: stri
   const { t } = useI18n();
   const h = t.valuation.history;
   return (
-    <details className="mt-2 text-xs">
-      <summary className="cursor-pointer select-none link min-h-8 inline-flex items-center">{h.dataTable}</summary>
-      <DataTable label={t.valuation.names[k]} bleed="none" density="compact" maxHeight="16rem" className="mt-1">
-        <thead>
-          <tr>
-            <Th>{h.date}</Th>
-            <Th num>{h.short[k]}</Th>
+    <DataTable label={t.valuation.names[k]} bleed="none" density="compact" maxHeight="16rem">
+      <thead>
+        <tr>
+          <Th>{h.date}</Th>
+          <Th num>{h.short[k]}</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {[...points].reverse().map((p) => (
+          <tr key={p.date}>
+            <Td>{fmtDate(p.date, lang)}</Td>
+            <Td num>{fmtMultiple(k, p.value, lang)}</Td>
           </tr>
-        </thead>
-        <tbody>
-          {[...points].reverse().map((p) => (
-            <tr key={p.date}>
-              <Td>{fmtDate(p.date, lang)}</Td>
-              <Td num>{fmtMultiple(k, p.value, lang)}</Td>
-            </tr>
-          ))}
-        </tbody>
-      </DataTable>
-    </details>
+        ))}
+      </tbody>
+    </DataTable>
   );
 }
 

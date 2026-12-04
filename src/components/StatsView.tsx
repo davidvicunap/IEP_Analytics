@@ -7,6 +7,7 @@ import { FUNNEL_STEPS, PATH_STEPS, type Funnel } from "@/lib/funnel";
 import type { ProviderUsage } from "@/lib/quota";
 import { EmptyState, Panel, StatusMessage } from "./ui";
 import { DataTable, RowHeader, Td, Th } from "./ui/table";
+import { Stat, StatList } from "./ui/stat";
 
 export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: ProviderUsage | null }) {
   const { t, lang } = useI18n();
@@ -28,7 +29,7 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
       ) : (
         <>
           <Panel>
-            <dl className="num grid grid-cols-3 gap-4" data-testid="stats-people">
+            <StatList className="grid-cols-3 gap-4" data-testid="stats-people">
               {(
                 [
                   [S.people, data.people],
@@ -36,12 +37,9 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
                   [S.active30, data.active30],
                 ] as const
               ).map(([k, v]) => (
-                <div key={k}>
-                  <dt className="text-xs text-muted-foreground">{k}</dt>
-                  <dd className="text-2xl font-semibold">{v}</dd>
-                </div>
+                <Stat key={k} label={k} value={v} />
               ))}
-            </dl>
+            </StatList>
           </Panel>
           <Panel title={S.funnel} id="funnel">
             <ol className="space-y-3" data-testid="stats-funnel">

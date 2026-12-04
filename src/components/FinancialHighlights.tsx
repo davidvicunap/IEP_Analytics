@@ -7,6 +7,7 @@ import { KEY_METRICS, cagr, findings, fmtPerShare, metricSeries, type Finding, t
 import type { StatementSet } from "@/lib/secFinancials";
 import { useFinancials } from "./financialsHooks";
 import { IssueNote, Skeleton, SourceNote } from "./ui";
+import { Stat, StatList } from "./ui/stat";
 
 type Lang = "es" | "en";
 const SPAN = 5;
@@ -57,11 +58,11 @@ function Highlights({ annual, fetchedAt, lang }: { annual: StatementSet; fetched
       <section aria-labelledby="hl-key">
         <h2 id="hl-key" className="section-title">{hl.keyTitle}</h2>
         <p className="mt-1 text-ui text-muted-foreground">{hl.keyIntro}</p>
-        <div className="mt-4 grid grid-cols-2 gap-x-4 sm:gap-x-10 lg:grid-cols-3">
+        <StatList className="mt-4 grid-cols-2 gap-x-4 sm:gap-x-10 lg:grid-cols-3">
           {KEY_METRICS.map((m) => (
             <Metric key={m} metric={m} series={metricSeries(annual, m)} labels={labels} lang={lang} />
           ))}
-        </div>
+        </StatList>
       </section>
 
       {found.length > 0 && (
@@ -142,15 +143,9 @@ function Metric({ metric, series, labels, lang }: { metric: KeyMetric; series: (
   const shownLabels = labels.slice(-BARS);
 
   return (
-    <div className="border-t border-line py-4">
-      <h3 className="text-ui font-medium text-muted-foreground">{hl.metrics[metric]}</h3>
-      <p className="num mt-1 text-2xl font-semibold leading-none tracking-[-0.02em]">{latest === null ? "—" : fmt(latest)}</p>
-      <p className="num mt-1.5 text-xs text-muted-foreground">
-        {labels[last]}
-        {change && <> · {change}</>}
-      </p>
+    <Stat className="border-t border-line py-4" label={hl.metrics[metric]} value={latest === null ? null : fmt(latest)} meta={labels[last]} change={change}>
       <Bars values={shown} labels={shownLabels} format={fmt} />
-    </div>
+    </Stat>
   );
 }
 
@@ -179,7 +174,7 @@ function Bars({ values, labels, format }: { values: (number | null)[]; labels: s
                 y={v >= 0 ? zero - (v / span) * H : zero}
                 width={bw}
                 height={Math.max(0.75, (Math.abs(v) / span) * H)}
-                fill={v < 0 ? "var(--down)" : "var(--chart-1)"}
+                fill={v < 0 ? "var(--chart-negative)" : "var(--chart-1)"}
                 opacity={i === values.length - 1 ? 1 : 0.4}
               />
             )}

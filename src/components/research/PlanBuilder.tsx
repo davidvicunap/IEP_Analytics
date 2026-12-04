@@ -27,6 +27,7 @@ import { Explain, IssueNote, Panel, Segmented, Skeleton, StatusMessage, buttonCl
 import { NumberField } from "../valuation/fields";
 import MoneySettings from "./MoneySettings";
 import { PlanPreview } from "./Thesis";
+import { Stat, StatList } from "../ui/stat";
 
 type Lang = "es" | "en";
 type Dict = ReturnType<typeof useI18n>["t"];
@@ -543,14 +544,11 @@ function Summary({ draft }: { draft: Draft }) {
     [T.reviewBy, draft.reviewBy ? fmtDate(draft.reviewBy, lang) : "—"],
   ];
   return (
-    <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2" data-testid="plan-summary">
+    <StatList className="gap-x-6 gap-y-3 sm:grid-cols-2" data-testid="plan-summary">
       {rows.map(([k, v, wide]) => (
-        <div key={k} className={wide ? "sm:col-span-2" : ""}>
-          <dt className="text-xs text-muted-foreground">{k}</dt>
-          <dd className="num mt-0.5 break-words">{v}</dd>
-        </div>
+        <Stat key={k} size="sm" label={k} value={v} className={wide ? "sm:col-span-2" : undefined} />
       ))}
-    </dl>
+    </StatList>
   );
 }
 
