@@ -42,6 +42,7 @@ const PAGES = [
   { name: "home", path: "/" },
   { name: "stock", path: "/stock/ORCL" },
   { name: "business", path: "/stock/ORCL", tab: "business" },
+  { name: "statements", path: "/stock/MSFT?tab=business&view=income" }, // the widest table
   { name: "valuation", path: "/stock/ORCL", tab: "valuation" },
   { name: "filings", path: "/stock/ORCL", tab: "filings" },
   { name: "screener", path: "/screener" },
@@ -93,8 +94,8 @@ async function open(browser, page, width, lang, theme) {
     },
     [theme, page.empty ? [] : WATCHLIST, page.canvas ? CANVASES : null],
   );
-  // SEC/FMP-backed client sections have no data locally: answer them like an unconfigured server.
-  await ctx.route(/\/api\/(sec|valuation)\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
+  // No stubs for SEC sections: the demo answers them from its recorded SEC sample (MSFT, NVDA,
+  // KO, JPM, ORCL), so the audit sees the real tables. Valuation answers demo_prices by itself.
   await ctx.route(/tradingview\.com|s3\.tradingview\.com/, (r) => r.abort());
   // Account sync off: the demo server keeps settings in shared memory across these contexts.
   await ctx.route(/\/api\/prefs/, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
