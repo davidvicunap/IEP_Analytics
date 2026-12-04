@@ -54,7 +54,7 @@ export function PlanWindow({ symbol }: { symbol: string }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
           {status && <Badge tone={tone}>{t.thesis.status[status]}</Badge>}
-          {note.thesis.trim() && <p className="max-w-[68ch] text-[15px] leading-relaxed">{note.thesis}</p>}
+          {note.thesis.trim() && <p className="max-w-[68ch] text-body leading-relaxed">{note.thesis}</p>}
         </div>
         <button type="button" onClick={() => setEditing(true)} className={buttonClass("secondary", true, "shrink-0")}>
           {C.planEditHere}

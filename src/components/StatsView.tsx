@@ -14,8 +14,8 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{S.title}</h1>
-        <p className="mt-1 text-[15px] text-muted-foreground">{S.intro}</p>
+        <h1 className="page-title">{S.title}</h1>
+        <p className="mt-1 text-body text-muted-foreground">{S.intro}</p>
       </div>
       <Usage fmp={fmp} />
       {!data ? (
@@ -119,7 +119,7 @@ function Usage({ fmp }: { fmp: ProviderUsage | null }) {
               <tbody className="divide-y divide-line border-y border-line">
                 {fmp.byEndpoint.map((e) => (
                   <tr key={e.endpoint}>
-                    <th scope="row" className="py-1.5 text-left font-mono text-[13px] font-normal">{e.endpoint}</th>
+                    <th scope="row" className="py-1.5 text-left font-mono text-ui font-normal">{e.endpoint}</th>
                     <td className="py-1.5 text-right">{fmtNum(e.calls, lang, 0)}</td>
                   </tr>
                 ))}

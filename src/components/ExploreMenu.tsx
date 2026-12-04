@@ -59,7 +59,7 @@ export function ExploreMenu() {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={cn(
-          "inline-flex h-9 items-center gap-1 rounded-md px-3 text-[14px] transition-colors",
+          "inline-flex h-9 items-center gap-1 rounded-md px-3 text-sm transition-colors",
           active || open ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
         )}
       >

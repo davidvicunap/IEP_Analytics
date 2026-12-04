@@ -108,7 +108,7 @@ export default function TradingViewWidget({
         <div ref={ref} className="tradingview-widget-container h-full w-full overflow-hidden rounded-lg" style={{ height: "100%" }} aria-label={title} role="region" />
       </div>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-2xs text-muted-foreground">
           <a href={attributionHref} rel="noopener nofollow" target="_blank" className="underline">
             {attribution}
           </a>

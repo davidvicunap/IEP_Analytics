@@ -28,7 +28,7 @@ export default function ChartStudiesMenu({ align = "right" }: { align?: "left" |
       </PopoverTrigger>
       <PopoverContent aria-label={C.title} align={align === "right" ? "end" : "start"} sideOffset={8} className="w-[min(20rem,calc(100vw-2rem))] gap-0 rounded-xl p-3">
         <fieldset>
-          <legend className="text-[13px] font-medium">{C.title}</legend>
+          <legend className="text-ui font-medium">{C.title}</legend>
           <ul className="mt-1.5 grid grid-cols-1 sm:grid-cols-2">
             {CHART_STUDIES.map((s) => {
               const on = list.includes(s);

@@ -34,7 +34,7 @@ const VERDICT_STYLE: Record<Verdict, string> = {
 function VerdictBadge({ verdict }: { verdict: Verdict }) {
   const { t } = useI18n();
   return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${VERDICT_STYLE[verdict]}`}>
+    <span className={`inline-flex rounded-full px-2 py-0.5 text-2xs font-semibold ${VERDICT_STYLE[verdict]}`}>
       {t.valuation.history.verdictShort[verdict]}
     </span>
   );
@@ -84,7 +84,7 @@ export default function HistoryView({ v }: { v: ValuationPayload }) {
                 type="button"
                 aria-pressed={m.key === key}
                 onClick={() => select(m.key)}
-                className={`h-9 px-3 rounded-md text-[13px] font-medium border ${
+                className={`h-9 px-3 rounded-md text-ui font-medium border ${
                   m.key === key ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted-foreground hover:text-fg hover:bg-panel-2"
                 }`}
               >
@@ -99,7 +99,7 @@ export default function HistoryView({ v }: { v: ValuationPayload }) {
 
       {rows.length > 0 && <SummaryTable rows={rows} v={v} lang={lang} selected={key} onSelect={(k) => select(k, true)} />}
 
-      <div className="space-y-1 text-[11px] text-muted-foreground">
+      <div className="space-y-1 text-2xs text-muted-foreground">
         {skipped.length > 0 && <p>{fill(t.valuation.notApplicable, { list: skipped.map((m) => h.short[m.key]).join(", ") })}</p>}
         <p>{h.method}</p>
       </div>
@@ -141,7 +141,7 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
         </span>
         {a && <VerdictBadge verdict={a.verdict} />}
       </div>
-      <p className="text-[11px] text-muted-foreground">= {t.valuation.formulas[key]}</p>
+      <p className="text-2xs text-muted-foreground">= {t.valuation.formulas[key]}</p>
       {row.note && <p className="mt-1 text-xs text-warn">{t.valuation.notes[row.note]}</p>}
 
       <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
@@ -164,7 +164,7 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
                   sd: fmtMultiple(key, stats.sd, lang),
                 })}
               />
-              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" aria-hidden="true">
+              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-muted-foreground" aria-hidden="true">
                 <li className="inline-flex items-center gap-1.5">
                   <span className="h-0.5 w-4 rounded bg-chart-1" />
                   {h.short[key]}

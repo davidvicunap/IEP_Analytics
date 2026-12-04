@@ -45,7 +45,7 @@ export default function ReportReader({ symbol }: { symbol: string }) {
       </Link>
       <header className="space-y-1">
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{R.title}</p>
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{fill(R.heading, { n: data?.name || symbol })}</h1>
+        <h1 className="page-title">{fill(R.heading, { n: data?.name || symbol })}</h1>
         {data && (
           <p className="text-sm text-muted-foreground">
             {data.filing.reportDate && <>{fill(R.fiscal, { d: fmtDate(data.filing.reportDate, lang) })} · </>}
@@ -145,7 +145,7 @@ function SectionView({ data, lang }: { data: ReaderPayload; lang: Lang }) {
             </ol>
           </details>
         )}
-        <article className="max-w-[72ch] text-[15px] leading-7">
+        <article className="max-w-[72ch] text-body leading-7">
           {visible.map((c, k) => (
             <section key={c.title?.i ?? `lead-${k}`}>
               {c.title && <Title b={c.title} id={`b-${c.title.i}`} />}
@@ -172,7 +172,7 @@ function SectionView({ data, lang }: { data: ReaderPayload; lang: Lang }) {
 function Title({ b, id }: { b: Extract<Block, { k: "p" }>; id: string }) {
   const { t } = useI18n();
   return (
-    <h3 id={id} className="mt-6 mb-2 scroll-mt-20 text-[15px] font-semibold leading-6 first:mt-0">
+    <h3 id={id} className="mt-6 mb-2 scroll-mt-20 text-body font-semibold leading-6 first:mt-0">
       {b.mark && (
         <span className="mr-2 align-middle">
           <Badge tone={b.mark === "new" ? "info" : "warn"}>{t.reader.marks[b.mark]}</Badge>

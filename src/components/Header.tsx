@@ -84,7 +84,7 @@ export default function Header({ demo }: { demo: boolean }) {
   return (
     <header ref={headerRef} className="sticky top-0 z-30 bg-bg border-b border-line pt-[env(safe-area-inset-top)]">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center gap-2 sm:gap-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]">
-        <Link href="/" className="flex items-center gap-2 shrink-0 min-h-11 text-[15px] font-semibold tracking-[-0.01em]" aria-label="Investment Edge Platform (IEP)">
+        <Link href="/" className="flex items-center gap-2 shrink-0 min-h-11 text-body font-semibold tracking-[-0.01em]" aria-label="Investment Edge Platform (IEP)">
           <LogoMark size={26} />
           {/* The short name always; the full one where there's room. */}
           <span className="hidden sm:inline">
@@ -127,7 +127,7 @@ export default function Header({ demo }: { demo: boolean }) {
           <button
             type="button"
             onClick={() => setPalette(true)}
-            className="mr-1 hidden h-9 items-center gap-2 rounded-lg border border-border px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:inline-flex"
+            className="mr-1 hidden h-9 items-center gap-2 rounded-lg border border-border px-2.5 text-ui text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:inline-flex"
             aria-keyshortcuts="Control+K Meta+K"
           >
             {t.palette.open}
@@ -162,7 +162,7 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex items-center h-9 px-3 rounded-md text-[14px] transition-colors ${
+      className={`inline-flex items-center h-9 px-3 rounded-md text-sm transition-colors ${
         active ? "bg-panel-2 text-fg font-medium" : "text-muted-foreground hover:text-fg"
       }`}
     >

@@ -188,7 +188,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
                   <span className="block truncate text-sm font-medium">{l.main}</span>
                   {l.sub && <span className="block truncate text-xs text-muted-foreground">{l.sub}</span>}
                 </span>
-                <span className="shrink-0 text-[11px] text-muted-foreground">{P.kinds[c.type]}</span>
+                <span className="shrink-0 text-2xs text-muted-foreground">{P.kinds[c.type]}</span>
                 {i === active && <ChevronRightIcon size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />}
               </li>
             );
@@ -206,7 +206,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
             ) : null}
           </div>
         )}
-        <p className="hidden border-t border-line px-4 py-2 text-[11px] text-muted-foreground sm:block" aria-hidden="true">
+        <p className="hidden border-t border-line px-4 py-2 text-2xs text-muted-foreground sm:block" aria-hidden="true">
           {P.hint}
         </p>
       </div>
@@ -217,7 +217,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
 
 function KindIcon({ c }: { c: Command }) {
   if (c.type === "follow") return <StarIcon size={15} />;
-  if (c.type === "setting") return c.setting === "dark" ? <MoonIcon size={15} /> : c.setting === "light" ? <SunIcon size={15} /> : <span className="text-[11px] font-semibold">{c.setting.toUpperCase()}</span>;
+  if (c.type === "setting") return c.setting === "dark" ? <MoonIcon size={15} /> : c.setting === "light" ? <SunIcon size={15} /> : <span className="text-2xs font-semibold">{c.setting.toUpperCase()}</span>;
   if (c.type === "page") return <GridIcon size={15} />;
-  return <span className="text-[10px] font-semibold">{c.symbol.slice(0, 4)}</span>;
+  return <span className="text-2xs font-semibold">{c.symbol.slice(0, 4)}</span>;
 }

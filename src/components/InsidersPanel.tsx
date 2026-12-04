@@ -73,7 +73,7 @@ export default function InsidersPanel({ symbol }: { symbol: string }) {
       {s.people.length > 0 && <PeopleTable people={s.people} />}
       {recent.length > 0 && <LatestTable rows={recent} lang={lang} />}
 
-      <div className="space-y-1 text-[11px] text-muted-foreground">
+      <div className="space-y-1 text-2xs text-muted-foreground">
         {s.otherCount > 0 && <p>{fill(t.insiders.other, { n: s.otherCount })}</p>}
         <p>{t.insiders.method}</p>
         <p>
@@ -91,7 +91,7 @@ function SummaryCard({ label, bucket, tone }: { label: string; bucket: InsiderSu
     <article className="rounded-xl border border-line bg-panel p-3">
       <h3 className="text-xs text-muted-foreground">{label}</h3>
       <p className={`num text-xl font-semibold mt-1 ${color}`}>{money(bucket.value)}</p>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-2xs text-muted-foreground">
         {bucket.insiders === 1 ? t.insiders.person : fill(t.insiders.people, { n: bucket.insiders })}
       </p>
     </article>
@@ -164,7 +164,7 @@ function LatestTable({ rows, lang }: { rows: InsiderRow[]; lang: Lang }) {
                   <th scope="row" className="text-left font-sans font-medium">
                     {r.ownerName}
                     {r.otherOwners > 0 && <span className="text-muted-foreground font-normal"> {fill(t.insiders.andOthers, { n: r.otherOwners })}</span>}
-                    <span className="block text-[11px] font-normal text-muted-foreground">{roleLabel(r.isOfficer ? "officer" : r.isDirector ? "director" : r.isTenPct ? "tenPct" : "other", r.officerTitle, t)}</span>
+                    <span className="block text-2xs font-normal text-muted-foreground">{roleLabel(r.isOfficer ? "officer" : r.isDirector ? "director" : r.isTenPct ? "tenPct" : "other", r.officerTitle, t)}</span>
                   </th>
                   <td className={`font-sans ${buy ? "text-up" : r.planned ? "text-muted-foreground" : "text-down"}`}>{type}</td>
                   <td className="text-right">{fmtNum(r.shares, lang, 0)}</td>

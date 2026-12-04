@@ -10,8 +10,8 @@ export default function MethodologyView() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="space-y-2">
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{M.title}</h1>
-        <p className="text-[15px] leading-relaxed text-muted-foreground">{M.intro}</p>
+        <h1 className="page-title">{M.title}</h1>
+        <p className="text-body leading-relaxed text-muted-foreground">{M.intro}</p>
       </header>
       <nav aria-label={M.contents} className="rounded-xl border border-line bg-panel p-4">
         <p className="control-label mb-2">{M.contents}</p>
@@ -41,9 +41,9 @@ export default function MethodologyView() {
 }
 
 function BlockView({ b }: { b: Block }) {
-  if (typeof b === "string") return <p className="text-[15px] leading-7">{b}</p>;
+  if (typeof b === "string") return <p className="text-body leading-7">{b}</p>;
   return (
-    <ul className="list-disc space-y-1.5 pl-5 text-[15px] leading-7 marker:text-muted-foreground">
+    <ul className="list-disc space-y-1.5 pl-5 text-body leading-7 marker:text-muted-foreground">
       {b.list.map((x) => (
         <li key={x}>{x}</li>
       ))}

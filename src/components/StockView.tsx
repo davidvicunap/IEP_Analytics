@@ -301,7 +301,7 @@ function PinnedQuote({ symbol, quote, shown }: { symbol: string; quote: Quote | 
         {quote && (
           <>
             <span className="num font-medium">{fmtPrice(quote.price, lang)}</span>
-            <Change pct={quote.changePercent} className="text-[13px]" />
+            <Change pct={quote.changePercent} className="text-ui" />
           </>
         )}
       </span>
@@ -371,9 +371,9 @@ function StockHeader({
       {quote ? (
         <>
           <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p className="figure text-[34px] sm:text-[40px]" data-quote>{fmtPrice(quote.price, lang)}</p>
+            <p className="figure text-display sm:text-figure" data-quote>{fmtPrice(quote.price, lang)}</p>
             <p className="flex items-center gap-2">
-              <Change value={quote.change} pct={quote.changePercent} className="text-[15px] font-semibold" />
+              <Change value={quote.change} pct={quote.changePercent} className="text-body font-semibold" />
               <span className="text-xs text-muted-foreground">{t.ux.vsPrevClose}</span>
             </p>
           </div>
@@ -395,7 +395,7 @@ function StockHeader({
       ) : (
         <div className="mt-3 rounded-lg bg-panel-2 px-3 py-2.5 text-sm" data-price-basis="none">
           <p className="font-medium">{t.stock.priceMissing}</p>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
+          <p className="mt-0.5 text-ui text-muted-foreground">
             {priceIssue && `${t.stock.priceWhy[priceIssue]} `}
             {t.stock.priceMissingHint}{" "}
             <button type="button" className="link" onClick={() => {
@@ -417,7 +417,7 @@ function StockHeader({
 /** The company's mark when the provider has no logo: its first letter on a quiet tile. */
 function Initial({ symbol }: { symbol: string }) {
   return (
-    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-[15px] font-semibold text-muted-foreground" aria-hidden="true">
+    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-body font-semibold text-muted-foreground" aria-hidden="true">
       {symbol[0]}
     </span>
   );
@@ -547,7 +547,7 @@ function About({ profile }: { profile: Promise<Result<Profile>> }) {
   const d = p.data;
   return (
     <Panel bare title={t.stock.about}>
-      {d.description && <p className="max-w-[72ch] text-[15px] leading-7 line-clamp-4">{d.description}</p>}
+      {d.description && <p className="max-w-[72ch] text-body leading-7 line-clamp-4">{d.description}</p>}
       <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
         {d.industry && (
           <div className="flex gap-1.5">

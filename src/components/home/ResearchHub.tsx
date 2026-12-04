@@ -31,10 +31,10 @@ export default function ResearchHub({ companies, alertsHeight = 0, pushOn = fals
   return (
     <div className="space-y-10 pt-2 sm:pt-6">
       <section aria-labelledby="hub-title" className="max-w-2xl">
-        <h1 id="hub-title" className="text-[30px] font-semibold leading-tight tracking-[-0.02em] sm:text-[36px]">
+        <h1 id="hub-title" className="page-title">
           {H.title}
         </h1>
-        <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-muted-foreground">{H.intro}</p>
+        <p className="mt-2 max-w-[60ch] text-body leading-relaxed text-muted-foreground">{H.intro}</p>
         <div className="mt-5">
           <TickerSearch large />
         </div>

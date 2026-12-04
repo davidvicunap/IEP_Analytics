@@ -54,7 +54,7 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
   const loadingOlder = state.status === "loading";
   const visible = filtered.slice(0, shown);
   const chip = (on: boolean) =>
-    `h-8 px-3 rounded-full text-[13px] font-medium border ${on ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted-foreground hover:text-fg hover:bg-panel-2"}`;
+    `h-8 px-3 rounded-full text-ui font-medium border ${on ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted-foreground hover:text-fg hover:bg-panel-2"}`;
 
   return (
     <div className="space-y-4">
@@ -73,7 +73,7 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor="filings-search" className="text-[11px] text-muted-foreground">{t.filings.search}</label>
+            <label htmlFor="filings-search" className="text-2xs text-muted-foreground">{t.filings.search}</label>
             <input
               id="filings-search"
               value={query}
@@ -112,7 +112,7 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
                     <td className="py-2 pr-3">
                       {label(f)}
                       {f.items.length > 0 && (
-                        <span className="block text-[11px] text-muted-foreground">{f.items.map((i) => t.filings.items[i] ?? i).join(" · ")}</span>
+                        <span className="block text-2xs text-muted-foreground">{f.items.map((i) => t.filings.items[i] ?? i).join(" · ")}</span>
                       )}
                     </td>
                     <td className="num py-2 whitespace-nowrap text-muted-foreground">{f.reportDate ? fmtDate(f.reportDate, lang) : "—"}</td>
@@ -145,7 +145,7 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
         )}
         <div className="mt-3 flex flex-wrap gap-2">
           {filtered.length > shown && (
-            <button type="button" onClick={() => setShown((n) => n + PAGE)} className="h-11 sm:h-9 px-3.5 rounded-lg text-[13px] font-medium border border-line bg-panel hover:bg-panel-2">
+            <button type="button" onClick={() => setShown((n) => n + PAGE)} className="h-11 sm:h-9 px-3.5 rounded-lg text-ui font-medium border border-line bg-panel hover:bg-panel-2">
               {fill(t.filings.more, { n: filtered.length - shown })}
             </button>
           )}
@@ -155,14 +155,14 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
               onClick={() => setOlder(true)}
               disabled={loadingOlder}
               aria-busy={loadingOlder}
-              className="h-11 sm:h-9 px-3.5 rounded-lg text-[13px] font-medium border border-line bg-panel hover:bg-panel-2 disabled:opacity-60"
+              className="h-11 sm:h-9 px-3.5 rounded-lg text-ui font-medium border border-line bg-panel hover:bg-panel-2 disabled:opacity-60"
             >
               {loadingOlder ? t.filings.loading : fill(t.filings.older, { date: olderInfo.from ? fmtDate(olderInfo.from, lang) : "—" })}
             </button>
           )}
         </div>
       </Panel>
-      <p className="text-[11px] text-muted-foreground">{t.filings.source}</p>
+      <p className="text-2xs text-muted-foreground">{t.filings.source}</p>
     </div>
   );
 }

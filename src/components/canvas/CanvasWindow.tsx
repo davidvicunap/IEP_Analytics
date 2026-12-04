@@ -172,7 +172,7 @@ function CanvasWindow({
             aria-label={symbolLabel ? `${C.changeSymbol}: ${symbolLabel}` : C.chooseCompany}
             aria-expanded={menu === "symbol"}
             onClick={() => setMenu(menu === "symbol" ? null : "symbol")}
-            className={`inline-flex h-11 items-center rounded-md px-2 text-[13px] hover:bg-panel-2 sm:h-7 ${symbolLabel ? "num font-semibold" : "text-muted-foreground underline decoration-dotted underline-offset-4"}`}
+            className={`inline-flex h-11 items-center rounded-md px-2 text-ui hover:bg-panel-2 sm:h-7 ${symbolLabel ? "num font-semibold" : "text-muted-foreground underline decoration-dotted underline-offset-4"}`}
           >
             {symbolLabel ?? C.chooseCompany}
           </button>
@@ -193,7 +193,7 @@ function CanvasWindow({
           aria-label={`${kindName}. ${C.move}`}
           onKeyDown={onKey}
           onFocus={() => actions.focus(w.id)}
-          className="h-11 min-w-0 flex-1 cursor-grab truncate px-1.5 text-left text-[13px] text-muted-foreground active:cursor-grabbing sm:h-7"
+          className="h-11 min-w-0 flex-1 cursor-grab truncate px-1.5 text-left text-ui text-muted-foreground active:cursor-grabbing sm:h-7"
         >
           {kindName}
         </button>
@@ -286,7 +286,7 @@ export function LinkSwatch({ link }: { link: LinkGroup }) {
   return (
     <span className="inline-flex items-center gap-1" aria-hidden="true">
       <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: LINK_COLOR[link] }} />
-      <span className="num text-[11px] font-semibold text-fg">{link}</span>
+      <span className="num text-2xs font-semibold text-fg">{link}</span>
     </span>
   );
 }

@@ -166,7 +166,7 @@ export default function FinancialStatements({ symbol, statement: fixed }: { symb
         lang={lang}
       />
 
-      <div className="max-w-[80ch] space-y-1 text-[11px] leading-relaxed text-muted-foreground">
+      <div className="max-w-[80ch] space-y-1 text-2xs leading-relaxed text-muted-foreground">
         <p>{t.fin.derivedNote}</p>
         {period === "annual" && extra.some((c) => c.kind === "ttm") && <p>{t.fin.ttmNote}</p>}
         {statement === "income" && mode === "values" && <p>{fill(t.fin.verifyNote, { list: [t.fin.checks.gross, t.fin.checks.balance].join("; ") })}</p>}
@@ -246,11 +246,11 @@ function StatementTable({
 
   return (
     <Panel>
-      <p className="mb-3 text-[12px] text-muted-foreground">
+      <p className="mb-3 text-xs text-muted-foreground">
         {unitLine ?? fill(t.fin.unitLine, { unit: t.fin.units[scale.unit] })}
       </p>
       <div ref={scroller} className="relative overflow-x-auto -mx-4" tabIndex={0} role="region" aria-label={caption}>
-        <table className="num text-[13px] w-max min-w-full border-separate border-spacing-0 [&_tr>*:last-child]:pr-4">
+        <table className="num text-ui w-max min-w-full border-separate border-spacing-0 [&_tr>*:last-child]:pr-4">
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr>
@@ -284,9 +284,9 @@ function StatementTable({
                   <th scope="row" className={`${sticky} ${rule} py-2 font-sans ${r.total ? "font-semibold" : "font-medium"}`}>
                     <span className="block w-36 sm:w-52 whitespace-normal leading-snug">
                       {t.fin.lines[r.key]}
-                      {unit && <span className="block text-[11px] font-normal text-muted-foreground">{unit}</span>}
+                      {unit && <span className="block text-2xs font-normal text-muted-foreground">{unit}</span>}
                       {since && (
-                        <span className="block text-[11px] font-normal text-muted-foreground" title={t.fin.notReportedTitle}>
+                        <span className="block text-2xs font-normal text-muted-foreground" title={t.fin.notReportedTitle}>
                           {fill(t.fin.notReported, { p: since })}
                         </span>
                       )}
@@ -348,7 +348,7 @@ function StatementTable({
           </tbody>
         </table>
       </div>
-      {splitText && <p className="mt-3 text-[12px] text-muted-foreground">{fill(t.fin.splitNote, { list: splitText })}</p>}
+      {splitText && <p className="mt-3 text-xs text-muted-foreground">{fill(t.fin.splitNote, { list: splitText })}</p>}
     </Panel>
   );
 }
@@ -399,7 +399,7 @@ function ColumnHeader({ c, cik, byAccn, lang }: { c: DisplayColumn; cik: number;
         <span title={fmtDate(c.period.end, lang)}>{c.period.label}</span>
       )}
       {/* The date lives in the title; the second line is the filing itself (or the TTM span). */}
-      <span className="block text-[11px] font-normal text-muted-foreground">
+      <span className="block text-2xs font-normal text-muted-foreground">
         {c.kind === "ttm" ? (
           fill(t.fin.ttmSub, { d: fmtDate(c.period.end, lang) })
         ) : f?.inlineXbrl ? (

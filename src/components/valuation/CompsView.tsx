@@ -121,7 +121,7 @@ export default function CompsView({ symbol }: { symbol: string }) {
       <div className="max-w-[72ch] space-y-1">
         <h2 className="section-title">{t.comps.title}</h2>
         <p className="text-sm leading-relaxed">{fill(t.comps.basis, { year: d.year })}</p>
-        <p className="text-[13px] text-muted-foreground">{d.suggested ? t.comps.suggested : t.comps.custom}</p>
+        <p className="text-ui text-muted-foreground">{d.suggested ? t.comps.suggested : t.comps.custom}</p>
       </div>
 
       <div>
@@ -188,7 +188,7 @@ export default function CompsView({ symbol }: { symbol: string }) {
 
       <section aria-labelledby="comps-implied">
         <h3 id="comps-implied" className="section-title">{t.comps.impliedTitle}</h3>
-        <p className="mt-1 mb-3 max-w-[72ch] text-[13px] text-muted-foreground">
+        <p className="mt-1 mb-3 max-w-[72ch] text-ui text-muted-foreground">
           {fill(t.comps.impliedIntro, { price: fmtPrice(d.target.price, lang), min: MIN_PEERS })}
         </p>
         {implied.length === 0 ? (
@@ -227,7 +227,7 @@ function Unpriced({
   const missing = symbols.filter((s) => !(manual[s] > 0));
   const nameOf = (s: string) => rows.find((r) => r.symbol === s)?.name ?? s;
   return (
-    <div className="mt-3 border-t border-line pt-3 text-[13px]" data-testid="comps-unpriced">
+    <div className="mt-3 border-t border-line pt-3 text-ui" data-testid="comps-unpriced">
       {missing.length > 0 && (
         <p className="text-muted-foreground">{fill(missing.length === 1 ? t.comps.unpricedOne : t.comps.unpriced, { n: missing.length, list: missing.join(", ") })}</p>
       )}
@@ -240,7 +240,7 @@ function Unpriced({
             <li key={s} className="flex items-center justify-between gap-3">
               <span className="min-w-0">
                 <span className="font-medium">{s}</span>
-                <span className="block truncate text-[11px] text-muted-foreground">{nameOf(s)}</span>
+                <span className="block truncate text-2xs text-muted-foreground">{nameOf(s)}</span>
               </span>
               <div className="w-28 shrink-0">
                 <NumberField
@@ -302,9 +302,9 @@ function CompsTable({
       <tr key={r.symbol} className={isTarget ? "bg-panel-2" : ""}>
         <th scope="row" className={`${sticky} border-t border-line py-2 ${isTarget ? "bg-panel-2" : surface}`}>
           <span className="font-medium">{r.symbol}</span>
-          {isTarget && <span className="ml-1 text-[11px] text-muted-foreground">({t.comps.thisCompany})</span>}
-          <span className="block w-36 truncate text-[11px] font-normal text-muted-foreground" title={r.name}>{r.name}</span>
-          {!r.inputs && <span className="block text-[11px] font-normal text-warn">{t.comps.noData}</span>}
+          {isTarget && <span className="ml-1 text-2xs text-muted-foreground">({t.comps.thisCompany})</span>}
+          <span className="block w-36 truncate text-2xs font-normal text-muted-foreground" title={r.name}>{r.name}</span>
+          {!r.inputs && <span className="block text-2xs font-normal text-warn">{t.comps.noData}</span>}
         </th>
         <td className="border-t border-line px-2 py-2 text-right align-top">
           {isTarget || r.marketCapSource === "sec" ? (
@@ -315,7 +315,7 @@ function CompsTable({
           ) : (
             <>
               {money(r.marketCap)}
-              <span className="block text-[11px] text-muted-foreground">{t.comps.manual}</span>
+              <span className="block text-2xs text-muted-foreground">{t.comps.manual}</span>
             </>
           )}
         </td>
@@ -344,7 +344,7 @@ function CompsTable({
 
   return (
     <div className="relative -mx-4 overflow-x-auto sm:mx-0" tabIndex={0} role="region" aria-label={t.comps.title}>
-      <table className="num w-max min-w-full border-separate border-spacing-0 text-[13px]">
+      <table className="num w-max min-w-full border-separate border-spacing-0 text-ui">
         <caption className="sr-only">{t.comps.title}</caption>
         <thead>
           <tr className="text-xs text-muted-foreground">

@@ -65,7 +65,7 @@ export default function RatiosPanel({ symbol }: { symbol: string }) {
           ) : (
             <span className="text-muted-foreground">{t.ratios.noSic}</span>
           )}
-          {typeLabel && <span className="ml-2 rounded-md bg-panel-2 text-muted-foreground px-1.5 py-0.5 text-[11px] font-medium">{typeLabel}</span>}
+          {typeLabel && <span className="ml-2 rounded-md bg-panel-2 text-muted-foreground px-1.5 py-0.5 text-2xs font-medium">{typeLabel}</span>}
         </p>
         {d.period && <p className="text-xs text-muted-foreground">{d.period.label}</p>}
       </div>
@@ -113,7 +113,7 @@ function RatiosTable({ payload: d, lang }: { payload: RatiosPayload; lang: Lang 
   const sticky = `sticky left-0 z-10 ${inWindow ? "bg-panel" : "bg-bg"}`;
   return (
     <div className="relative -mx-4 overflow-x-auto sm:mx-0" tabIndex={0} role="region" aria-label={R.title}>
-      <table className="num w-max min-w-full border-separate border-spacing-0 text-[13px]">
+      <table className="num w-max min-w-full border-separate border-spacing-0 text-ui">
         <caption className="sr-only">{R.title}</caption>
         <thead>
           <tr className="text-xs text-muted-foreground">
@@ -130,7 +130,7 @@ function RatiosTable({ payload: d, lang }: { payload: RatiosPayload; lang: Lang 
           return (
             <tbody key={g}>
               <tr>
-                <th scope="colgroup" colSpan={5} className={`${sticky} border-t border-line-strong pb-1.5 pl-4 pt-4 text-left text-[13px] font-semibold sm:pl-0`}>
+                <th scope="colgroup" colSpan={5} className={`${sticky} border-t border-line-strong pb-1.5 pl-4 pt-4 text-left text-ui font-semibold sm:pl-0`}>
                   {R.groups[g]}
                 </th>
               </tr>

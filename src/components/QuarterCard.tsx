@@ -63,7 +63,7 @@ export default function QuarterCard({ symbol }: { symbol: string }) {
       )}
       {/* Phones: numbers never break and headers wrap instead; names wrap only on the narrowest screens. */}
       <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={Q.title}>
-        <table className="num w-full text-[13px] sm:text-sm">
+        <table className="num w-full text-ui sm:text-sm">
           <thead>
             <tr className="text-xs text-muted-foreground border-b border-line">
               <th scope="col" className="py-1.5 pr-3 text-left align-bottom font-normal">{Q.cols.metric}</th>
@@ -88,7 +88,7 @@ export default function QuarterCard({ symbol }: { symbol: string }) {
           </tbody>
         </table>
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-ui">
         {r.filing && (
           <a href={filingIndexUrl(cik, r.filing.accn)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-8 items-center gap-1">
             {fill(Q.report, { f: r.filing.form ?? "SEC" })}

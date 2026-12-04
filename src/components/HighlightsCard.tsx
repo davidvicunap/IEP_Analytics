@@ -53,11 +53,11 @@ export default function HighlightsCard({ symbol, onOpen }: { symbol: string; onO
         </ul>
       )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-2xs text-muted-foreground">
           {hl.source} · <time dateTime={state.fetchedAt}>{fmtAsOf(state.fetchedAt, lang)}</time>
         </p>
         {onOpen && (
-          <button type="button" onClick={onOpen} className="link inline-flex min-h-11 items-center gap-0.5 text-[13px] sm:min-h-0">
+          <button type="button" onClick={onOpen} className="link inline-flex min-h-11 items-center gap-0.5 text-ui sm:min-h-0">
             {hl.cardMore}
             <ChevronRightIcon size={14} />
           </button>

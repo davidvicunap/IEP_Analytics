@@ -84,10 +84,10 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
       <div className="mt-3 max-w-[64ch]">
         <p className="text-sm text-muted-foreground">{R.pageEmpty}</p>
         <h3 className="mt-5 text-sm font-semibold">{H.howTitle}</h3>
-        <ol className="mt-3 space-y-3 text-[15px] leading-relaxed">
+        <ol className="mt-3 space-y-3 text-body leading-relaxed">
           {H.how.map((step, i) => (
             <li key={i} className="flex items-start gap-3">
-              <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-info-bg text-[13px] font-semibold text-info ring-1 ring-sky-200 dark:ring-sky-800" aria-hidden="true">
+              <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-info-bg text-ui font-semibold text-info ring-1 ring-sky-200 dark:ring-sky-800" aria-hidden="true">
                 {i + 1}
               </span>
               <span className="pt-0.5">{step}</span>
@@ -181,7 +181,7 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
                     {n?.thesis || (pos ? R.noThesis : (quote?.name ?? (n ? R.noThesis : H.noThesisYet)))}
                   </span>
                   {/* Phones: your fair value sits under the name, with how far the price is from it. */}
-                  <span className="num mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground sm:hidden">
+                  <span className="num mt-1 flex flex-wrap items-center gap-x-1.5 text-ui text-muted-foreground sm:hidden">
                     {n?.fairValue != null && <span>{R.cols.fair}</span>}
                     <FairValueEdit symbol={s} note={n} price={p} layout="line" after={gap !== null && <span>· {signedPct(gap, lang)}</span>} />
                   </span>
@@ -258,7 +258,7 @@ function NextLine({ event: e, lang }: { event: NextEvent; lang: Lang }) {
             ? N.resultsTomorrow
             : fill(N.results, { d: fmtDate(e.date, lang), n: e.days });
   return (
-    <span className={`mt-1 block text-[13px] ${e.kind === "alert" ? "text-warn" : "text-muted-foreground"}`} data-next={e.kind}>
+    <span className={`mt-1 block text-ui ${e.kind === "alert" ? "text-warn" : "text-muted-foreground"}`} data-next={e.kind}>
       {text}
     </span>
   );
@@ -272,7 +272,7 @@ function Holding({ p, price, reasons, lang }: { p: Position; price: number | nul
   const top = reasons[0];
   const light = holdingLight(reasons);
   return (
-    <span className="mt-1 block text-[13px]" data-testid={`holding-${p.symbol}`}>
+    <span className="mt-1 block text-ui" data-testid={`holding-${p.symbol}`}>
       <span className="num block text-muted-foreground">
         {fill(P.position, { n: fmtNum(p.shares, lang, 6), w: p.shares === 1 ? P.shareWord.one : P.shareWord.many, c: fmtMoney(p.avgPrice, "USD", lang) })}
         {price !== null && (

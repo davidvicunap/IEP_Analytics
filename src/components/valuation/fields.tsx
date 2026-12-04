@@ -52,7 +52,7 @@ export function NumberField({
   const invalid = text.trim() !== "" && parseNumber(text) === null;
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <label htmlFor={id} className={srLabel ? "sr-only" : "text-[11px] text-muted-foreground leading-tight"}>
+      <label htmlFor={id} className={srLabel ? "sr-only" : "text-2xs text-muted-foreground leading-tight"}>
         {label}
       </label>
       <div className="relative">

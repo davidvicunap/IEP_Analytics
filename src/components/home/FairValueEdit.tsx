@@ -72,7 +72,7 @@ export default function FairValueEdit({
         type="button"
         onClick={open}
         aria-label={fill(F.label, { s: symbol })}
-        className={`relative z-10 inline-flex items-center rounded-md text-[13px] text-muted-foreground underline decoration-line-strong decoration-dotted underline-offset-4 hover:text-fg ${cell ? "min-h-9 px-1" : "min-h-11 sm:min-h-8"}`}
+        className={`relative z-10 inline-flex items-center rounded-md text-ui text-muted-foreground underline decoration-line-strong decoration-dotted underline-offset-4 hover:text-fg ${cell ? "min-h-9 px-1" : "min-h-11 sm:min-h-8"}`}
       >
         {cell ? F.add : F.addLong}
       </button>

@@ -82,8 +82,8 @@ export default function ScreenerView() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] leading-tight">{S.title}</h1>
-        <p className="mt-1 text-[15px] text-muted-foreground max-w-2xl">
+        <h1 className="page-title">{S.title}</h1>
+        <p className="mt-1 text-body text-muted-foreground max-w-2xl">
           {data ? fill(S.intro, { n: fmtNum(data.total, lang, 0), year: data.year }) : S.disclaimer}
         </p>
       </div>
@@ -98,7 +98,7 @@ export default function ScreenerView() {
                 type="button"
                 aria-pressed={activePreset === p}
                 onClick={() => setScreen((s) => ({ ...EMPTY_SCREEN, ...PRESETS[p], size: s.size, division: s.division, industry: s.industry }))}
-                className={`h-11 sm:h-8 px-3.5 rounded-full text-[13px] font-medium border transition-colors ${activePreset === p ? "bg-fg text-bg border-fg" : "border-line text-muted-foreground hover:text-fg hover:border-line-strong"}`}
+                className={`h-11 sm:h-8 px-3.5 rounded-full text-ui font-medium border transition-colors ${activePreset === p ? "bg-fg text-bg border-fg" : "border-line text-muted-foreground hover:text-fg hover:border-line-strong"}`}
               >
                 {S.presetNames[p]}
               </button>
@@ -240,11 +240,11 @@ function Results({ rows, screen, sortBy, lang }: { rows: ScreenRow[]; screen: Sc
                 <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} className="group flex min-h-11 min-w-0 items-center sm:min-h-8">
                   <span className="flex min-w-0 items-baseline gap-2">
                     <span className="shrink-0 font-semibold group-hover:underline">{r.symbol}</span>
-                    <span className="truncate font-sans text-[13px] text-muted-foreground">{companyName(r.name)}</span>
+                    <span className="truncate font-sans text-ui text-muted-foreground">{companyName(r.name)}</span>
                   </span>
                 </Link>
               </td>
-              <td className="hidden max-w-[16rem] truncate py-1 px-2 font-sans text-[13px] text-muted-foreground lg:table-cell">{titleCase(r.industry) || "—"}</td>
+              <td className="hidden max-w-[16rem] truncate py-1 px-2 font-sans text-ui text-muted-foreground lg:table-cell">{titleCase(r.industry) || "—"}</td>
               <td className="py-1 px-2 text-right">{r.revenue === null ? "—" : `$${fmtBig(r.revenue)}`}</td>
               {cols.map((k) => (
                 <td key={k} className={`py-1 px-2 text-right ${screen.bounds[k] !== undefined ? "font-medium" : ""}`}>
@@ -334,7 +334,7 @@ function SavedScreens({ query, onOpen }: { query: string; onOpen: (q: string) =>
       {list.length > 0 && (
         <ul className="flex flex-wrap items-center gap-1.5" aria-label={S.saved}>
           {list.map((s) => (
-            <li key={s.name} className="inline-flex items-center rounded-lg bg-panel-2 text-[13px]">
+            <li key={s.name} className="inline-flex items-center rounded-lg bg-panel-2 text-ui">
               <button type="button" onClick={() => onOpen(s.query)} className="h-11 sm:h-9 pl-3 pr-1 font-medium">
                 {s.name}
               </button>

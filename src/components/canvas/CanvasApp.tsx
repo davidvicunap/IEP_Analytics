@@ -118,8 +118,8 @@ function Start({ existing, onCreated, onBack, initialSymbol }: { existing: Canva
       {/* The same page frame and title as every other page: left-aligned, the content kept narrow. */}
       <div className="mx-auto max-w-7xl px-4 pb-12 pt-6 sm:px-6 sm:pt-10">
         <div className="max-w-4xl">
-          <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.02em] sm:text-[36px]">{C.title}</h1>
-          <p className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-muted-foreground">{C.intro}</p>
+          <h1 className="page-title">{C.title}</h1>
+          <p className="mt-2 max-w-[68ch] text-body leading-relaxed text-muted-foreground">{C.intro}</p>
 
           <section aria-labelledby="canvas-start" className="mt-10 space-y-6">
             <h2 id="canvas-start" className="section-title">
@@ -146,7 +146,7 @@ function Start({ existing, onCreated, onBack, initialSymbol }: { existing: Canva
                 >
                   <TemplateThumb template={k} />
                   <span className="mt-3 block text-sm font-semibold">{C.templates[k].name}</span>
-                  <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{C.templates[k].desc}</span>
+                  <span className="mt-0.5 block text-ui leading-snug text-muted-foreground">{C.templates[k].desc}</span>
                 </button>
               ))}
             </div>
@@ -437,7 +437,7 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
           <button type="button" aria-label={C.zoomIn} title={C.zoomIn} onClick={() => zoomBy(1.2)} className={iconBtn}>
             <PlusIcon size={16} />
           </button>
-          <button type="button" onClick={fit} className="inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
+          <button type="button" onClick={fit} className="inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-ui text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
             <FitIcon size={16} />
             <span className="hidden sm:inline">{C.fit}</span>
             <span className="sr-only sm:hidden">{C.fit}</span>
@@ -721,7 +721,7 @@ function Shortcuts() {
   const close = useCallback(() => setOpen(false), []);
   return (
     <div className="relative">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex h-11 items-center rounded-md px-2 text-[13px] text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex h-11 items-center rounded-md px-2 text-ui text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
         {C.shortcuts}
       </button>
       <Popover open={open} onClose={close} label={C.shortcuts} className="right-0 w-[min(22rem,calc(100vw-1.5rem))] p-4">

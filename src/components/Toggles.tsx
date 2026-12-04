@@ -5,7 +5,7 @@ import { useI18n } from "@/lib/i18n";
 import { applyTheme, currentTheme, syncThemeColor, type Theme } from "@/lib/theme";
 import { MoonIcon, SunIcon } from "./icons";
 
-const btn = "grid place-items-center h-11 min-w-11 px-2 rounded-lg text-muted-foreground hover:text-fg hover:bg-panel-2 text-[13px] font-medium";
+const btn = "grid place-items-center h-11 min-w-11 px-2 rounded-lg text-muted-foreground hover:text-fg hover:bg-panel-2 text-ui font-medium";
 
 export function LangToggle() {
   const { lang, setLang, t } = useI18n();

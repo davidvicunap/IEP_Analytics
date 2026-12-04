@@ -275,10 +275,38 @@
   /* Fast, physical motion: 150 ms with a natural ease-out. */
   --default-transition-duration: 150ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
-  /* Body copy breathes: 1.5–1.6 line height. */
+  /*
+   * Type scale: every size in the app is one of these (no one-off text-[Npx]).
+   *   2xs 11  captions, chips, mono labels        ui      13  compact controls: tabs, nav, table cells
+   *   xs  12  metadata, sources and times         sm      14  secondary text, forms
+   *   body 15 reading text                        base    16  emphasized reading text
+   *   lg 18 · xl 20 · 2xl 24  section headings and stat values
+   *   display-sm 30 / display 36  page titles (phone / wider), via .page-title
+   *   figure 40  the headline price · hero 44  the sign-in page's one line
+   * Body copy breathes (1.5–1.6); large type is tight (1.1, negative tracking).
+   * Spacing is Tailwind's 4 px grid (--spacing); sections are 40 px apart (gap-10, space-y-10).
+   */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
   --text-xs--line-height: 1.5;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.5;
   --text-sm--line-height: 1.55;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.6;
   --text-base--line-height: 1.6;
+  --text-display-sm: 1.875rem;
+  --text-display-sm--line-height: 1.1;
+  --text-display-sm--letter-spacing: -0.035em;
+  --text-display: 2.25rem;
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.035em;
+  --text-figure: 2.5rem;
+  --text-figure--line-height: 1;
+  --text-figure--letter-spacing: -0.035em;
+  --text-hero: 2.75rem;
+  --text-hero--line-height: 1.1;
+  --text-hero--letter-spacing: -0.035em;
   /* Geist for everything, self-hosted (the geist package); Geist Mono for labels and tokens. */
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-heading: var(--font-sans);
@@ -313,6 +341,19 @@
 /* Numbers that line up in columns: same sans, fixed-width digits. */
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+/* Page title (every h1): the display size, 30 px on phones and 36 px from 640 px. */
+.page-title {
+  font-size: var(--text-display-sm);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-weight: 560;
+}
+@media (width >= 40rem) {
+  .page-title {
+    font-size: var(--text-display);
+  }
 }
 
 /* Section heading: sentence case, quiet weight. */
