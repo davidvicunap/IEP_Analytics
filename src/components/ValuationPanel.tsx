@@ -6,19 +6,20 @@ import type { ValuationPayload } from "@/lib/valuationData";
 import { useResource } from "@/lib/useResource";
 import { IssueNote, Panel, Segmented } from "./ui";
 import CompsView from "./valuation/CompsView";
+import DcfView from "./valuation/DcfView";
 import HistoryView from "./valuation/HistoryView";
 import PriceImplies from "./valuation/PriceImplies";
 
-export type View = "comps" | "history";
-const VIEWS: View[] = ["comps", "history"];
+export type View = "comps" | "history" | "dcf";
+const VIEWS: View[] = ["comps", "history", "dcf"];
 
-/** Valuation screen: what the price implies, interactive comps and the company against its own history. */
+/** Valuation screen: what the price implies, interactive comps, the company against its own history and your DCF. */
 /** The view lives in the URL (`?view=`), so a link (or the command palette) can open it. */
 export default function ValuationPanel({ symbol, view, onView: setView }: { symbol: string; view: View; onView: (v: View) => void }) {
   const { t, lang } = useI18n();
   const { state, retry } = useResource<ValuationPayload>(`/api/valuation/${encodeURIComponent(symbol)}`);
 
-  const label = (k: View) => (k === "history" ? t.valuation.history.view : t.comps.views[k]);
+  const label = (k: View) => (k === "history" ? t.valuation.history.view : k === "dcf" ? t.valuation.dcf.view : t.comps.views[k]);
 
   return (
     <div className="space-y-6">
@@ -29,7 +30,7 @@ export default function ValuationPanel({ symbol, view, onView: setView }: { symb
 
       {view === "comps" && <CompsView symbol={symbol} />}
 
-      {view === "history" &&
+      {(view === "history" || view === "dcf") &&
         (state.status === "loading" ? (
           <Panel>
             <p role="status" className="text-sm text-muted-foreground">{t.valuation.loading}</p>
@@ -39,6 +40,8 @@ export default function ValuationPanel({ symbol, view, onView: setView }: { symb
           <Panel>
             <IssueNote issue={state.issue} onRetry={retry} />
           </Panel>
+        ) : view === "dcf" ? (
+          <DcfView v={state.data} fetchedAt={state.fetchedAt} symbol={symbol} />
         ) : (
           <HistoryView v={state.data} />
         ))}

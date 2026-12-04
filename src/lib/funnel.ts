@@ -9,7 +9,7 @@ export const EVENT_NAMES = [
   "position_added",
   "import_done", // retired with the broker import; kept so earlier rows still count
   "plan_saved", // the guided plan saved a watched thesis
-  "fair_value_set", // a fair value typed on a hub row (props: first, true the first time for that stock)
+  "fair_value_set", // a fair value typed on a hub row, or saved from the DCF (props: first, true the first time for that stock; from: "dcf")
   "alerts_push_on",
   "alerts_telegram_on", // retired with Telegram alerts; kept so earlier rows still count
   "alert_sent", // server side, per delivery

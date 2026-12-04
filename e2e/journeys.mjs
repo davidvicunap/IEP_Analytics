@@ -1940,6 +1940,82 @@ await test("valuation history: the chart names its lines and shows its figures a
   }
 });
 
+await test("DCF: bear, base and bull with probabilities, refused inputs explained, a sensitivity table, saved as my fair value", async () => {
+  // Demo prices are simulated, so the demo server answers demo_prices for valuation; this stub
+  // (made-up figures shaped like the real payload) stands in for it.
+  const g0 = 0.14;
+  const growth = [0, 1, 2, 3, 4].map((k) => Math.round((g0 + ((0.025 - g0) * k) / 5) * 1e4) / 1e4);
+  const capex = [1, 2, 3, 4, 5].map((k) => Math.round((0.2333 + ((0.1167 - 0.2333) * k) / 5) * 1e4) / 1e4);
+  const maker = {
+    issue: null,
+    ttmLabel: "Q1 FY2027",
+    base: { revenue0: 300e9, marketCap: 3.6e12, price: 480, debt: 60e9, cash: 80e9 },
+    data: { revenue: 300e9, ebit: 135e9, da: 35e9, capex: 70e9, incomeTax: 25e9, pretaxIncome: 140e9, interestExpense: 2.5e9, revenueCagr5: g0, rf: 0.042, erp: 0.046, beta: 0.95 },
+    defaults: {
+      growth, ebitMargin: Array(5).fill(0.45), daPct: Array(5).fill(0.1167), capexPct: capex, nwcPct: Array(5).fill(0),
+      taxRate: 0.1786, rf: 0.042, beta: 0.95, erp: 0.046, costOfDebt: 0.0417, waccOverride: null, terminal: "gordon", terminalGrowth: 0.025, exitMultiple: 21, midYear: true,
+    },
+    conventions: ["nwcPct"],
+    beta: { value: 0.95, months: 60 },
+    rf: { value: 0.042, date: "2026-12-03" },
+    erp: { value: 0.046, date: "2026-12-01" },
+    ratesIssue: null,
+    scenarioHistory: { growth: { min: { value: 0.07, label: "FY2023" }, max: { value: 0.18, label: "FY2022" } }, margin: { min: { value: 0.42, label: "FY2022" }, max: { value: 0.46, label: "FY2025" } }, from: "FY2021", to: "FY2025" },
+  };
+  const multiples = ["pe", "evEbitda", "ps", "pb", "fcfYield"].map((key) => ({ key, applicable: true, higherIsCheaper: key === "fcfYield", value: null, note: null, own: null }));
+  const payload = { symbol: "MSFT", businessType: "general", price: 480, marketCap: 3.6e12, quoteAt: "2026-12-03T21:00:00.000Z", ttm: null, multiples, monthly: [], history: { issue: "shortHistory", from: null }, maker };
+  const p = await page({ lang: "en", theme: "dark", user: newUser(), width: 390, height: 844, touch: true });
+  await p.route(/\/api\/valuation\/MSFT$/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, data: payload, fetchedAt: payload.quoteAt }) }));
+  await p.goto(base + "/stock/MSFT?tab=valuation&view=dcf");
+  const dcf = p.locator("#dcf");
+  await dcf.getByRole("heading", { name: "Your DCF: bear, base and bull" }).waitFor();
+  const table = dcf.getByRole("region", { name: "Scenario assumptions and values per share" });
+  const values = async () => (await table.getByRole("row").filter({ hasText: "Value per share" }).getByRole("cell").allInnerTexts()).map((x) => Number(x.replace(/[$,]/g, "")));
+  const [bear, mid, bull] = await values();
+  assert(bear > 0 && bear < mid && mid < bull, `bear < base < bull: ${bear}, ${mid}, ${bull}`);
+  // Probability-weighted: 25 % × bear + 50 % × base + 25 % × bull (each value rounded to cents on screen).
+  const weighted = Number((await dcf.locator("dt", { hasText: "Probability-weighted" }).locator("xpath=following-sibling::dd[1]").innerText()).replace(/[$,]/g, ""));
+  assert(Math.abs(weighted - (0.25 * bear + 0.5 * mid + 0.25 * bull)) < 0.02, `weighted ${weighted}`);
+  // The starting figures say where they come from.
+  await dcf.getByText("Where the starting figures come from").click();
+  await dcf.getByText("Bull growth: its fastest year of the last five, FY2022 (18%).").waitFor();
+
+  // Out of range, then at or above the WACC: refused, and said why.
+  const bullTerminal = table.getByLabel("Bull: Terminal growth");
+  await bullTerminal.fill("12");
+  await dcf.getByText("Bull: Terminal growth must be between −5% and 10%.").waitFor();
+  assert((await bullTerminal.getAttribute("aria-invalid")) === "true", "the field is marked invalid");
+  await bullTerminal.fill("9");
+  await dcf.getByText(/^Bull: terminal growth \(9%\) must be below the WACC \(8\.\d%\), or the formula has no value\.$/).waitFor();
+  await dcf.getByText("No weighted value while Bull can't be computed.").waitFor();
+  assert(await dcf.getByRole("button", { name: "Save as my fair value" }).isDisabled(), "nothing to save without a weighted value");
+  await bullTerminal.fill("3");
+  // Probabilities must add up to 100 %.
+  const bearProb = table.getByLabel("Bear: Probability");
+  await bearProb.fill("30");
+  await dcf.getByText("The probabilities add up to 105%; they must add up to 100% for a weighted value.").waitFor();
+  await bearProb.fill("25");
+
+  // WACC × terminal growth around the base, its middle cell the base value.
+  const sens = dcf.getByRole("region", { name: "Base value per share: terminal growth in rows, WACC in columns" });
+  assert((await sens.getByRole("row").count()) === 6, "five rows of terminal growth plus the header");
+  const middle = (await sens.getByRole("cell").filter({ hasText: "your base" }).innerText()).replace(/\s*\(your base\)/, "");
+  assert(Number(middle.replace(/[$,]/g, "")) === mid, `middle cell ${middle} vs base ${mid}`);
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll at 390 px");
+  await axe(p);
+
+  // Saved to the notebook as a DCF value, with the assumptions as a note.
+  await dcf.getByRole("button", { name: "Save as my fair value" }).click();
+  await p.getByText(/^Saved \$[\d,]+\.\d\d as your fair value for MSFT\./).waitFor();
+  const note = await p.evaluate(async () => (await (await fetch("/api/research/MSFT")).json()).data);
+  assert(Math.abs(note.fairValue - weighted) < 0.011, `fair value ${note.fairValue} vs ${weighted}`);
+  const logged = note.log.find((e) => e.kind === "fairValue");
+  assert(logged?.source === "dcf" && logged.price === 480, `logged as a DCF value at $480: ${JSON.stringify(logged)}`);
+  assert(note.log.some((e) => e.kind === "note" && /^DCF \(.*\): fair value \$[\d,.]+ \(probability-weighted\)\. Bear \$/.test(e.text)), "the assumptions are noted");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed} passed, ${failed} failed`);

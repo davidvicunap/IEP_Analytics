@@ -35,8 +35,8 @@ type BusinessView = "highlights" | "income" | "balance" | "cashflow";
 type FilingsView = "filings" | "insiders" | "news";
 const BUSINESS_VIEWS: BusinessView[] = ["highlights", "income", "balance", "cashflow"];
 const FILINGS_VIEWS: FilingsView[] = ["filings", "insiders", "news"];
-type ValuationView = "comps" | "history";
-const VALUATION_VIEWS: ValuationView[] = ["comps", "history"];
+type ValuationView = "comps" | "history" | "dcf";
+const VALUATION_VIEWS: ValuationView[] = ["comps", "history", "dcf"];
 
 /** Links from before the tabs were merged keep working (bookmarks, shared links, journeys). */
 const LEGACY: Record<string, { tab: Tab; view?: string }> = {

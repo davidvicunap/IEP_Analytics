@@ -5,6 +5,7 @@
 import { getDb } from "@/db/client";
 import { getQuote, isDemo } from "./data";
 import { cagr, makerDefaults, type MakerAssumptions, type MakerBase, type MakerData } from "./dcfModel";
+import { scenarioHistory, type ScenarioHistory } from "./dcfScenarios";
 import { getFinancials } from "./financials";
 import { fmpEquityRiskPremium, fmpHistory, fmpTreasury10y, type Rate } from "./fmp";
 import { ensureSic } from "./peers";
@@ -48,6 +49,8 @@ export interface ValuationPayload {
     rf: Rate | null;
     erp: Rate | null;
     ratesIssue: DataIssue | null;
+    /** The last five fiscal years' slowest and fastest growth and margins, for the bear and bull defaults (SEC 10-Ks). */
+    scenarioHistory?: ScenarioHistory | null;
   };
 }
 
@@ -162,7 +165,7 @@ export async function getValuation(symbol: string): Promise<Result<ValuationPayl
           beta: beta?.value ?? null,
         };
         const { assumptions, conventions } = makerDefaults(data, base);
-        maker = { ...maker, base, data, defaults: assumptions, conventions };
+        maker = { ...maker, base, data, defaults: assumptions, conventions, scenarioHistory: scenarioHistory(annual) };
       }
     }
 

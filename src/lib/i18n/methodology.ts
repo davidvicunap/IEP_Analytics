@@ -132,6 +132,22 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "dcf-scenarios",
+      title: "Tu DCF: pesimista, base y optimista",
+      body: [
+        "En Valoración › DCF, tres versiones de los próximos cinco años, cada una con su probabilidad. Cambias cinco cifras por escenario (crecimiento del año 1, margen operativo del año 5, tasa de reinversión, crecimiento terminal y probabilidad) y una tasa de descuento común; los valores se recalculan al momento en el navegador, sin llamadas nuevas. [lib/dcfScenarios.ts]",
+        {
+          list: [
+            "Cifras iniciales del base: el crecimiento anual de los ingresos de los últimos 5 años (con los límites del DCF inverso), el margen operativo TTM y la reinversión TTM = (capex − amortizaciones) ÷ beneficio operativo después de impuestos, entre 0 % y 100 %.",
+            "Pesimista y optimista: el año de menor y mayor crecimiento de los últimos cinco 10-K (entre −30 % y 60 %) y el menor y mayor margen operativo. Con menos de tres años, ±5 puntos de crecimiento y ±3 de margen, marcados como convención. El pesimista nunca supera al base y el optimista nunca queda por debajo.",
+            "Crecimiento terminal 2 %, 2,5 % y 3 %; probabilidades 25 %, 50 % y 25 %. Son convenciones, y se dice.",
+            "Cada año: el crecimiento baja en línea recta hasta el terminal en el año 5; el margen va en línea recta del de hoy al del año 5; flujo de caja libre = beneficio operativo × (1 − impuesto) × (1 − reinversión). Descuento al WACC a mitad de cada año y valor terminal de crecimiento perpetuo.",
+          ],
+        },
+        "No hay valor si el crecimiento terminal iguala o supera el WACC, si una cifra está fuera de rango o si las probabilidades no suman 100 %; se dice cuál y por qué, nunca se rellena. La tabla de sensibilidad mueve el WACC y el crecimiento terminal ±1 punto alrededor del escenario base. El motor se comprueba contra scripts/reference/dcf_reference.py: el DCF inverso y el directo coinciden, y un flujo constante da la fórmula cerrada de la perpetuidad. Guardar el valor ponderado lo escribe en tu cuaderno como valor razonable de tipo DCF, con los supuestos como nota.",
+      ],
+    },
+    {
       id: "earnings",
       title: "Próximos resultados",
       body: [
@@ -360,6 +376,22 @@ const en: MethodologyText = {
         "Reverse DCF assumptions: 5 years projected. Growth starts from the last 5 years' revenue growth rate (kept between −5% and 25%) and fades to 2.5% forever; margins and ratios are today's TTM; capex converges to depreciation; tax is the effective rate (at most 35%, or 21% without data). The cost of capital uses FMP's 10-year Treasury and equity risk premium, a beta against the S&P 500 (SPY, monthly) and cost of debt = interest ÷ debt. The terminal value is perpetual growth or an EV/EBITDA multiple (today's, between 4 and 40). Every default that doesn't come from data is flagged as a convention and can be changed.",
         "Reverse DCF: finds the yearly revenue growth that makes the DCF equal today's price, with the other assumptions at their defaults, and puts it next to what the company actually grew.",
         "Comps: listed companies in the same industry (three-digit SIC code) with revenue within 10 times the company's; then the same industry up to 100 times, then the two-digit SIC group; or the ones you choose. Market value = shares outstanding from the cover of the latest SEC filing × price (when a company doesn't report a total, net income ÷ diluted EPS for the fiscal year). We give the median, the P25–P75 range and an implied value for a multiple only when at least 4 peers have the figure.",
+      ],
+    },
+    {
+      id: "dcf-scenarios",
+      title: "Your DCF: bear, base and bull",
+      body: [
+        "On Valuation › DCF, three versions of the next five years, each with its probability. You change five figures per scenario (year-1 growth, year-5 operating margin, reinvestment rate, terminal growth and probability) and one shared discount rate; the values update as you type, in the browser, with no new calls. [lib/dcfScenarios.ts]",
+        {
+          list: [
+            "Base starting figures: the last 5 years' revenue growth rate (with the reverse DCF's limits), the TTM operating margin and TTM reinvestment = (capex − D&A) ÷ after-tax operating profit, between 0% and 100%.",
+            "Bear and bull: the slowest and fastest year of revenue growth in the last five 10-Ks (between −30% and 60%) and the lowest and highest operating margin. With fewer than three years, ±5 points of growth and ±3 of margin, flagged as a convention. Bear never beats the base and bull never trails it.",
+            "Terminal growth 2%, 2.5% and 3%; probabilities 25%, 50% and 25%. These are conventions, and say so.",
+            "Each year: growth fades in a straight line to terminal growth by year 5; the margin moves in a straight line from today's to year 5's; free cash flow = operating profit × (1 − tax) × (1 − reinvestment). Discounted at the WACC to the middle of each year, with a perpetual-growth terminal value.",
+          ],
+        },
+        "There's no value when terminal growth is at or above the WACC, a figure is out of range, or the probabilities don't add up to 100%; it says which and why, and never fills in. The sensitivity table moves the WACC and terminal growth ±1 point around the base scenario. The engine is checked against scripts/reference/dcf_reference.py: the reverse and forward DCF agree, and a constant cash flow gives the perpetuity's closed form. Saving the weighted value writes it to your notebook as a DCF fair value, with the assumptions as a note.",
       ],
     },
     {
