@@ -1526,7 +1526,7 @@ await test("live thesis: a stop and a condition raise alerts in the tab, on the 
   await p.reload();
   await p.getByRole("heading", { name: "Your plan and alerts" }).waitFor();
   assert((await p.locator("#thesis-status").count()) === 0, "an empty status box is shown before there's anything to watch");
-  await p.getByLabel("Stop").fill("250"); // the demo price is $240: the stop is already hit
+  await p.getByLabel("Stop", { exact: true }).fill("250"); // the demo price is $240: the stop is already hit
   // Before saving, the plan says what each level will do, and warns about a stop above the price.
   const preview = p.getByTestId("plan-preview");
   await preview.getByText(/Your stop is above the price: if you expect a rise, it counts as hit right away/).waitFor();
@@ -2014,6 +2014,116 @@ await test("DCF: bear, base and bull with probabilities, refused inputs explaine
   assert(note.log.some((e) => e.kind === "note" && /^DCF \(.*\): fair value \$[\d,.]+ \(probability-weighted\)\. Bear \$/.test(e.text)), "the assumptions are noted");
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
+});
+
+await test("position size: fixed share, ATR stop and Kelly, with refusals explained; on /size, in My research and as a canvas window", async () => {
+  const p = await page({ lang: "en", theme: "dark", user: newUser(), width: 390, height: 844, touch: true });
+  await p.goto(base + "/stock/KO?tab=research");
+  const box = p.locator("#size");
+  await box.getByRole("heading", { name: "Position size" }).waitFor();
+  const stat = async (name) => (await box.locator("dt", { hasText: name }).locator("xpath=following-sibling::dd[1]").innerText()).split("\n")[0];
+  await box.getByLabel("Money you invest with (USD)").fill("10000");
+  await box.getByLabel("Entry price").fill("50");
+  await box.getByText("Type a stop price.").waitFor();
+  await box.getByLabel("Stop price").fill("48");
+  // 1 % of 10,000 ÷ (50 − 48) = 50 shares.
+  await box.locator("dt", { hasText: "Shares" }).waitFor();
+  assert((await stat("Shares")) === "50", `shares ${await stat("Shares")}`);
+  assert((await stat("Position value")) === "$2,500.00", await stat("Position value"));
+  assert((await stat("Money at risk")) === "$100.00", await stat("Money at risk"));
+  assert((await stat("Share of your money")) === "25%", await stat("Share of your money"));
+  // A stop on the winning side is refused, and said why.
+  const expect = box.getByRole("group", { name: "What you expect" });
+  await expect.getByRole("button", { name: "It falls" }).click();
+  await box.getByText("If you expect a fall, the stop goes above the entry.").waitFor();
+  assert((await box.getByLabel("Stop price").getAttribute("aria-invalid")) === "true", "the stop is marked");
+  await expect.getByRole("button", { name: "It rises" }).click();
+
+  // Kelly from typed odds: Thorp's coin (60 % at even odds) is 20 %; half by default.
+  const rule = box.getByRole("group", { name: "How much of your money to risk" });
+  await rule.getByRole("button", { name: "Kelly" }).click();
+  const winRate = box.getByRole("textbox", { name: "Win rate", exact: true });
+  const payoff = box.getByRole("textbox", { name: "Payoff ratio", exact: true });
+  await winRate.fill("60");
+  await payoff.fill("1");
+  await box.getByText("Full Kelly: 20% of your money at risk on one idea. Half: 10%.").waitFor();
+  // 1,000 at risk ÷ 2 would be 500 shares; 10,000 pays for 200.
+  await box.getByText("Your money covers 200 shares: the risk you chose would allow more.").waitFor();
+  assert((await stat("Shares")) === "200", `half Kelly shares ${await stat("Shares")}`);
+  await box.getByText("That would be over a quarter of your money in a single company.").waitFor();
+  // Full Kelly on a fair coin paying 3 to 1 (33 %) warns.
+  await winRate.fill("50");
+  await payoff.fill("3");
+  await box.getByRole("group", { name: "Fraction of Kelly" }).getByRole("button", { name: "Full" }).click();
+  await box.getByText(/^That's more than a quarter of your money at risk on one idea: a loss at the stop would cost \$3,333\.33\./).waitFor();
+  // Odds that don't favour the idea size nothing.
+  await winRate.fill("40");
+  await payoff.fill("1");
+  await box.getByText(/^With a 40% win rate and a payoff of 1, Kelly is .20%: the odds don't favour the idea, so this rule sizes nothing\.$/).waitFor();
+  // Your own trades count from 20 closed ones.
+  await box.getByRole("group", { name: "Win rate and payoff" }).getByRole("button", { name: "My closed trades" }).click();
+  await box.getByText("Your own trades count once 20 are closed; you have 0. Type a win rate and payoff for now.").waitFor();
+  await rule.getByRole("button", { name: "A fixed share" }).click();
+
+  // ATR stop from the stock's price history: n × ATR below the entry.
+  await box.getByRole("group", { name: "How the stop is placed" }).getByRole("button", { name: "ATR from the entry" }).click();
+  const line = box.getByText(/^ATR \(average true range, 14 days\) \$[\d.]+ on .+ 2 × \$[\d.]+ = \$[\d.]+ below the entry: stop \$[\d.]+\.$/);
+  await line.waitFor();
+  const text = await line.innerText();
+  const atrValue = Number(text.match(/14 days\) \$([\d.]+)/)[1]);
+  const stopValue = Number(text.match(/stop \$([\d.]+)\.$/)[1]);
+  assert(Math.abs(stopValue - (50 - 2 * atrValue)) < 0.011, `ATR stop ${stopValue} vs 50 − 2 × ${atrValue}`);
+  await box.getByText(`If the price reaches $${stopValue.toFixed(2)}`, { exact: false }).waitFor();
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll at 390 px");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // On its own page (the palette's "size" / "tamaño"), without a company: entry and stop typed.
+  const q = await page({ lang: "es", theme: "light", user: newUser() });
+  await q.goto(base + "/size");
+  await q.getByRole("heading", { level: 1, name: "Calculadora del tamaño de la posición" }).waitFor();
+  // Nothing loads on this page: a toggle that answers says it's interactive before typing.
+  const falls = q.getByRole("group", { name: "Qué esperas" }).getByRole("button", { name: "Que baje" });
+  for (let i = 0; i < 40 && (await falls.getAttribute("aria-pressed")) !== "true"; i++) {
+    await falls.click();
+    await q.waitForTimeout(250);
+  }
+  assert((await falls.getAttribute("aria-pressed")) === "true", "the page never became interactive");
+  await q.getByRole("group", { name: "Qué esperas" }).getByRole("button", { name: "Que suba" }).click();
+  await q.getByLabel("Tu capital para invertir (USD)").fill("20000");
+  await q.getByLabel("Precio de entrada").fill("100");
+  await q.getByLabel("Precio del stop").fill("95");
+  // 1 % of 20,000 ÷ 5 = 40 shares.
+  await q.locator("dt", { hasText: "Acciones" }).waitFor();
+  assert((await q.locator("dt", { hasText: "Acciones" }).locator("xpath=following-sibling::dd[1]").innerText()).startsWith("40"), "40 shares");
+  await q.getByRole("group", { name: "Cómo se coloca el stop" }).getByRole("button", { name: "ATR desde la entrada" }).click();
+  await q.getByText("El ATR sale del historial de precios de una empresa: abre la calculadora desde su ficha.").waitFor();
+  await axe(q);
+  assert(q.errors.length === 0, q.errors.join(" | "));
+  await q.context().close();
+
+  // As a canvas window for the canvas's company, starting from its price.
+  const c = await page({ lang: "en", user: newUser() });
+  await c.goto(base + "/canvas?s=KO");
+  await c.getByTestId("start-symbol").getByText("KO").waitFor();
+  await c.getByRole("radio", { name: /Blank/ }).click();
+  await c.getByRole("button", { name: "Create canvas" }).click();
+  await c.waitForURL(/\/canvas\?c=c-/);
+  await c.getByRole("button", { name: "Add window" }).click();
+  const menu = c.getByRole("dialog", { name: "Add a window" });
+  if (await menu.getByRole("button", { name: /^Position size/ }).isDisabled()) await searchInside(menu, "KO");
+  await menu.getByRole("button", { name: /^Position size/ }).click();
+  const win = c.locator("[data-window]").filter({ has: c.getByRole("button", { name: /^Position size\. Move the window/ }) });
+  await win.getByLabel("Stop price").waitFor();
+  const entry = Number((await win.getByLabel("Entry price").inputValue()).replace(/,/g, ""));
+  assert(entry > 0, `the entry starts from KO's price: ${entry}`);
+  await win.getByLabel("Money you invest with (USD)").fill("10000");
+  await win.getByLabel("Stop price").fill(String(Math.floor(entry * 0.9)));
+  await win.locator("dt", { hasText: "Shares" }).waitFor();
+  await axe(c);
+  assert(c.errors.length === 0, c.errors.join(" | "));
+  await c.context().close();
 });
 
 await browser.close();

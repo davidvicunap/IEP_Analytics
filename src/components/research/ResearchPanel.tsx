@@ -20,6 +20,7 @@ import { DataTable, Td, Th } from "../ui/table";
 // The guided plan loads with its text (deep dictionary) only when it's shown.
 const PlanBuilder = dynamic(() => import("./PlanBuilder"), { loading: () => <Skeleton className="h-96 w-full rounded-lg" /> });
 const TradesPanel = dynamic(() => import("./TradesPanel"), { loading: () => <Skeleton className="h-40 w-full rounded-lg" /> });
+const SizeCalculator = dynamic(() => import("../SizeCalculator"), { loading: () => <Skeleton className="h-96 w-full rounded-lg" /> });
 
 /** The trades logged for this stock, with its text from the deep dictionary. */
 function Trades(props: { symbol: string; price: number | null; note: ResearchNote }) {
@@ -27,6 +28,17 @@ function Trades(props: { symbol: string; price: number | null; note: ResearchNot
     <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}>
       <DeepI18n>
         <TradesPanel {...props} />
+      </DeepI18n>
+    </Suspense>
+  );
+}
+
+/** The position-size calculator, starting from the notebook's entry, stop and direction. */
+function Size({ symbol, price, note }: { symbol: string; price: number | null; note: ResearchNote }) {
+  return (
+    <Suspense fallback={<Skeleton className="h-96 w-full rounded-lg" />}>
+      <DeepI18n>
+        <SizeCalculator symbol={symbol} price={price} initial={{ entry: note.entry, stop: note.stop, direction: note.direction }} />
       </DeepI18n>
     </Suspense>
   );
@@ -182,6 +194,7 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
             />
           </DeepI18n>
         </Suspense>
+        <Size symbol={symbol} price={price} note={note} />
         {started && <Trades symbol={symbol} price={price} note={note} />}
         {started && <DatedNotes symbol={symbol} note={note} />}
         <p className="text-xs text-muted-foreground">{R.disclaimer}</p>
@@ -273,6 +286,7 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
         </div>
       </form>
 
+      <Size symbol={symbol} price={price} note={note} />
       {started && <Trades symbol={symbol} price={price} note={note} />}
       {started && <DatedNotes symbol={symbol} note={note} />}
       <ThesisHistory symbol={symbol} note={note} />

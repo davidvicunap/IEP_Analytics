@@ -462,6 +462,7 @@ const en: CoreDict = {
       news: "News",
       research: "My research",
       report: "Read the latest 10-K",
+      size: "Position size: fixed share, Kelly or ATR stop",
     },
     pages: {
       home: "My research: your companies, theses and canvases",
@@ -469,6 +470,7 @@ const en: CoreDict = {
       research: "My research: all your theses",
       methodology: "How we calculate every number",
       canvas: "Trading Canvas: your analysis canvases",
+      size: "Position size calculator",
     },
     settings: { dark: "Dark theme", light: "Light theme", es: "Español", en: "English" },
     follow: "Follow {s}",

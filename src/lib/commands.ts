@@ -4,6 +4,9 @@
 // "dcf msft", "seguir ko", "oscuro" and, on a stock page, just "insiders" all work.
 import { TICKER } from "./search";
 
+/** The position-size calculator: a stock's (My research) or the one on its own page. */
+const SIZE_WORDS = ["tamano", "size", "sizing", "kelly", "calculadora", "calculator", "dimensionar"] as const;
+
 export const SECTIONS = {
   overview: { words: ["resumen", "overview", "precio", "price"], path: "" },
   business: { words: ["negocio", "business", "calidad", "quality", "ratios"], path: "?tab=business&view=highlights" },
@@ -17,6 +20,7 @@ export const SECTIONS = {
   news: { words: ["noticias", "news"], path: "?tab=filings&view=news" },
   research: { words: ["analisis", "research", "tesis", "thesis", "notas", "notes"], path: "?tab=research" },
   report: { words: ["10-k", "10k", "informe", "report", "lector", "reader", "leer", "read"], path: "/report" },
+  size: { words: SIZE_WORDS, path: "?tab=research#size" },
 } as const;
 export type SectionId = keyof typeof SECTIONS;
 
@@ -26,6 +30,7 @@ export const PAGES = {
   research: { words: ["analisis", "research", "tesis", "theses", "cuaderno", "notebook"], href: "/" },
   methodology: { words: ["metodologia", "methodology", "como", "how", "calculamos"], href: "/methodology" },
   canvas: { words: ["canvas", "lienzo", "mesa", "workspace", "trading", "ventanas", "windows"], href: "/canvas" },
+  size: { words: SIZE_WORDS, href: "/size" },
 } as const;
 export type PageId = keyof typeof PAGES;
 

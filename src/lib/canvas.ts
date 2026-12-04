@@ -4,7 +4,7 @@
 // linking between windows, and the pan/zoom maths. The views live in components/canvas.
 import { SYMBOL } from "./watchlistShared";
 
-export const WIDGET_KINDS = ["chart", "technicals", "news", "glance", "plan", "financials", "ratios", "quarter", "valuation", "filings", "insiders", "note"] as const;
+export const WIDGET_KINDS = ["chart", "technicals", "news", "glance", "plan", "financials", "ratios", "quarter", "valuation", "filings", "insiders", "size", "note"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 const isKind = (v: unknown): v is WidgetKind => typeof v === "string" && (WIDGET_KINDS as readonly string[]).includes(v);
 
@@ -13,7 +13,7 @@ export const KIND_GROUPS: { key: "market" | "company" | "value" | "yours"; kinds
   { key: "market", kinds: ["chart", "technicals", "news"] },
   { key: "company", kinds: ["glance", "financials", "ratios", "quarter", "filings", "insiders"] },
   { key: "value", kinds: ["valuation"] },
-  { key: "yours", kinds: ["plan", "note"] },
+  { key: "yours", kinds: ["plan", "size", "note"] },
 ];
 
 /** Chart intervals offered (TradingView's codes). */
@@ -84,6 +84,7 @@ export const DEFAULT_SIZE: Record<WidgetKind, { w: number; h: number }> = {
   valuation: { w: 760, h: 560 },
   filings: { w: 560, h: 480 },
   insiders: { w: 520, h: 440 },
+  size: { w: 440, h: 640 },
   note: { w: 320, h: 240 },
 };
 export const MIN_SIZE = { w: 240, h: 160 };

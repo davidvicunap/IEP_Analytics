@@ -462,6 +462,7 @@ const es = {
       news: "Noticias",
       research: "Mi análisis",
       report: "Leer el último 10-K",
+      size: "Tamaño de la posición: parte fija, Kelly o stop por ATR",
     },
     pages: {
       home: "Mi análisis: tus empresas, tesis y lienzos",
@@ -470,6 +471,7 @@ const es = {
       research: "Mi análisis: todas tus tesis",
       methodology: "Cómo calculamos cada número",
       canvas: "Lienzo: tus análisis con gráficos y notas",
+      size: "Calculadora del tamaño de la posición",
     },
     settings: { dark: "Tema oscuro", light: "Tema claro", es: "Español", en: "English" },
     follow: "Seguir {s}",

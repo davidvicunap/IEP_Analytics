@@ -26,6 +26,7 @@ const QuarterCard = dynamic(() => import("../QuarterCard"), { loading: Loading }
 const FilingsPanel = dynamic(() => import("../FilingsPanel"), { loading: Loading });
 const InsidersPanel = dynamic(() => import("../InsidersPanel"), { loading: Loading });
 const ValuationPanel = dynamic(() => import("../ValuationPanel"), { loading: Loading });
+const SizeWindow = dynamic(() => import("./SizeWindow"), { loading: Loading });
 
 /** TradingView's technical-analysis widget names its intervals differently from the chart. */
 const TV_TECH: Record<Interval, string> = { "5": "5m", "15": "15m", "60": "1h", "240": "4h", D: "1D", W: "1W", M: "1M" };
@@ -120,6 +121,8 @@ export default function WidgetBody({
       return <ValuationBody symbol={s} view={w.view ?? "history"} onView={onView} />;
     case "plan":
       return <PlanWindow symbol={s} />;
+    case "size":
+      return <SizeWindow symbol={s} />;
     case "note":
       return <NotesWindow symbol={w.symbol} draft={w.text ?? ""} onDraft={onText} />;
   }

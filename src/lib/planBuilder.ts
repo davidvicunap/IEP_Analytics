@@ -7,6 +7,7 @@ import type { KeyLevels } from "./levels";
 import type { Direction } from "./thesis";
 import type { VerdictPoint } from "./verdict";
 import { isCurrency, type Currency } from "./money";
+import { fixedFractional } from "./quant/sizing";
 
 /** Why a level was suggested, in data the page turns into words. */
 export type LevelBasis =
@@ -159,36 +160,30 @@ export interface Sizing {
 }
 
 /**
- * Shares = budget ÷ loss per share, rounded down; never more than the account can pay for.
- * Null when there's nothing to size: no account, no stop, or a stop on the winning side.
+ * Shares = budget ÷ loss per share, rounded down to whole shares (thousandths when the broker sells
+ * fractions); never more than the account can pay for. The arithmetic is the quant module's
+ * fixed-fractional rule, the same one the position-size calculator uses. Null when there's nothing
+ * to size: no account, no stop, or a stop on the winning side.
  */
-/** Shares are rounded down to whole shares, or to thousandths when the broker sells fractions. */
-const STEP = { whole: 1, fraction: 0.001 } as const;
-
 export function positionSize(p: { account: number | null; pct: number; entry: number | null; stop: number | null; target: number | null; direction: Direction; fractions?: boolean }): Sizing | null {
   const { account, pct, entry, stop, target, direction } = p;
-  const step = p.fractions ? STEP.fraction : STEP.whole;
-  const down = (x: number) => Math.round(Math.floor(x / step + 1e-9) * step * 1000) / 1000;
-  if (!account || account <= 0 || !(pct > 0) || !entry || entry <= 0 || !stop || stop <= 0) return null;
+  if (!account || !entry || !stop) return null;
   const up = direction === "up";
-  const perShare = up ? entry - stop : stop - entry;
-  if (!(perShare > 0)) return null;
-  const budget = account * pct;
-  const byRisk = down(budget / perShare);
-  const byAccount = down(account / entry);
-  const shares = Math.min(byRisk, byAccount);
+  const q = fixedFractional({ account, riskFraction: pct, entry, stop, direction: up ? "long" : "short", step: p.fractions ? 0.001 : 1 });
+  if (!q.ok) return null;
+  const { shares, perShare, budget, positionValue, moneyAtRisk, fractionOfAccount, capped } = q.value;
   const gainPerShare = target !== null && target > 0 ? (up ? target - entry : entry - target) : null;
-  const reward = gainPerShare !== null && gainPerShare > 0 ? cents(shares * gainPerShare) : null;
+  const gains = gainPerShare !== null && gainPerShare > 0;
   return {
     perShare: cents(perShare),
     budget: cents(budget),
     shares,
-    capped: byAccount < byRisk,
-    cost: cents(shares * entry),
-    weight: (shares * entry) / account,
-    risk: cents(shares * perShare),
-    reward,
-    ratio: gainPerShare !== null && gainPerShare > 0 ? gainPerShare / perShare : null,
+    capped,
+    cost: cents(positionValue),
+    weight: fractionOfAccount,
+    risk: cents(moneyAtRisk),
+    reward: gains ? cents(shares * gainPerShare) : null,
+    ratio: gains ? gainPerShare / perShare : null,
   };
 }
 
