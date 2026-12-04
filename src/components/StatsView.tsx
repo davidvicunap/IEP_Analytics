@@ -6,6 +6,7 @@ import { fmtNum } from "@/lib/format";
 import { FUNNEL_STEPS, PATH_STEPS, type Funnel } from "@/lib/funnel";
 import type { ProviderUsage } from "@/lib/quota";
 import { EmptyState, Panel, StatusMessage } from "./ui";
+import { DataTable, RowHeader, Td, Th } from "./ui/table";
 
 export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: ProviderUsage | null }) {
   const { t, lang } = useI18n();
@@ -108,23 +109,22 @@ function Usage({ fmp }: { fmp: ProviderUsage | null }) {
           {fmp.byEndpoint.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">{U.none}</p>
           ) : (
-            <table className="num mt-3 w-full max-w-md text-sm">
-              <caption className="sr-only">{U.title}</caption>
+            <DataTable label={U.title} bleed="none" density="compact" className="mt-3 max-w-md">
               <thead>
-                <tr className="text-xs text-muted-foreground">
-                  <th scope="col" className="pb-1.5 text-left font-normal">{U.endpoint}</th>
-                  <th scope="col" className="pb-1.5 text-right font-normal">{U.calls}</th>
+                <tr>
+                  <Th>{U.endpoint}</Th>
+                  <Th num>{U.calls}</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line border-y border-line">
+              <tbody>
                 {fmp.byEndpoint.map((e) => (
                   <tr key={e.endpoint}>
-                    <th scope="row" className="py-1.5 text-left font-mono text-ui font-normal">{e.endpoint}</th>
-                    <td className="py-1.5 text-right">{fmtNum(e.calls, lang, 0)}</td>
+                    <RowHeader className="font-mono font-normal">{e.endpoint}</RowHeader>
+                    <Td num>{fmtNum(e.calls, lang, 0)}</Td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           )}
           <p className="mt-2 text-xs text-muted-foreground">{U.note}</p>
         </>

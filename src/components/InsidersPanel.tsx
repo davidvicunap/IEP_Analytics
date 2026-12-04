@@ -6,6 +6,7 @@ import type { InsiderSummary, Role } from "@/lib/form4";
 import type { InsiderRow, InsidersPayload } from "@/lib/insiders";
 import { useResource } from "@/lib/useResource";
 import { Explain, IssueNote, Panel } from "./ui";
+import { DataTable, RowHeader, Td, Th } from "./ui/table";
 
 type Lang = "es" | "en";
 // A first visit answers after a few seconds of reading and the rest continues on the server:
@@ -106,31 +107,28 @@ function PeopleTable({ people }: { people: InsiderSummary["people"] }) {
   const { t } = useI18n();
   return (
     <Panel title={t.insiders.whoTitle}>
-      <div className="relative overflow-x-auto -mx-4" tabIndex={0} aria-label={t.insiders.whoTitle}>
-        <table className="num text-sm w-full min-w-[34rem]">
-          <caption className="sr-only">{t.insiders.whoTitle}</caption>
-          <thead>
-            <tr className="text-muted-foreground text-xs">
-              <th scope="col" className="text-left font-normal pl-4 py-1">{t.insiders.cols.name}</th>
-              <th scope="col" className="text-left font-normal">{t.insiders.cols.role}</th>
-              <th scope="col" className="text-right font-normal">{t.insiders.cols.bought}</th>
-              <th scope="col" className="text-right font-normal">{t.insiders.cols.sold}</th>
-              <th scope="col" className="text-right font-normal pr-4">{t.insiders.cols.planned}</th>
+      <DataTable label={t.insiders.whoTitle} minWidth="34rem">
+        <thead>
+          <tr>
+            <Th>{t.insiders.cols.name}</Th>
+            <Th>{t.insiders.cols.role}</Th>
+            <Th num>{t.insiders.cols.bought}</Th>
+            <Th num>{t.insiders.cols.sold}</Th>
+            <Th num>{t.insiders.cols.planned}</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {people.slice(0, 15).map((p) => (
+            <tr key={p.name}>
+              <RowHeader>{p.name}</RowHeader>
+              <Td className="text-xs text-muted-foreground">{roleLabel(p.role, p.title, t)}</Td>
+              <Td num className={p.bought ? "text-up" : "text-muted-foreground"}>{p.bought ? money(p.bought) : "—"}</Td>
+              <Td num className={p.sold ? "text-down" : "text-muted-foreground"}>{p.sold ? money(p.sold) : "—"}</Td>
+              <Td num className="text-muted-foreground">{p.planned ? money(p.planned) : "—"}</Td>
             </tr>
-          </thead>
-          <tbody>
-            {people.slice(0, 15).map((p) => (
-              <tr key={p.name} className="border-t border-line">
-                <th scope="row" className="text-left font-sans font-medium pl-4 py-1.5">{p.name}</th>
-                <td className="font-sans text-muted-foreground text-xs">{roleLabel(p.role, p.title, t)}</td>
-                <td className={`text-right ${p.bought ? "text-up" : "text-muted-foreground"}`}>{p.bought ? money(p.bought) : "—"}</td>
-                <td className={`text-right ${p.sold ? "text-down" : "text-muted-foreground"}`}>{p.sold ? money(p.sold) : "—"}</td>
-                <td className="text-right pr-4 text-muted-foreground">{p.planned ? money(p.planned) : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </DataTable>
     </Panel>
   );
 }
@@ -139,49 +137,46 @@ function LatestTable({ rows, lang }: { rows: InsiderRow[]; lang: Lang }) {
   const { t } = useI18n();
   return (
     <Panel title={t.insiders.latestTitle}>
-      <div className="relative overflow-x-auto -mx-4" tabIndex={0} aria-label={t.insiders.latestTitle}>
-        <table className="num text-sm w-full min-w-[46rem]">
-          <caption className="sr-only">{t.insiders.latestTitle}</caption>
-          <thead>
-            <tr className="text-muted-foreground text-xs">
-              <th scope="col" className="text-left font-normal pl-4 py-1">{t.insiders.cols.date}</th>
-              <th scope="col" className="text-left font-normal">{t.insiders.cols.name}</th>
-              <th scope="col" className="text-left font-normal">{t.insiders.cols.type}</th>
-              <th scope="col" className="text-right font-normal">{t.insiders.cols.shares}</th>
-              <th scope="col" className="text-right font-normal">{t.insiders.cols.price}</th>
-              <th scope="col" className="text-right font-normal">{t.insiders.cols.value}</th>
-              <th scope="col" className="text-right font-normal">{t.insiders.cols.after}</th>
-              <th scope="col" className="text-right font-normal pr-4">{t.insiders.cols.filing}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const buy = r.code === "P";
-              const type = buy ? t.insiders.types.buy : r.planned ? t.insiders.types.plannedSell : t.insiders.types.sell;
-              return (
-                <tr key={`${r.accn}-${r.seq}`} className="border-t border-line">
-                  <td className="pl-4 py-1.5 whitespace-nowrap">{fmtDate(r.date, lang)}</td>
-                  <th scope="row" className="text-left font-sans font-medium">
-                    {r.ownerName}
-                    {r.otherOwners > 0 && <span className="text-muted-foreground font-normal"> {fill(t.insiders.andOthers, { n: r.otherOwners })}</span>}
-                    <span className="block text-2xs font-normal text-muted-foreground">{roleLabel(r.isOfficer ? "officer" : r.isDirector ? "director" : r.isTenPct ? "tenPct" : "other", r.officerTitle, t)}</span>
-                  </th>
-                  <td className={`font-sans ${buy ? "text-up" : r.planned ? "text-muted-foreground" : "text-down"}`}>{type}</td>
-                  <td className="text-right">{fmtNum(r.shares, lang, 0)}</td>
-                  <td className="text-right">{r.price !== null ? fmtPrice(r.price, lang) : "—"}</td>
-                  <td className="text-right">{r.price !== null ? money(r.shares * r.price) : "—"}</td>
-                  <td className="text-right">{r.ownedAfter !== null ? fmtNum(r.ownedAfter, lang, 0) : "—"}</td>
-                  <td className="text-right pr-4">
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="link whitespace-nowrap">
-                      {t.insiders.open}
-                    </a>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable label={t.insiders.latestTitle} minWidth="46rem">
+        <thead>
+          <tr>
+            <Th>{t.insiders.cols.date}</Th>
+            <Th>{t.insiders.cols.name}</Th>
+            <Th>{t.insiders.cols.type}</Th>
+            <Th num>{t.insiders.cols.shares}</Th>
+            <Th num>{t.insiders.cols.price}</Th>
+            <Th num>{t.insiders.cols.value}</Th>
+            <Th num>{t.insiders.cols.after}</Th>
+            <Th num>{t.insiders.cols.filing}</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const buy = r.code === "P";
+            const type = buy ? t.insiders.types.buy : r.planned ? t.insiders.types.plannedSell : t.insiders.types.sell;
+            return (
+              <tr key={`${r.accn}-${r.seq}`}>
+                <Td className="whitespace-nowrap">{fmtDate(r.date, lang)}</Td>
+                <RowHeader>
+                  {r.ownerName}
+                  {r.otherOwners > 0 && <span className="font-normal text-muted-foreground"> {fill(t.insiders.andOthers, { n: r.otherOwners })}</span>}
+                  <span className="block text-2xs font-normal text-muted-foreground">{roleLabel(r.isOfficer ? "officer" : r.isDirector ? "director" : r.isTenPct ? "tenPct" : "other", r.officerTitle, t)}</span>
+                </RowHeader>
+                <Td className={buy ? "text-up" : r.planned ? "text-muted-foreground" : "text-down"}>{type}</Td>
+                <Td num>{fmtNum(r.shares, lang, 0)}</Td>
+                <Td num>{r.price !== null ? fmtPrice(r.price, lang) : "—"}</Td>
+                <Td num>{r.price !== null ? money(r.shares * r.price) : "—"}</Td>
+                <Td num>{r.ownedAfter !== null ? fmtNum(r.ownedAfter, lang, 0) : "—"}</Td>
+                <Td num>
+                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="link">
+                    {t.insiders.open}
+                  </a>
+                </Td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </DataTable>
     </Panel>
   );
 }

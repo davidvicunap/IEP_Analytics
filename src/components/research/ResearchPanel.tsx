@@ -15,6 +15,7 @@ import { NumberField } from "../valuation/fields";
 import { PlanControls, PlanPreview, ThesisHistory, ThesisSummary, WatchEditor, type DraftCheck, type WatchValue } from "./Thesis";
 import { isWatched } from "@/lib/thesis";
 import type { Direction } from "@/lib/thesis";
+import { DataTable, Td, Th } from "../ui/table";
 
 // The guided plan loads with its text (deep dictionary) only when it's shown.
 const PlanBuilder = dynamic(() => import("./PlanBuilder"), { loading: () => <Skeleton className="h-96 w-full rounded-lg" /> });
@@ -311,34 +312,32 @@ function FairValueHistory({ note, lang }: { note: ResearchNote; lang: Lang }) {
   if (rows.length === 0) return null;
   return (
     <Panel title={R.history}>
-      <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={R.history}>
-        <table className="num w-full text-sm">
-          <thead>
-            <tr className="text-xs text-muted-foreground">
-              <th scope="col" className="py-1.5 pr-3 text-left font-normal">{R.historyCols.date}</th>
-              <th scope="col" className="py-1.5 px-2 text-right font-normal">{R.historyCols.value}</th>
-              <th scope="col" className="py-1.5 px-2 text-right font-normal">{R.historyCols.price}</th>
-              <th scope="col" className="py-1.5 pl-2 text-left font-normal">{R.historyCols.source}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((e) => {
-              const gap = upside(e.value, e.price);
-              return (
-                <tr key={e.id} className="border-t border-line">
-                  <td className="py-2 pr-3 text-muted-foreground">{fmtAsOf(e.at, lang)}</td>
-                  <td className="py-2 px-2 text-right font-medium">{e.value === null ? R.cleared : fmtPrice(e.value, lang)}</td>
-                  <td className="py-2 px-2 text-right">
-                    {e.price === null ? "—" : fmtPrice(e.price, lang)}
-                    {gap !== null && <span className="ml-1.5 text-xs text-muted-foreground">({signedPct(gap, lang)})</span>}
-                  </td>
-                  <td className="py-2 pl-2 text-muted-foreground">{R.sources[e.source]}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable label={R.history}>
+        <thead>
+          <tr>
+            <Th>{R.historyCols.date}</Th>
+            <Th num>{R.historyCols.value}</Th>
+            <Th num>{R.historyCols.price}</Th>
+            <Th>{R.historyCols.source}</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((e) => {
+            const gap = upside(e.value, e.price);
+            return (
+              <tr key={e.id}>
+                <Td className="text-muted-foreground">{fmtAsOf(e.at, lang)}</Td>
+                <Td num className="font-medium">{e.value === null ? R.cleared : fmtPrice(e.value, lang)}</Td>
+                <Td num>
+                  {e.price === null ? "—" : fmtPrice(e.price, lang)}
+                  {gap !== null && <span className="ml-1.5 text-xs text-muted-foreground">({signedPct(gap, lang)})</span>}
+                </Td>
+                <Td className="text-muted-foreground">{R.sources[e.source]}</Td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </DataTable>
     </Panel>
   );
 }

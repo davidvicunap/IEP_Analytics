@@ -13,6 +13,7 @@ const GROUPS: ("all" | FormGroup)[] = ["all", "annual", "quarterly", "current", 
 
 export { useFilings, useFormLabel } from "./filingsHooks";
 import { useFilings, useFormLabel } from "./filingsHooks";
+import { DataTable, Td, Th } from "./ui/table";
 
 export default function FilingsPanel({ symbol }: { symbol: string }) {
   const { t, lang } = useI18n();
@@ -90,58 +91,55 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
         {visible.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t.filings.none}</p>
         ) : (
-          <div className="relative overflow-x-auto -mx-4" tabIndex={0} aria-label={t.filings.title}>
-            <table className="text-sm w-full min-w-[44rem]">
-              <caption className="sr-only">{t.filings.title}</caption>
-              <thead>
-                <tr className="text-xs text-muted-foreground">
-                  <th scope="col" className="text-left font-normal pl-4 py-1">{t.filings.cols.date}</th>
-                  <th scope="col" className="text-left font-normal">{t.filings.cols.form}</th>
-                  <th scope="col" className="text-left font-normal">{t.filings.cols.what}</th>
-                  <th scope="col" className="text-left font-normal">{t.filings.cols.period}</th>
-                  <th scope="col" className="text-right font-normal pr-4">{t.filings.cols.links}</th>
+          <DataTable label={t.filings.title} minWidth="44rem">
+            <thead>
+              <tr>
+                <Th>{t.filings.cols.date}</Th>
+                <Th>{t.filings.cols.form}</Th>
+                <Th>{t.filings.cols.what}</Th>
+                <Th>{t.filings.cols.period}</Th>
+                <Th num>{t.filings.cols.links}</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((f) => (
+                <tr key={f.accn}>
+                  <Td className="whitespace-nowrap">{fmtDate(f.filed, lang)}</Td>
+                  <Td>
+                    <span className="inline-block rounded bg-panel-2 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap">{f.form}</span>
+                  </Td>
+                  <Td>
+                    {label(f)}
+                    {f.items.length > 0 && (
+                      <span className="block text-2xs text-muted-foreground">{f.items.map((i) => t.filings.items[i] ?? i).join(" · ")}</span>
+                    )}
+                  </Td>
+                  <Td className="whitespace-nowrap text-muted-foreground">{f.reportDate ? fmtDate(f.reportDate, lang) : "—"}</Td>
+                  <Td num>
+                    {f.form === "10-K" && (
+                      <>
+                        <Link className="link font-medium" href={`/stock/${encodeURIComponent(symbol)}/report?accn=${encodeURIComponent(f.accn)}`} title={t.filings.readTitle}>
+                          {t.filings.read}
+                        </Link>
+                        <span className="text-muted-foreground"> · </span>
+                      </>
+                    )}
+                    <a className="link" href={filingDocUrl(cik, f)} target="_blank" rel="noopener noreferrer">{t.filings.doc}</a>
+                    <span className="text-muted-foreground"> · </span>
+                    <a className="link" href={filingIndexUrl(cik, f.accn)} target="_blank" rel="noopener noreferrer">{t.filings.index}</a>
+                    {f.inlineXbrl && (
+                      <>
+                        <span className="text-muted-foreground"> · </span>
+                        <a className="link" href={xbrlViewerUrl(cik, f)} target="_blank" rel="noopener noreferrer" title={t.filings.xbrlTitle}>
+                          {t.filings.xbrl}
+                        </a>
+                      </>
+                    )}
+                  </Td>
                 </tr>
-              </thead>
-              <tbody>
-                {visible.map((f) => (
-                  <tr key={f.accn} className="border-t border-line align-top">
-                    <td className="num pl-4 py-2 whitespace-nowrap">{fmtDate(f.filed, lang)}</td>
-                    <td className="py-2">
-                      <span className="inline-block rounded bg-panel-2 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap">{f.form}</span>
-                    </td>
-                    <td className="py-2 pr-3">
-                      {label(f)}
-                      {f.items.length > 0 && (
-                        <span className="block text-2xs text-muted-foreground">{f.items.map((i) => t.filings.items[i] ?? i).join(" · ")}</span>
-                      )}
-                    </td>
-                    <td className="num py-2 whitespace-nowrap text-muted-foreground">{f.reportDate ? fmtDate(f.reportDate, lang) : "—"}</td>
-                    <td className="py-2 pr-4 text-right whitespace-nowrap">
-                      {f.form === "10-K" && (
-                        <>
-                          <Link className="link font-medium" href={`/stock/${encodeURIComponent(symbol)}/report?accn=${encodeURIComponent(f.accn)}`} title={t.filings.readTitle}>
-                            {t.filings.read}
-                          </Link>
-                          <span className="text-muted-foreground"> · </span>
-                        </>
-                      )}
-                      <a className="link" href={filingDocUrl(cik, f)} target="_blank" rel="noopener noreferrer">{t.filings.doc}</a>
-                      <span className="text-muted-foreground"> · </span>
-                      <a className="link" href={filingIndexUrl(cik, f.accn)} target="_blank" rel="noopener noreferrer">{t.filings.index}</a>
-                      {f.inlineXbrl && (
-                        <>
-                          <span className="text-muted-foreground"> · </span>
-                          <a className="link" href={xbrlViewerUrl(cik, f)} target="_blank" rel="noopener noreferrer" title={t.filings.xbrlTitle}>
-                            {t.filings.xbrl}
-                          </a>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </DataTable>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
           {filtered.length > shown && (

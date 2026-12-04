@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtBig, fmtDate, fmtNum, fmtPrice } from "@/lib/format";
 import { MIN_PEERS, compsRow, impliedValues, peerStats, type CompsMultiple, type CompsRow } from "@/lib/comps";
@@ -8,7 +8,8 @@ import type { CompsPayload } from "@/lib/compsData";
 import type { MarketCap } from "@/lib/marketCap";
 import { shown as shownData } from "@/lib/resource";
 import { useResource } from "@/lib/useResource";
-import { InWindow, IssueNote, Panel, Skeleton, SourceNote, buttonClass } from "../ui";
+import { IssueNote, Panel, Skeleton, SourceNote, buttonClass } from "../ui";
+import { DataTable, RowHeader, Td, Th, Tr } from "../ui/table";
 import { NumberField } from "./fields";
 
 type Lang = "es" | "en";
@@ -282,9 +283,6 @@ function CompsTable({
     const s = stats.get(m);
     return s && s.n >= MIN_PEERS ? s.median : null;
   };
-  // The pinned column takes the surface it sits on: the page, or a canvas window.
-  const surface = useContext(InWindow) ? "bg-panel" : "bg-bg";
-  const sticky = "sticky left-0 z-10 text-left font-sans pl-4 pr-3 sm:pl-0";
   const capTitle = (b: MarketCap | null | undefined) =>
     b
       ? fill(t.comps.capTitle, {
@@ -299,14 +297,14 @@ function CompsTable({
   const line = (r: CompsRow, isTarget: boolean) => {
     const b = basis.get(r.symbol);
     return (
-      <tr key={r.symbol} className={isTarget ? "bg-panel-2" : ""}>
-        <th scope="row" className={`${sticky} border-t border-line py-2 ${isTarget ? "bg-panel-2" : surface}`}>
+      <Tr key={r.symbol} mark={isTarget}>
+        <RowHeader pin className="pr-3">
           <span className="font-medium">{r.symbol}</span>
           {isTarget && <span className="ml-1 text-2xs text-muted-foreground">({t.comps.thisCompany})</span>}
           <span className="block w-36 truncate text-2xs font-normal text-muted-foreground" title={r.name}>{r.name}</span>
           {!r.inputs && <span className="block text-2xs font-normal text-warn">{t.comps.noData}</span>}
-        </th>
-        <td className="border-t border-line px-2 py-2 text-right align-top">
+        </RowHeader>
+        <Td num>
           {isTarget || r.marketCapSource === "sec" ? (
             <span title={capTitle(b)} className={b ? "cursor-help underline decoration-line-strong decoration-dotted underline-offset-4" : ""}>
               {money(r.marketCap)}
@@ -318,59 +316,62 @@ function CompsTable({
               <span className="block text-2xs text-muted-foreground">{t.comps.manual}</span>
             </>
           )}
-        </td>
-        {ev && <td className="border-t border-line px-2 py-2 text-right align-top">{money(r.ev)}</td>}
+        </Td>
+        {ev && <Td num>{money(r.ev)}</Td>}
         {shown.map((m) => (
-          <td key={m} className="border-t border-line px-2 py-2 text-right align-top">{mult(m, r.multiples[m], lang)}</td>
+          <Td key={m} num>
+            {mult(m, r.multiples[m], lang)}
+          </Td>
         ))}
-        <td className="border-t border-line px-2 py-2 text-right align-top">{pct(r.growth, lang)}</td>
-        <td className="border-t border-line py-2 pr-4 text-right align-top sm:pr-0">{pct(r.operatingMargin, lang)}</td>
-      </tr>
+        <Td num>{pct(r.growth, lang)}</Td>
+        <Td num>{pct(r.operatingMargin, lang)}</Td>
+      </Tr>
     );
   };
 
   const summary = (label: string, cell: (m: CompsMultiple) => React.ReactNode, first = false) => (
-    <tr className={first ? "font-semibold" : "text-muted-foreground"}>
-      <th scope="row" className={`${sticky} ${surface} py-2 font-medium ${first ? "border-t border-line-strong" : "border-t border-line"}`}>{label}</th>
-      <td className={first ? "border-t border-line-strong" : "border-t border-line"} />
-      {ev && <td className={first ? "border-t border-line-strong" : "border-t border-line"} />}
+    <Tr rule={first ? "strong" : undefined} className={first ? "font-semibold" : "text-muted-foreground"}>
+      <RowHeader pin>{label}</RowHeader>
+      <Td />
+      {ev && <Td />}
       {shown.map((m) => (
-        <td key={m} className={`px-2 py-2 text-right ${first ? "border-t border-line-strong" : "border-t border-line"}`}>{cell(m)}</td>
+        <Td key={m} num>
+          {cell(m)}
+        </Td>
       ))}
-      <td className={first ? "border-t border-line-strong" : "border-t border-line"} />
-      <td className={`pr-4 sm:pr-0 ${first ? "border-t border-line-strong" : "border-t border-line"}`} />
-    </tr>
+      <Td />
+      <Td />
+    </Tr>
   );
 
   return (
-    <div className="relative -mx-4 overflow-x-auto sm:mx-0" tabIndex={0} role="region" aria-label={t.comps.title}>
-      <table className="num w-max min-w-full border-separate border-spacing-0 text-ui">
-        <caption className="sr-only">{t.comps.title}</caption>
-        <thead>
-          <tr className="text-xs text-muted-foreground">
-            <th scope="col" className={`${sticky} ${surface} pb-2 font-normal`}>{cols.company}</th>
-            <th scope="col" className="px-2 pb-2 text-right font-normal">{cols.marketCap}</th>
-            {ev && <th scope="col" className="px-2 pb-2 text-right font-normal">{cols.ev}</th>}
-            {shown.map((m) => (
-              <th key={m} scope="col" className="px-2 pb-2 text-right font-normal">{cols[m]}</th>
-            ))}
-            <th scope="col" className="px-2 pb-2 text-right font-normal">{cols.growth}</th>
-            <th scope="col" className="pb-2 pr-4 text-right font-normal sm:pr-0">{cols.opMargin}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {line(target, true)}
-          {rows.map((r) => line(r, false))}
-          {summary(t.comps.medianRow, (m) => mult(m, median(m), lang), true)}
-          {summary(t.comps.countRow, (m) => String(stats.get(m)?.n ?? 0))}
-          {summary(t.comps.vsMedian, (m) => {
-            const own = target.multiples[m];
-            const med = median(m);
-            return own !== null && med ? signed(own / med - 1, lang) : "—";
-          })}
-        </tbody>
-      </table>
-    </div>
+    <DataTable label={t.comps.title} bleed="page" fit>
+      <thead>
+        <tr>
+          <Th pin>{cols.company}</Th>
+          <Th num>{cols.marketCap}</Th>
+          {ev && <Th num>{cols.ev}</Th>}
+          {shown.map((m) => (
+            <Th key={m} num>
+              {cols[m]}
+            </Th>
+          ))}
+          <Th num>{cols.growth}</Th>
+          <Th num>{cols.opMargin}</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {line(target, true)}
+        {rows.map((r) => line(r, false))}
+        {summary(t.comps.medianRow, (m) => mult(m, median(m), lang), true)}
+        {summary(t.comps.countRow, (m) => String(stats.get(m)?.n ?? 0))}
+        {summary(t.comps.vsMedian, (m) => {
+          const own = target.multiples[m];
+          const med = median(m);
+          return own !== null && med ? signed(own / med - 1, lang) : "—";
+        })}
+      </tbody>
+    </DataTable>
   );
 }
 
@@ -380,41 +381,42 @@ function FootballField({ ranges, price, lang }: { ranges: ReturnType<typeof impl
   const hi = Math.max(price, ...ranges.map((r) => r.high)) * 1.05;
   const x = (v: number) => `${((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * 100}%`;
   return (
-    <div className="relative -mx-4 overflow-x-auto" tabIndex={0} role="region" aria-label={t.comps.impliedTitle}>
-      <table className="num w-full min-w-[36rem] text-sm">
-        <caption className="sr-only">{t.comps.impliedTitle}</caption>
-        <thead>
-          <tr className="text-xs text-muted-foreground">
-            <th scope="col" className="py-1 pl-4 text-left font-normal">{t.comps.impliedCols.multiple}</th>
-            <th scope="col" className="w-2/5"><span className="sr-only">{t.comps.impliedTitle}</span></th>
-            <th scope="col" className="px-2 text-right font-normal">{t.comps.impliedCols.low}</th>
-            <th scope="col" className="px-2 text-right font-normal">{t.comps.impliedCols.mid}</th>
-            <th scope="col" className="pr-4 text-right font-normal">{t.comps.impliedCols.high}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ranges.map((r) => {
-            // A range under 1 % wide is a point, not a spread: show the mark alone.
-            const flat = r.high - r.low < Math.abs(r.mid) * 0.01;
-            return (
-              <tr key={r.multiple} className="border-t border-line">
-                <th scope="row" className="py-2 pl-4 text-left font-sans font-medium">{t.comps.cols[r.multiple]}</th>
-                <td className="px-2">
-                  <div className="relative h-4" aria-hidden="true">
-                    <div className="absolute left-0 right-0 top-1.5 h-1 rounded bg-panel-2" />
-                    {!flat && <div className="absolute top-0.5 h-3 rounded bg-chart-1/35" style={{ left: x(r.low), width: `calc(${x(r.high)} - ${x(r.low)})` }} />}
-                    <div className="absolute top-0 h-4 w-1 rounded bg-chart-1" style={{ left: `calc(${x(r.mid)} - 2px)` }} />
-                    <div className="absolute -top-1 h-6 w-px bg-fg" style={{ left: x(price) }} />
-                  </div>
-                </td>
-                <td className="px-2 text-right">{flat ? "—" : fmtPrice(r.low, lang)}</td>
-                <td className="px-2 text-right font-semibold">{fmtPrice(r.mid, lang)}</td>
-                <td className="pr-4 text-right">{flat ? "—" : fmtPrice(r.high, lang)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <DataTable label={t.comps.impliedTitle} minWidth="36rem">
+      <thead>
+        <tr>
+          <Th>{t.comps.impliedCols.multiple}</Th>
+          <Th className="w-2/5">
+            <span className="sr-only">{t.comps.impliedTitle}</span>
+          </Th>
+          <Th num>{t.comps.impliedCols.low}</Th>
+          <Th num>{t.comps.impliedCols.mid}</Th>
+          <Th num>{t.comps.impliedCols.high}</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {ranges.map((r) => {
+          // A range under 1 % wide is a point, not a spread: show the mark alone.
+          const flat = r.high - r.low < Math.abs(r.mid) * 0.01;
+          return (
+            <Tr key={r.multiple}>
+              <RowHeader>{t.comps.cols[r.multiple]}</RowHeader>
+              <Td className="align-middle">
+                <div className="relative h-4" aria-hidden="true">
+                  <div className="absolute left-0 right-0 top-1.5 h-1 rounded bg-panel-2" />
+                  {!flat && <div className="absolute top-0.5 h-3 rounded bg-chart-1/35" style={{ left: x(r.low), width: `calc(${x(r.high)} - ${x(r.low)})` }} />}
+                  <div className="absolute top-0 h-4 w-1 rounded bg-chart-1" style={{ left: `calc(${x(r.mid)} - 2px)` }} />
+                  <div className="absolute -top-1 h-6 w-px bg-fg" style={{ left: x(price) }} />
+                </div>
+              </Td>
+              <Td num>{flat ? "—" : fmtPrice(r.low, lang)}</Td>
+              <Td num className="font-semibold">
+                {fmtPrice(r.mid, lang)}
+              </Td>
+              <Td num>{flat ? "—" : fmtPrice(r.high, lang)}</Td>
+            </Tr>
+          );
+        })}
+      </tbody>
+    </DataTable>
   );
 }
