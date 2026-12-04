@@ -392,8 +392,9 @@ function ColumnHeader({ c, cik, byAccn, lang }: { c: DisplayColumn; cik: number;
       ) : (
         <span title={fmtDate(c.period.end, lang)}>{c.period.label}</span>
       )}
-      {/* The date lives in the title; the second line is the filing itself (or the TTM span). */}
-      <span className="block text-2xs font-normal text-muted-foreground">
+      {/* The date lives in the title; the second line is the filing itself (or the TTM span),
+          8 px below so the two small links are 24 px apart, centre to centre (WCAG 2.5.8). */}
+      <span className="mt-2 block text-2xs font-normal text-muted-foreground">
         {c.kind === "ttm" ? (
           fill(t.fin.ttmSub, { d: fmtDate(c.period.end, lang) })
         ) : f?.inlineXbrl ? (
