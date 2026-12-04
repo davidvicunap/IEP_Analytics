@@ -27,6 +27,7 @@ export function NumberField({
   suffix,
   srLabel = false,
   placeholder,
+  signed = false,
   className = "",
 }: {
   label: string;
@@ -37,6 +38,8 @@ export function NumberField({
   suffix?: string;
   srLabel?: boolean; // label only for screen readers (inside tables)
   placeholder?: string;
+  /** Values can be negative: the phone shows a keyboard with a minus (the decimal pad on iOS has none). */
+  signed?: boolean;
   className?: string;
 }) {
   const id = useId();
@@ -59,7 +62,7 @@ export function NumberField({
         <input
           id={id}
           type="text"
-          inputMode="decimal"
+          inputMode={signed ? "text" : "decimal"}
           autoComplete="off"
           value={text}
           placeholder={placeholder}

@@ -246,7 +246,7 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
           <PlanSummary form={form} price={price} lang={lang} />
         </Panel>
 
-        <WatchEditor value={{ direction: form.direction, reviewBy: form.reviewBy, checks: form.checks }} onChange={(w: WatchValue) => setForm((f) => ({ ...f, ...w }))} />
+        <WatchEditor symbol={symbol} value={{ direction: form.direction, reviewBy: form.reviewBy, checks: form.checks }} onChange={(w: WatchValue) => setForm((f) => ({ ...f, ...w }))} />
 
         <div className="sticky bottom-16 md:bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3 shadow-pop">
           <button type="submit" disabled={!dirty || status.kind === "saving"} className={buttonClass("primary", true)} aria-keyshortcuts="Control+S Meta+S">

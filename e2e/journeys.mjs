@@ -1592,6 +1592,36 @@ await test("live thesis: a stop and a condition raise alerts in the tab, on the 
   await p.context().close();
 });
 
+await test("live thesis: a business figure from the latest report breaks the line you set, with the filing linked", async () => {
+  const p = await page({ lang: "en", user: newUser(), secSample: true });
+  await p.goto(base + "/stock/ORCL?tab=research");
+  await p.getByRole("heading", { name: "More alerts" }).waitFor();
+  await p.getByRole("button", { name: "Add condition" }).click();
+  await p.getByLabel("Tell me if…").selectOption("kpi");
+  await p.getByLabel("Figure").selectOption("fcfMargin");
+  assert((await p.getByLabel("Must stay").inputValue()) === "above", "free cash flow margin defaults to staying above");
+  // The figure as the latest report has it, so the line is set against the real value.
+  const now = p.getByText(/^Now: −\d+(?:\.\d)?% in the 12 months to Q\d FY\d{4}/);
+  await now.waitFor();
+  await p.getByLabel("Line").fill("0");
+  // Already under the line: the form says so before saving.
+  await p.getByText(/^Free cash flow margin: −\d+(?:\.\d)?% in the 12 months to .*, under the 0% your thesis needs$/).waitFor();
+  await p.getByRole("button", { name: "Add condition" }).last().click();
+  await p.getByText("Free cash flow margin stays above 0%").waitFor();
+  await p.getByRole("button", { name: "Save" }).click();
+  const status = p.locator("#thesis-status");
+  await status.getByText("At risk").waitFor();
+  await status.getByText(/^Free cash flow margin: −\d+(?:\.\d)?% in the 12 months to Q\d FY\d{4}, under the 0% your thesis needs · 10-Q filed /).waitFor();
+  const link = status.getByRole("link", { name: "Open on SEC.gov" });
+  assert(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/1341439\/\d+\/[\d-]+-index\.htm$/.test(await link.getAttribute("href")), `filing link ${await link.getAttribute("href")}`);
+  await axe(p);
+  // The home page lists it among the theses.
+  await p.goto(base + "/");
+  await p.locator("#theses").getByText(/Free cash flow margin: −\d+(?:\.\d)?%/).waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("live thesis: when the check fails, the home page says so and offers a retry", async () => {
   const p = await page({ lang: "en", watchlist: ["JPM"], user: newUser() });
   await saveNote(p, "JPM", { stop: 1 });

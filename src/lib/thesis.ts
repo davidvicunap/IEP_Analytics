@@ -1,7 +1,9 @@
 // Live theses: what a research note watches and what it says today. A thesis is watched while
 // it's open and has something to watch: the plan (stop, target, fair value, review date) and
 // up to CHECK_LIMIT conditions the user adds (a price, a daily move, a verdict line that must
-// hold, a new report, results coming). Pure: the facts are loaded in thesesData.ts.
+// hold, a new report, results coming, a business figure that must stay above or below a line).
+// Pure: the facts are loaded in thesesData.ts.
+import { KPI_KEYS, kpiBroken, validKpiLevel, type KpiGap, type KpiKey, type KpiSnapshot } from "./kpis";
 import { VERDICT_KEYS, type VerdictKey, type VerdictLevel } from "./verdict";
 
 export type Direction = "up" | "down";
@@ -18,7 +20,12 @@ export type CheckBody =
   /** A new annual or quarterly report (10-K, 10-Q, 20-F, 40-F). */
   | { type: "report" }
   /** Results expected within `days` days. */
-  | { type: "results"; days: number };
+  | { type: "results"; days: number }
+  /**
+   * A business figure from the latest 10-Q or 10-K that must stay above or below `value`, in
+   * the figure's own unit (percent, or a multiple for net debt ÷ EBITDA).
+   */
+  | { type: "kpi"; metric: KpiKey; keep: "above" | "below"; value: number };
 
 export type ThesisCheck = CheckBody & { id: string; createdAt: string };
 export type CheckType = CheckBody["type"];
@@ -93,6 +100,11 @@ export function parseCheck(raw: unknown): (CheckBody & { id?: string }) | null {
     case "results":
       if (!RESULTS_DAYS.includes(r.days as (typeof RESULTS_DAYS)[number])) return null;
       return { id, type: "results", days: r.days as number };
+    case "kpi": {
+      const metric = r.metric as KpiKey;
+      if (!KPI_KEYS.includes(metric) || (r.keep !== "above" && r.keep !== "below") || !validKpiLevel(metric, r.value)) return null;
+      return { id, type: "kpi", metric, keep: r.keep, value: Math.round((r.value as number) * 100) / 100 };
+    }
     default:
       return null;
   }
@@ -122,6 +134,8 @@ export interface ThesisFacts {
   verdict?: Partial<Record<VerdictKey, VerdictLevel>> | null;
   report?: { accn: string; form: string; filed: string } | null;
   nextResults?: { date: string } | null;
+  /** The business figures of the latest report (SEC). */
+  kpis?: KpiSnapshot | null;
 }
 
 /** `split` and `listing` aren't conditions the user sets: the data changed under the thesis. */
@@ -147,6 +161,14 @@ export interface SignalData {
   adjusted?: boolean;
   /** listing: the new ticker (absent: no longer listed). */
   to?: string;
+  /** kpi: the figure, the side it must stay on (threshold in `level`), its reading and period. */
+  metric?: KpiKey;
+  keep?: "above" | "below";
+  reading?: number;
+  period?: string;
+  basis?: "ttm" | "fy";
+  /** The company's SEC number: with `accn`, a link to the filing. */
+  cik?: number;
 }
 
 export interface Signal {
@@ -167,17 +189,29 @@ export const TONE: Record<SignalKind, Tone> = {
   move: "attention",
   report: "attention",
   results: "attention",
+  // The business no longer does what the thesis counted on.
+  kpi: "risk",
   split: "attention",
   listing: "risk",
 };
 
 /** Which facts a note needs, so nothing is loaded (or spent) for nothing. */
-export function needs(n: LiveFields): { price: boolean; verdict: boolean; filings: boolean } {
+export function needs(n: LiveFields): { price: boolean; verdict: boolean; filings: boolean; fundamentals: boolean } {
   return {
     price: n.stop !== null || n.target !== null || n.fairValue !== null || n.checks.some((c) => c.type === "price" || c.type === "move"),
     verdict: n.checks.some((c) => c.type === "verdict"),
     filings: n.checks.some((c) => c.type === "report" || c.type === "results"),
+    fundamentals: n.checks.some((c) => c.type === "kpi"),
   };
+}
+
+/** A business figure the latest report doesn't let us compute, and why. */
+export interface KpiGapNote {
+  id: string;
+  metric: KpiKey;
+  gap: KpiGap;
+  label: string;
+  basis: "ttm" | "fy";
 }
 
 const DAY = 86_400_000;
@@ -186,12 +220,14 @@ const WORSE: Record<"good" | "mid", VerdictLevel[]> = { good: ["mid", "weak"], m
 
 /**
  * The alerts a watched thesis raises today, and the kinds that couldn't be checked (their
- * data was unavailable): an alert of an unchecked kind is neither raised nor cleared.
+ * data was unavailable): an alert of an unchecked kind is neither raised nor cleared. `gaps`:
+ * business figures the latest report doesn't let us compute (their alerts are kept as they are).
  */
-export function evaluate(n: LiveFields, f: ThesisFacts, today: string): { signals: Signal[]; unchecked: SignalKind[] } {
+export function evaluate(n: LiveFields, f: ThesisFacts, today: string): { signals: Signal[]; unchecked: SignalKind[]; gaps: KpiGapNote[] } {
   const signals: Signal[] = [];
   const unchecked = new Set<SignalKind>();
-  if (!isWatched(n)) return { signals, unchecked: [] };
+  const gaps: KpiGapNote[] = [];
+  if (!isWatched(n)) return { signals, unchecked: [], gaps };
   const add = (key: string, kind: SignalKind, data: SignalData) => signals.push({ key, kind, tone: TONE[kind], data });
   const up = n.direction === "up";
 
@@ -238,10 +274,37 @@ export function evaluate(n: LiveFields, f: ThesisFacts, today: string): { signal
         if (d && d >= today && days(today, d) <= c.days) add(`results:${c.id}:${d}`, "results", { date: d });
         break;
       }
+      case "kpi": {
+        const k = f.kpis;
+        if (k === null) unchecked.add("kpi");
+        if (!k) break;
+        const r = k.values[c.metric];
+        if (r.value === null) {
+          gaps.push({ id: c.id, metric: c.metric, gap: r.gap, label: k.label, basis: k.basis });
+          break;
+        }
+        // One alert per report: the key carries the period, so the next report raises its own.
+        if (kpiBroken(r.value, c.keep, c.value)) {
+          add(`kpi:${c.id}:${c.metric}:${c.keep}:${c.value}:${k.end}`, "kpi", {
+            metric: c.metric,
+            keep: c.keep,
+            level: c.value,
+            reading: r.value,
+            period: k.label,
+            basis: k.basis,
+            ...(k.filing ? { accn: k.filing.accn, form: k.filing.form ?? undefined, filed: k.filing.filed ?? undefined } : {}),
+            ...(k.cik ? { cik: k.cik } : {}),
+          });
+        }
+        break;
+      }
     }
   }
-  return { signals, unchecked: [...unchecked] };
+  return { signals, unchecked: [...unchecked], gaps };
 }
+
+/** Key prefix of a business-figure check's alerts: kept, neither raised nor cleared, while the figure can't be computed. */
+export const kpiKeyPrefix = (id: string) => `kpi:${id}:`;
 
 // ---- Alerts: fire once, clear when no longer true -------------------------------------------
 
@@ -262,7 +325,7 @@ export interface StoredAlert {
  * price hovering around a level shows as one alert, not many). An active alert clears when its
  * condition no longer holds, unless its data was unavailable this time.
  */
-export function reconcile(stored: StoredAlert[], signals: Signal[], unchecked: SignalKind[], now: Date): { fire: Signal[]; clear: string[]; revive: string[] } {
+export function reconcile(stored: StoredAlert[], signals: Signal[], unchecked: SignalKind[], now: Date, hold: string[] = []): { fire: Signal[]; clear: string[]; revive: string[] } {
   const active = new Map(stored.filter((s) => s.clearedAt === null).map((s) => [s.key, s]));
   const cutoff = now.getTime() - DEDUP_HOURS * 3_600_000;
   const recent = new Set(stored.filter((s) => Date.parse(s.firedAt) > cutoff).map((s) => s.key));
@@ -271,7 +334,8 @@ export function reconcile(stored: StoredAlert[], signals: Signal[], unchecked: S
   const revive = waiting.filter((s) => recent.has(s.key)).map((s) => s.key);
   const live = new Set(signals.map((s) => s.key));
   const skip = new Set(unchecked);
-  const clear = [...active.values()].filter((a) => !live.has(a.key) && !skip.has(a.kind)).map((a) => a.key);
+  const held = (key: string) => hold.some((h) => key.startsWith(h));
+  const clear = [...active.values()].filter((a) => !live.has(a.key) && !skip.has(a.kind) && !held(a.key)).map((a) => a.key);
   return { fire, clear, revive };
 }
 

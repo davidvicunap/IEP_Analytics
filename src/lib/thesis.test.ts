@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { applyInput, emptyNote, parseInput, type ResearchNote } from "./research";
 import { memoryAlerts } from "./thesisAlertStore";
 import { checkThesis, rotatingBatch } from "./thesesData";
-import { evaluate, fairValueSide, isWatched, previewPlan, type CheckBody, mergeChecks, parseChecks, reconcile, statusOf, thesisReturn, type LiveFields, type Signal, type StoredAlert, type ThesisCheck, type ThesisFacts } from "./thesis";
+import { evaluate, fairValueSide, isWatched, needs, previewPlan, type CheckBody, mergeChecks, parseChecks, reconcile, statusOf, thesisReturn, type LiveFields, type Signal, type StoredAlert, type ThesisCheck, type ThesisFacts } from "./thesis";
+import { alertText } from "./thesisText";
+import type { KpiSnapshot } from "./kpis";
+import en from "./i18n/en";
+import es from "./i18n/es";
 
 const TODAY = "2026-11-20";
 const live = (over: Partial<LiveFields> = {}): LiveFields => ({
@@ -273,5 +277,91 @@ describe("checking many theses", () => {
     for (let h = 0; h < 3; h++) for (const s of rotatingBatch(all, 40, new Date(Date.UTC(2026, 10, 20, h)))) seen.add(s);
     expect(seen.size).toBe(95);
     expect(rotatingBatch(all.slice(0, 10), 40, new Date())).toHaveLength(10);
+  });
+});
+
+describe("business figures in a thesis", () => {
+  const snap = (over: Partial<KpiSnapshot> = {}, values: Partial<KpiSnapshot["values"]> = {}): KpiSnapshot => ({
+    cik: 1341439,
+    basis: "ttm",
+    label: "Q1 FY2027",
+    end: "2026-08-31",
+    prior: { label: "Q1 FY2026", end: "2025-08-31" },
+    filing: { accn: "0000950170-26-000101", form: "10-Q", filed: "2026-09-10" },
+    values: {
+      revenueGrowth: { value: 14.2 },
+      grossMargin: { value: 68.1 },
+      operatingMargin: { value: 30.2 },
+      fcfMargin: { value: -35.2 },
+      roic: { value: 11.4 },
+      shareChange: { value: 1.3 },
+      netDebtToEbitda: { value: 3.85 },
+      ...values,
+    },
+    ...over,
+  });
+  const fcf = check({ type: "kpi", metric: "fcfMargin", keep: "above", value: 0 }, "k1");
+
+  it("accepts a figure, a side and a line in the figure's unit", () => {
+    expect(parseChecks([{ type: "kpi", metric: "netDebtToEbitda", keep: "below", value: 3.123 }, { type: "kpi", metric: "revenueGrowth", keep: "above", value: -5 }])).toEqual([
+      { type: "kpi", metric: "netDebtToEbitda", keep: "below", value: 3.12, id: undefined },
+      { type: "kpi", metric: "revenueGrowth", keep: "above", value: -5, id: undefined },
+    ]);
+    for (const bad of [{ type: "kpi", metric: "moat", keep: "above", value: 1 }, { type: "kpi", metric: "roic", keep: "near", value: 1 }, { type: "kpi", metric: "roic", keep: "above", value: 5000 }, { type: "kpi", metric: "roic", keep: "above" }]) {
+      expect(parseChecks([bad])).toBeNull();
+    }
+  });
+
+  it("raises a risk alert naming the figure, the line, the period and the filing", () => {
+    const n = live({ checks: [fcf] });
+    expect(needs(n)).toMatchObject({ fundamentals: true, price: false, filings: false });
+    const r = evaluate(n, { kpis: snap() }, TODAY);
+    expect(r.signals).toEqual([
+      {
+        key: "kpi:k1:fcfMargin:above:0:2026-08-31",
+        kind: "kpi",
+        tone: "risk",
+        data: { metric: "fcfMargin", keep: "above", level: 0, reading: -35.2, period: "Q1 FY2027", basis: "ttm", accn: "0000950170-26-000101", form: "10-Q", filed: "2026-09-10", cik: 1341439 },
+      },
+    ]);
+    // Holding (equal counts as holding): no alert.
+    expect(evaluate(live({ checks: [check({ type: "kpi", metric: "roic", keep: "above", value: 11.4 })] }), { kpis: snap() }, TODAY).signals).toEqual([]);
+    expect(evaluate(live({ checks: [check({ type: "kpi", metric: "netDebtToEbitda", keep: "below", value: 3 })] }), { kpis: snap() }, TODAY).signals.map((s) => s.key)).toEqual(["kpi:c1:netDebtToEbitda:below:3:2026-08-31"]);
+  });
+
+  it("says when a figure can't be computed, and when the SEC data couldn't be read", () => {
+    const n = live({ checks: [fcf] });
+    const gap = evaluate(n, { kpis: snap({}, { fcfMargin: { value: null, gap: "cashFlow" } }) }, TODAY);
+    expect(gap).toEqual({ signals: [], unchecked: [], gaps: [{ id: "k1", metric: "fcfMargin", gap: "cashFlow", label: "Q1 FY2027", basis: "ttm" }] });
+    expect(evaluate(n, { kpis: null }, TODAY)).toMatchObject({ signals: [], unchecked: ["kpi"] });
+  });
+
+  it("raises a new alert with each report, and keeps the last one while a figure is missing", async () => {
+    const alerts = memoryAlerts();
+    const note: ResearchNote = { ...emptyNote("ORCL"), checks: [fcf], updatedAt: "2026-11-01T00:00:00.000Z" };
+    let kpis: KpiSnapshot | null = snap();
+    const facts = async (): Promise<ThesisFacts> => ({ kpis });
+    const first = await checkThesis("ana", note, alerts, facts, new Date("2026-11-20T15:00:00Z"));
+    expect(first.status).toBe("atRisk");
+    // The next quarter's report has no capital spending: the earlier alert stays, with a note.
+    kpis = snap({ label: "Q2 FY2027", end: "2026-11-30" }, { fcfMargin: { value: null, gap: "cashFlow" } });
+    const missing = await checkThesis("ana", note, alerts, facts, new Date("2026-12-20T15:00:00Z"));
+    expect(missing.alerts.map((a) => a.key)).toEqual(["kpi:k1:fcfMargin:above:0:2026-08-31"]);
+    expect(missing.gaps.map((g) => g.gap)).toEqual(["cashFlow"]);
+    // Still under the line in the following report: that report raises its own alert.
+    kpis = snap({ label: "Q2 FY2027", end: "2026-11-30" }, { fcfMargin: { value: -12 } });
+    const next = await checkThesis("ana", note, alerts, facts, new Date("2026-12-21T15:00:00Z"));
+    expect(next.alerts.map((a) => a.key)).toEqual(["kpi:k1:fcfMargin:above:0:2026-11-30"]);
+    // Back above the line: cleared.
+    kpis = snap({ label: "Q3 FY2027", end: "2027-02-28" }, { fcfMargin: { value: 4 } });
+    expect((await checkThesis("ana", note, alerts, facts, new Date("2027-03-20T15:00:00Z"))).status).toBe("onTrack");
+  });
+
+  it("puts the alert into words in both languages", () => {
+    const a = evaluate(live({ checks: [fcf] }), { kpis: snap() }, TODAY).signals[0];
+    expect(alertText(a, en.thesis, "en")).toBe("Free cash flow margin: −35.2% in the 12 months to Q1 FY2027, under the 0% your thesis needs · 10-Q filed Sep 10, 2026");
+    expect(alertText(a, es.thesis, "es")).toMatch(/^Margen de flujo de caja libre: −35\.2% en los 12 meses hasta Q1 FY2027, por debajo del 0% que pide tu tesis · 10-Q presentado el /);
+    const growth = evaluate(live({ checks: [check({ type: "kpi", metric: "shareChange", keep: "below", value: 0 })] }), { kpis: snap({ basis: "fy", label: "FY2026" }) }, TODAY).signals[0];
+    expect(alertText(growth, en.thesis, "en")).toMatch(/^Change in diluted shares: \+1\.3% in FY2026, over the 0% your thesis allows/);
   });
 });

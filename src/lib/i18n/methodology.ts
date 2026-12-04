@@ -131,6 +131,23 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "thesis-kpis",
+      title: "Cifras del negocio en una tesis",
+      body: [
+        "Una tesis puede vigilar una cifra del negocio y avisar cuando cruza el límite que pongas (debe mantenerse por encima o por debajo). Se calcula con los informes de la empresa a la SEC: los últimos 12 meses hasta el último 10-Q (la suma de cuatro trimestres seguidos), o el último año fiscal cuando ningún trimestre es más reciente (un 10-K). Se comprueba en cada revisión de tus tesis y cambia cuando la empresa presenta un informe nuevo; cada informe que cruza el límite da su propio aviso, con la cifra, tu límite, el periodo y un enlace al informe. [lib/kpis.ts]",
+        {
+          list: [
+            "Crecimiento de ingresos: ingresos de los últimos 12 meses ÷ los de los 12 meses un año antes − 1.",
+            "Margen bruto, operativo y de flujo de caja libre: beneficio bruto (o ingresos − coste de ventas), resultado operativo y flujo de caja operativo − inversión en activos, entre los ingresos.",
+            "ROIC: resultado operativo × (1 − 21 %) ÷ (patrimonio + deuda a largo plazo), igual que en Ratios.",
+            "Cambio en acciones diluidas: media ponderada de acciones diluidas del último trimestre (o año) frente al mismo periodo un año antes, ajustada por splits.",
+            "Deuda neta ÷ EBITDA: (deuda a largo plazo + deuda a corto plazo − caja − inversiones a corto plazo) ÷ (resultado operativo + amortizaciones). La deuda a largo plazo y la caja son obligatorias; las otras dos se suman cuando el informe las tiene.",
+          ],
+        },
+        "Si falta una cifra, o la base es cero o negativa (un EBITDA negativo, por ejemplo), no se rellena: la tesis dice qué falta y conserva el aviso anterior hasta el próximo informe. Los porcentajes se comparan con un decimal y los múltiplos con dos, como se muestran.",
+      ],
+    },
+    {
       id: "insiders",
       title: "Directivos (formulario 4)",
       body: [
@@ -327,6 +344,23 @@ const en: MethodologyText = {
       title: "Quarter in review",
       body: [
         "The latest quarter is compared with the same quarter a year earlier (the fair comparison for seasonal businesses) and with the quarter before. Margins change in points; amounts in percent, and only between two positive figures: from or into a loss it's “—”, because a percentage there means nothing. It links to the report and to the results release (the first 8-K with item 2.02 in the 75 days after the quarter ended).",
+      ],
+    },
+    {
+      id: "thesis-kpis",
+      title: "Business figures in a thesis",
+      body: [
+        "A thesis can watch a business figure and tell you when it crosses the line you set (it must stay above or below it). It's computed from the company's SEC reports: the last 12 months to the latest 10-Q (four consecutive quarters added up), or the latest fiscal year when no quarter is newer (a 10-K). It's checked each time your theses are, and changes when the company files a new report; each report that crosses the line raises its own alert, with the figure, your line, the period and a link to the filing. [lib/kpis.ts]",
+        {
+          list: [
+            "Revenue growth: revenue over the last 12 months ÷ revenue over the 12 months a year earlier − 1.",
+            "Gross, operating and free cash flow margin: gross profit (or revenue − cost of revenue), operating income, and operating cash flow − capital spending, over revenue.",
+            "ROIC: operating income × (1 − 21%) ÷ (equity + long-term debt), as on Ratios.",
+            "Change in diluted shares: the weighted average diluted share count of the latest quarter (or year) against the same period a year earlier, adjusted for splits.",
+            "Net debt ÷ EBITDA: (long-term debt + debt due within a year − cash − short-term investments) ÷ (operating income + depreciation and amortization). Long-term debt and cash are required; the other two are added when the report has them.",
+          ],
+        },
+        "A missing figure, or a base that is zero or negative (a negative EBITDA, for example), is never filled in: the thesis says what's missing and keeps the earlier alert until the next report. Percentages are compared at one decimal and multiples at two, as shown.",
       ],
     },
     {

@@ -1,9 +1,12 @@
 // Server-side: checks the user's live theses against today's facts and records the alerts.
 // Facts come from data the rest of the app already caches: the quote (FMP, cached per market
-// hours), "At a glance" (SEC, plus the cached price history) and SEC filings (no quota). A note
-// only loads what its checks need, and a run shares each stock's facts between users.
+// hours), "At a glance" (SEC, plus the cached price history), SEC filings and the business
+// figures of the latest SEC report (no quota). A note only loads what its checks need, and a
+// run shares each stock's facts between users.
 import { getQuote, mapLimit } from "./data";
 import { getFilings } from "./filings";
+import { getFinancials } from "./financials";
+import { kpiSnapshot } from "./kpis";
 import type { ResearchNote } from "./research";
 import { pickFilings } from "./snapshotShared";
 import { holdingSignals, isHoldingKey } from "./holdingAlerts";
@@ -12,7 +15,7 @@ import { levelsBeforeSplit } from "./research";
 import type { ResearchStore } from "./researchStore";
 import type { Split } from "./splits";
 import type { SymbolInfo } from "./symbolsData";
-import { DEDUP_HOURS, TONE, byUrgency, evaluate, isWatched, latestByKey, needs, reconcile, statusOf, type Signal, type SignalKind, type StoredAlert, type ThesisFacts, type ThesisStatus } from "./thesis";
+import { DEDUP_HOURS, TONE, byUrgency, evaluate, isWatched, kpiKeyPrefix, latestByKey, needs, reconcile, statusOf, type KpiGapNote, type Signal, type SignalKind, type StoredAlert, type ThesisFacts, type ThesisStatus } from "./thesis";
 import type { AlertStore } from "./thesisAlertStore";
 import { getVerdict } from "./verdictData";
 
@@ -30,6 +33,8 @@ export interface ThesisView {
   alerts: StoredAlert[];
   /** Kinds that couldn't be checked this time (their data was unavailable). */
   unchecked: SignalKind[];
+  /** Business figures the latest report doesn't let us compute, and why. */
+  gaps: KpiGapNote[];
   /** When the price used was taken (null: no price needed or none available). */
   priceAt: string | null;
 }
@@ -67,6 +72,10 @@ async function loadFacts(symbol: string, n: Needs, today: string): Promise<Thesi
         f.report = picked.report ? { accn: picked.report.accn, form: picked.report.form, filed: picked.report.filed } : undefined;
         f.nextResults = picked.nextResults ? { date: picked.nextResults.date } : undefined;
       }),
+    n.fundamentals &&
+      getFinancials(symbol).then((r) => {
+        f.kpis = r.ok ? kpiSnapshot(r.data) : null;
+      }),
   ]);
   return f;
 }
@@ -75,8 +84,11 @@ async function loadFacts(symbol: string, n: Needs, today: string): Promise<Thesi
 export function factsCache(today: string) {
   const cache = new Map<string, Promise<ThesisFacts>>();
   return (symbol: string, n: Needs) => {
-    const key = `${symbol}|${+n.price}${+n.verdict}${+n.filings}`;
-    if (!cache.has(key)) cache.set(key, loadFacts(symbol, n, today).catch(() => ({ price: n.price ? null : undefined, verdict: n.verdict ? null : undefined, report: n.filings ? null : undefined, nextResults: n.filings ? null : undefined })));
+    const key = `${symbol}|${+n.price}${+n.verdict}${+n.filings}${+n.fundamentals}`;
+    if (!cache.has(key)) {
+      const failed: ThesisFacts = { price: n.price ? null : undefined, verdict: n.verdict ? null : undefined, report: n.filings ? null : undefined, nextResults: n.filings ? null : undefined, kpis: n.fundamentals ? null : undefined };
+      cache.set(key, loadFacts(symbol, n, today).catch(() => failed));
+    }
     return cache.get(key)!;
   };
 }
@@ -124,7 +136,8 @@ export async function checkThesis(owner: string, note: ResearchNote, alerts: Ale
   const unchecked = evaluated.unchecked;
   // A holding's own alerts (results, reports) are reconciled by checkHoldings, not here.
   const stored = (await alerts.recent(owner, n.symbol, new Date(now.getTime() - DEDUP_HOURS * 3_600_000))).filter((a) => !isHoldingKey(a.key));
-  const { fire, clear, revive } = reconcile(stored, signals, unchecked, now);
+  // A business figure missing from the latest report keeps its earlier alert as it was.
+  const { fire, clear, revive } = reconcile(stored, signals, unchecked, now, evaluated.gaps.map((g) => kpiKeyPrefix(g.id)));
   const revived = latestByKey(stored, revive);
   if (fire.length || clear.length || revived.length) await alerts.apply(owner, n.symbol, fire, clear, now, revived);
   const t = now.toISOString();
@@ -133,7 +146,7 @@ export async function checkThesis(owner: string, note: ResearchNote, alerts: Ale
     ...revived.map((s) => ({ ...s, clearedAt: null })),
     ...fire.map((s) => ({ ...s, firedAt: t, clearedAt: null, dismissedAt: null })),
   ].sort(byUrgency);
-  return { symbol: n.symbol, status: statusOf(n, active), alerts: active, unchecked, priceAt: f.price?.at ?? null };
+  return { symbol: n.symbol, status: statusOf(n, active), alerts: active, unchecked, gaps: evaluated.gaps, priceAt: f.price?.at ?? null };
 }
 
 /** Every watched thesis of one person (the newest first, up to MAX_CHECKED). */
@@ -156,7 +169,7 @@ export async function checkHoldings(owner: string, symbols: string[], notesBySym
   const out = await mapLimit(symbols, CONCURRENCY, async (symbol) => {
     const note = notesBySymbol.get(symbol);
     const watching = note && isWatched(note) ? note.checks : [];
-    const f = await facts(symbol, { price: false, verdict: false, filings: true });
+    const f = await facts(symbol, { price: false, verdict: false, filings: true, fundamentals: false });
     const { signals, unchecked } = holdingSignals(f, today, { results: watching.some((c) => c.type === "results"), report: watching.some((c) => c.type === "report") });
     const stored = (await alerts.recent(owner, symbol, new Date(now.getTime() - DEDUP_HOURS * 3_600_000))).filter((a) => isHoldingKey(a.key));
     const { fire, clear, revive } = reconcile(stored, signals, unchecked, now);
@@ -178,5 +191,5 @@ export function rotatingBatch(all: string[], limit: number, now: Date): string[]
 async function storedView(owner: string, note: ResearchNote, alerts: AlertStore, now: Date): Promise<ThesisView> {
   const stored = await alerts.recent(owner, note.symbol, new Date(now.getTime() - DEDUP_HOURS * 3_600_000));
   const active = stored.filter((s) => s.clearedAt === null).sort(byUrgency);
-  return { symbol: note.symbol, status: statusOf(note, active), alerts: active, unchecked: [], priceAt: null };
+  return { symbol: note.symbol, status: statusOf(note, active), alerts: active, unchecked: [], gaps: [], priceAt: null };
 }
