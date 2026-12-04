@@ -115,7 +115,13 @@ export function SortTh({
         type="button"
         onClick={onSort}
         aria-label={sortLabel}
-        className={cn("inline-flex min-h-11 items-center gap-1 whitespace-nowrap hover:text-fg sm:min-h-8", active && "font-medium text-fg")}
+        // At least 44 × 44 on phones, also for a short label ("D/P"); a figure's header stays
+        // flush right over its column.
+        className={cn(
+          "inline-flex min-h-11 min-w-11 items-center gap-1 whitespace-nowrap hover:text-fg sm:min-h-8 sm:min-w-0",
+          num && "justify-end",
+          active && "font-medium text-fg",
+        )}
       >
         {label}
         {active && <span aria-hidden="true">{dir === "asc" ? "↑" : "↓"}</span>}
