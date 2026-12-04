@@ -107,7 +107,7 @@ function Usage({ fmp }: { fmp: ProviderUsage | null }) {
           {fmp.byEndpoint.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">{U.none}</p>
           ) : (
-            <DataTable label={U.title} bleed="none" density="compact" className="mt-3 max-w-md">
+            <DataTable label={U.byEndpoint} bleed="none" density="compact" className="mt-3 max-w-md">
               <thead>
                 <tr>
                   <Th>{U.endpoint}</Th>

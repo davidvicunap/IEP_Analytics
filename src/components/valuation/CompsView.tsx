@@ -381,7 +381,7 @@ function FootballField({ ranges, price, lang }: { ranges: ReturnType<typeof impl
   const hi = Math.max(price, ...ranges.map((r) => r.high)) * 1.05;
   const x = (v: number) => `${((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * 100}%`;
   return (
-    <DataTable label={t.comps.impliedTitle} minWidth="36rem">
+    <DataTable label={t.comps.impliedTable} minWidth="36rem">
       <thead>
         <tr>
           <Th>{t.comps.impliedCols.multiple}</Th>

@@ -11,6 +11,9 @@ import { InWindow } from "./index";
 type Bleed = "panel" | "page" | "none";
 
 /**
+ * - `label`: names the region and the table. Make it say more than the section's own title
+ *   ("Latest quarter: Q3 · ended …", "Calls by endpoint"): two landmarks with one name are
+ *   hard to tell apart for a screen reader (axe: landmark-unique).
  * - `bleed`: "panel" inside a boxed Panel (the table runs 16 px into its padding), "page" on the
  *   page (edge to edge on phones, flush from 640 px), "none" flush everywhere.
  * - `density`: "regular" rows (8 px above and below) or "compact" (5 px), for long lists.

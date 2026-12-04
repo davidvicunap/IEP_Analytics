@@ -63,7 +63,7 @@ export default function QuarterCard({ symbol }: { symbol: string }) {
         </p>
       )}
       {/* Phones: numbers never break and headers wrap instead; names wrap only on the narrowest screens. */}
-      <DataTable label={Q.title} bleed="none">
+      <DataTable label={`${Q.title}: ${fill(Q.period, { q: r.label, d: fmtDate(r.end, lang) })}`} bleed="none">
         <thead>
           <tr>
             <Th>{Q.cols.metric}</Th>
@@ -89,19 +89,19 @@ export default function QuarterCard({ symbol }: { symbol: string }) {
       </DataTable>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-ui">
         {r.filing && (
-          <a href={filingIndexUrl(cik, r.filing.accn)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-8 items-center gap-1">
+          <a href={filingIndexUrl(cik, r.filing.accn)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8">
             {fill(Q.report, { f: r.filing.form ?? "SEC" })}
             <ExternalIcon size={13} />
           </a>
         )}
         {r.filing?.form === "10-K" && (
-          <Link href={`/stock/${encodeURIComponent(symbol)}/report?accn=${encodeURIComponent(r.filing.accn)}`} className="link inline-flex min-h-8 items-center gap-1" title={t.filings.readTitle}>
+          <Link href={`/stock/${encodeURIComponent(symbol)}/report?accn=${encodeURIComponent(r.filing.accn)}`} className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8" title={t.filings.readTitle}>
             <FileTextIcon size={13} />
             {fill(Q.readReport, { f: r.filing.form })}
           </Link>
         )}
         {release && (
-          <a href={filingDocUrl(cik, release)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-8 items-center gap-1">
+          <a href={filingDocUrl(cik, release)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8">
             {Q.release} ({fmtDate(release.filed, lang)})
             <ExternalIcon size={13} />
           </a>
