@@ -200,7 +200,9 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
                 {keysOf(c) && (
                   <span className="hidden shrink-0 items-center gap-1 sm:flex" aria-hidden="true">
                     {keysOf(c)!.map((k, j) => (
-                      <Kbd key={j}>{k}</Kbd>
+                      <Kbd key={j} className={i === active ? "bg-background" : undefined}>
+                        {k}
+                      </Kbd>
                     ))}
                   </span>
                 )}
