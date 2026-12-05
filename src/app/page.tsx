@@ -27,8 +27,9 @@ export default async function Home() {
   const followed = followedFromCookie(jar);
   const notes = seeds[NOTES_URL]?.ok ? (seeds[NOTES_URL].data as ResearchNote[]) : null;
   const trades = seeds[TRADES_URL]?.ok ? (seeds[TRADES_URL].data as Trade[]) : [];
-  // Prices only when the server knows the whole list (notebooks read, followed list known).
-  const symbols = notes && followed !== null ? hubSymbols({ notes, trades, followed }) : [];
+  // Prices for the rows the server knows (notebooks read; without the followed list's cookie, a
+  // first visit, its rows come once the page is live and ask for their own).
+  const symbols = notes ? hubSymbols({ notes, trades, followed: followed ?? [] }) : [];
   // SPY and QQQ come in the same read: Today's market line and the summary's comparison.
   const quotes = symbols.length > 0 ? hubQuotes([...new Set([...symbols, ...BENCHMARKS])]) : null;
   const companies = <Companies initialFollowed={followed} />;

@@ -21,6 +21,8 @@ export const localToday = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
+const NONE: string[] = [];
+
 export function useHubCompanies(initialFollowed: string[] | null) {
   const notesRes = useNotes();
   const notes = notesRes.state.status === "ok" ? notesRes.state.data : notesRes.state.status === "loading" ? (notesRes.state.previous?.data ?? null) : null;
@@ -33,12 +35,14 @@ export function useHubCompanies(initialFollowed: string[] | null) {
 
   const local = useWatchlist().list;
   const hydrated = useHydrated();
-  // The server render and hydration use the list this browser last mirrored to a cookie (null: unknown, so wait for it).
-  const followed = hydrated ? local : (initialFollowed ?? local);
+  // The server render and hydration use the list this browser last mirrored to a cookie. Without
+  // one (a first visit, almost always with nothing followed) the rows the server knows go out at
+  // once, and any followed only here are added below them once the page is live.
+  const followed = hydrated ? local : (initialFollowed ?? NONE);
   // Notebooks first (in their order), then stocks held without one, then those only followed.
   const rows = useMemo(() => companyRows({ notes: (notes ?? []).map((n) => n.symbol), held, followed }), [notes, held, followed]);
   const symbols = useMemo(() => rows.map((r) => r.symbol), [rows]);
-  const ready = !!notes && (!!trades || tradesRes.state.status === "error") && (hydrated || initialFollowed !== null);
+  const ready = !!notes && (!!trades || tradesRes.state.status === "error");
   // SPY and QQQ are priced in the same request: the day's market line and the summary's comparison.
   const priced = useMemo(() => [...new Set([...symbols, ...BENCHMARKS])], [symbols]);
   const q = useQuotes(priced, { enabled: ready && symbols.length > 0 });

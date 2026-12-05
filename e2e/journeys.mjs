@@ -445,6 +445,23 @@ await test("your companies: 45 followed stocks are all listed and priced, with S
   await p.context().close();
 });
 
+await test("your companies: on a first visit the server lists and prices what it knows (here, a holding); stocks followed only in this browser join below once the page is live", async () => {
+  const p = await hubWithFollowed({ watchlist: ["MSFT"], lang: "en" });
+  const r = await p.context().request.post(base + "/api/trades", { data: { symbol: "KO", side: "buy", date: "2025-03-03", shares: 5, price: 62, fees: 0 } });
+  assert(r.ok(), `trade: ${r.status()}`);
+  // No copy of the followed list yet (no cookie): the holding is in the server's HTML, with its price.
+  const html = await (await p.context().request.get(base + "/")).text();
+  // (The priced list streams in after the unpriced one; KO is the only row with a price to carry.)
+  assert(html.includes('data-testid="company-KO"') && html.includes("data-quote"), "KO isn't listed and priced in the server's HTML");
+  assert(!html.includes('data-testid="company-MSFT"'), "the server guessed the followed list");
+  await p.goto(base + "/");
+  await p.getByTestId("company-MSFT").locator("[data-quote]").waitFor();
+  const order = await p.locator("[data-testid^='company-']").evaluateAll((els) => els.map((e) => e.dataset.testid));
+  assert(order.join() === "company-KO,company-MSFT", `order ${order}`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("your companies: missing prices and an expired beta session are said plainly", async () => {
   const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO"] });
   let mode = "partial";

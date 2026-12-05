@@ -32,7 +32,7 @@ export function reservedAlertsHeight(jar: CookieJar): number {
  */
 export const FOLLOWED_COOKIE = "iep.followed";
 
-/** The followed list this browser last saved, or null when it never did (rows wait for the browser). */
+/** The followed list this browser last saved, or null when it never did (the server lists the rows it knows; the browser adds the rest). */
 export function followedFromCookie(jar: CookieJar): string[] | null {
   const raw = jar.get(FOLLOWED_COOKIE)?.value;
   if (raw === undefined) return null;
