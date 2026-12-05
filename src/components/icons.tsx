@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileText,
   Info,
+  Keyboard,
   LayoutGrid,
   Maximize2,
   Minimize2,
@@ -71,6 +72,7 @@ export const FileTextIcon = icon(FileText);
 export const CalendarIcon = icon(Calendar);
 export const GridIcon = icon(LayoutGrid);
 export const CanvasIcon = icon(PanelsTopLeft);
+export const KeyboardIcon = icon(Keyboard);
 export const MoreIcon = icon(Ellipsis);
 export const MinusIcon = icon(Minus);
 export const MaximizeIcon = icon(Maximize2);

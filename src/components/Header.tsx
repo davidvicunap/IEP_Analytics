@@ -5,21 +5,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { fmtDate } from "@/lib/format";
 import { fill, useI18n } from "@/lib/i18n";
+import { isTypingTarget } from "@/lib/shortcuts";
 import CommandPalette from "./CommandPalette";
 import { ExploreMenu } from "./ExploreMenu";
+import Shortcuts from "./Shortcuts";
 import TickerSearch from "./TickerSearch";
 import { CloseIcon, LogoMark, SearchIcon } from "./icons";
 import { LangToggle, ThemeToggle } from "./Toggles";
 import { Kbd, KbdGroup } from "./ui/kbd";
 
-/** True when the event comes from a place where typing "/" or "k" means text. */
-export function isTypingTarget(e: KeyboardEvent): boolean {
-  if (e.isComposing || e.keyCode === 229) return true; // IME composition
-  const el = e.target as HTMLElement | null;
-  if (!el) return false;
-  const tag = el.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable || !!el.closest?.("[contenteditable]:not([contenteditable=false])");
-}
 
 const iconBtn = "grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:text-fg hover:bg-panel-2";
 
@@ -101,13 +95,13 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
           )}
         </div>
         <nav aria-label={t.ux.mainNav} className="hidden md:flex items-center gap-1 text-sm">
-          <NavLink href="/" active={onHome || path.startsWith("/research")}>
+          <NavLink href="/" active={onHome || path.startsWith("/research")} keys="g h">
             {t.nav.home}
           </NavLink>
-          <NavLink href="/canvas" active={path.startsWith("/canvas")}>
+          <NavLink href="/canvas" active={path.startsWith("/canvas")} keys="g c">
             {t.nav.canvas}
           </NavLink>
-          <NavLink href="/screener" active={path.startsWith("/screener")}>
+          <NavLink href="/screener" active={path.startsWith("/screener")} keys="g s">
             {t.nav.screener}
           </NavLink>
           <ExploreMenu />
@@ -148,6 +142,7 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
         </div>
       )}
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      <Shortcuts mac={mac} />
       {demo && (
         <p role="note" className="flex items-center justify-center gap-2 border-t border-line bg-warn-bg px-4 py-1.5 text-xs text-fg">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn" aria-hidden="true" />
@@ -159,11 +154,12 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
   );
 }
 
-function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+function NavLink({ href, active, keys, children }: { href: string; active: boolean; keys: string; children: React.ReactNode }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
+      aria-keyshortcuts={keys}
       className={`inline-flex items-center h-9 px-3 rounded-md text-sm transition-colors ${
         active ? "bg-panel-2 text-fg font-medium" : "text-muted-foreground hover:text-fg"
       }`}

@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { ChevronDownIcon, CloseIcon, FileTextIcon, SearchIcon } from "./icons";
+import { ChevronDownIcon, CloseIcon, FileTextIcon, KeyboardIcon, SearchIcon } from "./icons";
+import { openShortcuts } from "./Shortcuts";
+import { Kbd } from "./ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
 
@@ -68,6 +70,21 @@ export function ExploreMenu() {
       </PopoverTrigger>
       <PopoverContent aria-label={t.nav.explore} align="end" sideOffset={8} className="w-[34rem] max-w-[calc(100vw-2rem)] gap-0 rounded-xl p-2">
         <Items onPick={() => setOpen(false)} />
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            openShortcuts();
+          }}
+          aria-keyshortcuts="?"
+          className="mt-1 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted"
+        >
+          <span className="grid h-8 w-8 shrink-0 place-items-center text-muted-foreground" aria-hidden="true">
+            <KeyboardIcon size={16} />
+          </span>
+          <span className="flex-1 text-sm font-medium">{t.shortcuts.title}</span>
+          <Kbd aria-hidden="true">?</Kbd>
+        </button>
       </PopoverContent>
     </Popover>
   );

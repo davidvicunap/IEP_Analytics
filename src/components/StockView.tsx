@@ -8,6 +8,7 @@ import { DeepI18n, fill, useI18n } from "@/lib/i18n";
 import { fmtAsOf, fmtBig, fmtDate, fmtNum, fmtPrice, rangePosition } from "@/lib/format";
 import type { StockIdentity, StockSections } from "@/lib/data";
 import type { DataIssue, DataSource, Profile, Quote, Result } from "@/lib/types";
+import { TAB_EVENT } from "@/lib/shortcuts";
 import { useRecent } from "@/lib/watchlist";
 import HighlightsCard, { HighlightsCardSkeleton } from "./HighlightsCard";
 import ExplainPanel from "./ExplainPanel";
@@ -187,6 +188,19 @@ export default function StockView({
     tabRefs.current[n]?.focus();
   };
 
+  // 1–5 anywhere on the page (Shortcuts): that tab, with the focus on it so its name is read out.
+  useEffect(() => {
+    const onTab = (e: Event) => {
+      const i = (e as CustomEvent<number>).detail;
+      if (!TABS[i]) return;
+      e.preventDefault();
+      choose(TABS[i]);
+      tabRefs.current[i]?.focus({ preventScroll: true });
+    };
+    window.addEventListener(TAB_EVENT, onTab);
+    return () => window.removeEventListener(TAB_EVENT, onTab);
+  });
+
   const panel = (k: Tab, node: React.ReactNode) =>
     visited.has(k) || tab === k ? (
       <div key={k} role="tabpanel" id={`panel-${k}`} aria-labelledby={`tab-${k}`} hidden={tab !== k} tabIndex={0} className="outline-none">
@@ -212,6 +226,7 @@ export default function StockView({
             id={`tab-${k}`}
             aria-selected={tab === k}
             aria-controls={`panel-${k}`}
+            aria-keyshortcuts={String(i + 1)}
             tabIndex={tab === k ? 0 : -1}
             onClick={() => choose(k)}
             onKeyDown={(e) => onTabKey(e, i)}

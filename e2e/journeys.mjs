@@ -256,6 +256,79 @@ await test("command palette: Ctrl+K goes to a stock's section, follows it, switc
   await p.context().close();
 });
 
+await test("keyboard shortcuts: ? lists them, g then h/s/c goes, 1–5 pick a stock's tab, j/k move through your companies and Enter opens; nothing while typing; the palette shows them", async () => {
+  const p = await page({ watchlist: ["ORCL", "MSFT", "KO"], lang: "en", user: newUser() });
+  await p.goto(base + "/");
+  await p.getByTestId("company-KO").waitFor();
+  // ? opens the list; Escape closes it.
+  await p.keyboard.press("?");
+  const sheet = p.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await sheet.waitFor();
+  await sheet.getByText("Valuation tab").waitFor();
+  await axe(p);
+  await p.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  // While typing, letters are text.
+  const box = searchBox(p).first();
+  await box.click();
+  await p.keyboard.type("gs?j");
+  assert((await box.inputValue()) === "gs?j", `typed ${await box.inputValue()}`);
+  assert(new URL(p.url()).pathname === "/" && (await sheet.count()) === 0, "a shortcut fired while typing");
+  await box.fill("");
+  await p.keyboard.press("Escape");
+  await p.locator("main h1").first().click();
+  // j/k: through the companies, in their order; Enter opens the one with the focus.
+  const focused = () => p.evaluate(() => document.activeElement?.textContent?.trim());
+  await p.keyboard.press("j");
+  assert((await focused()) === "ORCL", `j: ${await focused()}`);
+  await p.keyboard.press("j");
+  await p.keyboard.press("j");
+  await p.keyboard.press("j"); // the end holds
+  assert((await focused()) === "KO", `j j j: ${await focused()}`);
+  await p.keyboard.press("k");
+  assert((await focused()) === "MSFT", `k: ${await focused()}`);
+  await p.keyboard.press("Enter");
+  await p.waitForURL(/\/stock\/MSFT/);
+  // 1–5: the stock's tabs, with the focus on the tab so its name is read out.
+  await p.getByRole("tab", { name: "Overview" }).waitFor();
+  await p.locator("main h1").first().click();
+  await p.keyboard.press("3");
+  const valuation = p.getByRole("tab", { name: "Valuation" });
+  await until(async () => (await valuation.getAttribute("aria-selected")) === "true", "3 didn't pick Valuation");
+  assert((await valuation.getAttribute("aria-keyshortcuts")) === "3", "the tab doesn't name its key");
+  assert(await valuation.evaluate((el) => el === document.activeElement), "the focus isn't on the tab");
+  assert(new URL(p.url()).searchParams.get("tab") === "valuation", p.url());
+  await p.keyboard.press("5");
+  await until(async () => (await p.getByRole("tab", { name: "My research" }).getAttribute("aria-selected")) === "true", "5 didn't pick My research");
+  // g then s, h, c: the half-typed g is shown and read out.
+  await p.locator("main h1").first().click();
+  await p.keyboard.press("g");
+  await p.getByRole("status").filter({ hasText: "Go to: h, Research · s, Screener · c, Canvas" }).waitFor();
+  await p.keyboard.press("s");
+  await p.waitForURL(/\/screener/);
+  await p.keyboard.press("g");
+  await p.keyboard.press("h");
+  await p.waitForURL((u) => new URL(u).pathname === "/");
+  await p.getByTestId("company-KO").waitFor();
+  assert((await p.getByRole("navigation", { name: /main|principal/i }).getByRole("link", { name: "Screener" }).getAttribute("aria-keyshortcuts")) === "g s", "the nav link doesn't name its keys");
+  // The palette: each page with its keys, and the list itself.
+  await p.keyboard.press("Control+k");
+  const options = p.getByRole("listbox", { name: "Commands" }).getByRole("option");
+  await options.first().waitFor();
+  assert((await options.filter({ hasText: "Stock screener" }).getAttribute("aria-keyshortcuts")) === "g s", "the palette doesn't show g s");
+  await p.keyboard.type("shortcuts");
+  await options.filter({ hasText: "Keyboard shortcuts" }).waitFor();
+  await p.keyboard.press("Enter");
+  await sheet.waitFor();
+  await p.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  await p.keyboard.press("g");
+  await p.keyboard.press("c");
+  await p.waitForURL(/\/canvas/);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("navigation: research, canvas and screener; More holds the method; the old portfolio and list addresses open the hub; a sheet on phones", async () => {
   const p = await page({ lang: "en" });
   await p.goto(base + "/");

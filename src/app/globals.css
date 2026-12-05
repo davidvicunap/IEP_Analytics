@@ -518,6 +518,12 @@
   outline-offset: 2px;
 }
 
+/* j/k (Shortcuts) bring a list's item into view clear of the sticky header. */
+[data-nav-item] {
+  scroll-margin-top: calc(var(--app-header, 57px) + 0.5rem);
+  scroll-margin-bottom: 0.5rem;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--sky-300) 40%, transparent);
 }

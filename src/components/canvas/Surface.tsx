@@ -7,7 +7,7 @@
 import { useEffect, useRef } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { bounds, isNear, visibleWorld, zoomAt, type CanvasDoc, type Rect, type View } from "@/lib/canvas";
-import { isTypingTarget } from "../Header";
+import { isTypingTarget } from "@/lib/shortcuts";
 
 export default function Surface({
   doc,

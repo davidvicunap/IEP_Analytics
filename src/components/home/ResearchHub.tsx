@@ -102,7 +102,7 @@ function CanvasRow({ canvas }: { canvas: CanvasDoc }) {
   const n = canvas.widgets.length;
   return (
     <li>
-      <Link href={`/canvas?c=${encodeURIComponent(canvas.id)}`} prefetch={false} className="-mx-2 flex min-h-11 items-start gap-3 rounded-lg px-2 py-3 hover:bg-panel-2">
+      <Link href={`/canvas?c=${encodeURIComponent(canvas.id)}`} prefetch={false} data-nav-item className="-mx-2 flex min-h-11 items-start gap-3 rounded-lg px-2 py-3 hover:bg-panel-2">
         <CanvasIcon size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{canvas.name}</span>

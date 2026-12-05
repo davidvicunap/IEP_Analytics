@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { commandsFor, hrefFor, normalize, parse, type Command, type Context } from "./commands";
 
 const ctx = (over: Partial<Context> = {}): Context => ({ recent: [], following: [], results: [], ...over });
-const hrefs = (cs: Command[]) => cs.map((c) => (c.type === "stock" ? hrefFor(c) : c.type === "page" ? `page:${c.page}` : c.type === "setting" ? `set:${c.setting}` : `${c.on ? "follow" : "unfollow"}:${c.symbol}`));
+const hrefs = (cs: Command[]) => cs.map((c) => (c.type === "stock" ? hrefFor(c) : c.type === "page" ? `page:${c.page}` : c.type === "setting" ? `set:${c.setting}` : c.type === "shortcuts" ? "shortcuts" : `${c.on ? "follow" : "unfollow"}:${c.symbol}`));
 
 describe("reading a line", () => {
   it("ignores case and accents", () => {
@@ -88,5 +88,12 @@ describe("commands for a line", () => {
     expect(hrefs(commandsFor("oscuro", ctx()))).toContain("set:dark");
     expect(hrefs(commandsFor("english", ctx()))).toContain("set:en");
     expect(hrefs(commandsFor("tema", ctx()))).toEqual(expect.arrayContaining(["set:dark", "set:light"]));
+  });
+
+  it("lists the keyboard shortcuts: by name in both languages, by ?, and with nothing typed when there's room", () => {
+    expect(hrefs(commandsFor("atajos", ctx()))[0]).toBe("shortcuts");
+    expect(hrefs(commandsFor("keyboard", ctx()))[0]).toBe("shortcuts");
+    expect(hrefs(commandsFor("?", ctx()))).toEqual(["shortcuts"]);
+    expect(hrefs(commandsFor("", ctx())).at(-1)).toBe("shortcuts");
   });
 });

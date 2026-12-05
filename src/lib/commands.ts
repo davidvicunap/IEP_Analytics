@@ -43,6 +43,9 @@ export const SETTINGS = {
 } as const;
 export type SettingId = keyof typeof SETTINGS;
 
+/** The list of keyboard shortcuts. */
+export const SHORTCUT_WORDS = ["atajos", "shortcuts", "teclado", "keyboard", "teclas", "keys", "ayuda", "help", "?"] as const;
+
 const ACTIONS = {
   follow: ["seguir", "follow", "anadir", "add", "guardar", "save"],
   unfollow: ["dejar", "unfollow", "quitar", "remove", "eliminar"],
@@ -53,7 +56,8 @@ export type Command =
   | { type: "stock"; symbol: string; name?: string; section: SectionId }
   | { type: "follow"; symbol: string; name?: string; on: boolean }
   | { type: "page"; page: PageId }
-  | { type: "setting"; setting: SettingId };
+  | { type: "setting"; setting: SettingId }
+  | { type: "shortcuts" };
 
 export const MAX_ITEMS = 8;
 
@@ -156,6 +160,7 @@ export function commandsFor(q: string, ctx: Context): Command[] {
     if (ctx.symbol) for (const s of ["valuation", "research", "statements", "insiders"] as const) push({ type: "stock", symbol: ctx.symbol, section: s });
     for (const s of ctx.recent.slice(0, 4)) push({ type: "stock", symbol: s, section: "overview" });
     for (const p of ["canvas", "screener", "research"] as const) push({ type: "page", page: p });
+    push({ type: "shortcuts" });
     return out;
   }
 
@@ -169,6 +174,7 @@ export function commandsFor(q: string, ctx: Context): Command[] {
   const others: { c: Command; exact: boolean }[] = [
     ...(Object.keys(PAGES) as PageId[]).filter((p) => covers(PAGES[p].words)).map((p) => ({ c: { type: "page", page: p } as Command, exact: whole(PAGES[p].words) })),
     ...(Object.keys(SETTINGS) as SettingId[]).filter((k) => covers(SETTINGS[k].words)).map((k) => ({ c: { type: "setting", setting: k } as Command, exact: whole(SETTINGS[k].words) })),
+    ...(covers(SHORTCUT_WORDS) ? [{ c: { type: "shortcuts" } as Command, exact: whole(SHORTCUT_WORDS) }] : []),
   ];
   const found = ctx.results.some((r) => r.symbol === rest.toUpperCase());
   if (!found) for (const o of others) if (o.exact) push(o.c);

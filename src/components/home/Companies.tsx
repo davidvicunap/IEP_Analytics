@@ -158,6 +158,7 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
                     <Link
                       href={n || pos ? `/stock/${encodeURIComponent(s)}?tab=research` : `/stock/${encodeURIComponent(s)}`}
                       prefetch={false}
+                      data-nav-item
                       className="font-semibold after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary"
                     >
                       {s}
