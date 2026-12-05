@@ -92,6 +92,13 @@ const es = {
     held: "Tienes {n} posiciones que valen {v}.",
     heldOne: "Tienes 1 posición que vale {v}.",
     addHolding: "Para anotar lo que tienes de una acción, escribe tu tesis en su pestaña «Mi análisis» y registra ahí tus compras.",
+    spark: {
+      col: "3 meses",
+      label: "{s} en 3 meses: {a} el {d1}, {b} el {d2} ({p})",
+      notStored: "Sin línea de 3 meses todavía: se guarda después del cierre de hoy",
+      failed: "Sin línea de 3 meses",
+      through: "Líneas de 3 meses: cierres diarios hasta el {d}",
+    },
     summary: {
       title: "Tu cartera",
       value: "Lo que tienes",

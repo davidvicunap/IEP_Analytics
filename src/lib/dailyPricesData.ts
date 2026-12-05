@@ -18,6 +18,7 @@ import {
   type SeriesState,
   type StoredDay,
 } from "./dailyPrices";
+import { BENCHMARKS } from "./dashboard";
 import type { Split } from "./splits";
 import type { Candle, Result } from "./types";
 
@@ -209,8 +210,8 @@ async function read(symbol: string, { store, source, splits, now: clock }: Histo
 
 // ---- The after-close refresh --------------------------------------------------------------------
 
-/** Benchmarks the quant tools compare against, kept current whoever follows them. */
-export const BENCHMARKS = ["SPY", "QQQ"] as const;
+/** Benchmarks the quant tools compare against (the hub's summary), kept current whoever follows them. */
+export { BENCHMARKS };
 
 /** Symbols someone uses, benchmarks first, then notebooks and trades, then followed lists. */
 export async function symbolsInUse(db: Db): Promise<string[]> {

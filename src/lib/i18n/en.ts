@@ -92,6 +92,13 @@ const en: CoreDict = {
     held: "You hold {n} positions worth {v}.",
     heldOne: "You hold 1 position worth {v}.",
     addHolding: "To log what you own of a stock, write your thesis in its “My research” tab and record your buys there.",
+    spark: {
+      col: "3 months",
+      label: "{s} over 3 months: {a} on {d1}, {b} on {d2} ({p})",
+      notStored: "No 3-month line yet: stored after today's close",
+      failed: "No 3-month line",
+      through: "3-month lines: daily closes through {d}",
+    },
     summary: {
       title: "Your portfolio",
       value: "What you hold",

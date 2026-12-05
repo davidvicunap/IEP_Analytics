@@ -13,12 +13,15 @@ import { holdingLight, holdingReasons, type Light, type Reason } from "@/lib/por
 import { upside } from "@/lib/research";
 import { useNotes, useTheses } from "@/lib/researchClient";
 import { useSnapshots } from "@/lib/snapshotClient";
+import { sparkSummary } from "@/lib/sparklines";
+import { useSparklines, type SparkState } from "@/lib/sparklinesClient";
 import { useSymbolInfo } from "@/lib/symbolsClient";
 import { isWatched } from "@/lib/thesis";
 import { book, positions, type Position } from "@/lib/trades";
 import { useTrades } from "@/lib/tradesClient";
 import { useQuotes } from "@/lib/useQuotes";
 import { useHydrated, useWatchlist } from "@/lib/watchlist";
+import { Sparkline } from "../chart/Sparkline";
 import { CanvasIcon } from "../icons";
 import SyncNote from "../SyncNote";
 import { signedPct } from "../research/ResearchPanel";
@@ -72,6 +75,7 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
   const statusOf = (s: string) => (theses.state.status === "ok" ? theses.state.data.items.find((i) => i.symbol === s)?.status : undefined);
   const unseenAlerts = (s: string) => (theses.state.status === "ok" ? (theses.state.data.items.find((i) => i.symbol === s)?.alerts.filter((a) => !a.dismissedAt).length ?? 0) : 0);
   const snaps = useSnapshots(symbols, ready);
+  const sparks = useSparklines(symbols, ready);
   const quoteOf = useCallback((s: string) => q.items.find((i) => i.symbol === s)?.quote ?? null, [q.items]);
   const industryOf = (s: string) => {
     const snap = snaps.state[s];
@@ -123,6 +127,15 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
     });
   };
   const asOf = q.items.map((i) => i.fetchedAt).filter((x): x is string => !!x).sort().at(-1);
+  // Columns with nothing to show are left out: the gap with no fair value set, the 3-month line when none could be drawn.
+  const showGap = rows.some(({ symbol: s }) => upside(notes!.find((n) => n.symbol === s)?.fairValue ?? null, price(s)) !== null);
+  const showSpark = !symbols.every((s) => sparks.state[s]?.status === "error");
+  const sparkThrough = symbols
+    .map((s) => sparks.state[s])
+    .map((st) => (st?.status === "ok" ? st.data.points.at(-1)?.time : undefined))
+    .filter((x): x is string => !!x)
+    .sort()
+    .at(-1);
   const missing = q.loading ? 0 : q.items.filter((i) => symbols.includes(i.symbol) && !i.quote && i.error).length;
 
   return (
@@ -145,9 +158,10 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
       <div className="mt-3 hidden items-end gap-2 pb-2 text-xs text-muted-foreground sm:flex" aria-hidden="true">
         <span className="flex-1" />
         <span className="num flex gap-4 pr-2 text-right">
+          {showSpark && <span className="w-16">{H.spark.col}</span>}
           <span className="w-24">{R.cols.fair}</span>
           <span className="w-24">{R.cols.price}</span>
-          <span className="w-16">{R.cols.gap}</span>
+          {showGap && <span className="w-16">{R.cols.gap}</span>}
         </span>
         <span className="w-9" />
       </div>
@@ -194,6 +208,11 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
                   {next && <NextLine event={next} lang={lang} />}
                 </span>
                 <span className="num flex shrink-0 gap-4 text-right text-sm">
+                  {showSpark && (
+                    <span className="hidden w-16 justify-end pt-0.5 sm:flex" data-testid={`spark-${s}`}>
+                      <SparkCell symbol={s} state={sparks.state[s]} lang={lang} />
+                    </span>
+                  )}
                   <span className="hidden w-24 justify-end sm:flex">
                     <span className="sr-only">{R.cols.fair}: </span>
                     <FairValueEdit symbol={s} note={n} price={p} layout="cell" />
@@ -204,10 +223,12 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
                     {/* The day's change line is kept empty until the quote arrives, so rows don't grow. */}
                     <span className="block min-h-4 text-xs">{quote && <Change pct={quote.changePercent} className="text-xs" />}</span>
                   </span>
-                  <span className="hidden w-16 sm:block">
-                    <span className="sr-only">{R.cols.gap}: </span>
-                    {gap === null ? <span className="text-muted-foreground">—</span> : signedPct(gap, lang)}
-                  </span>
+                  {showGap && (
+                    <span className="hidden w-16 sm:block">
+                      <span className="sr-only">{R.cols.gap}: </span>
+                      {gap === null ? <span className="text-muted-foreground">—</span> : signedPct(gap, lang)}
+                    </span>
+                  )}
                 </span>
               </div>
               {/* Into its canvas. With a mouse it shows on the row you're on; on touch it's always there. */}
@@ -238,12 +259,39 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
       )}
       <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         {q.source && <Provenance source={q.source} asOf={asOf} stale={q.items.some((i) => i.stale)} />}
+        {sparkThrough && <p className="hidden text-xs text-muted-foreground sm:block">{fill(H.spark.through, { d: fmtDate(sparkThrough, lang) })}</p>}
         {/* The followed list is saved to your account: say where it is right now. */}
         {followed.length > 0 && <SyncNote className="text-xs" />}
       </div>
       {open.length === 0 && <p className="mt-3 max-w-[64ch] text-xs text-muted-foreground">{H.addHolding}</p>}
     </>
   );
+}
+
+/** A row's 3-month line, a dash with its reason when there's none, a placeholder of its size while it loads. */
+function SparkCell({ symbol, state, lang }: { symbol: string; state: SparkState | undefined; lang: Lang }) {
+  const { t } = useI18n();
+  const S = t.hub.spark;
+  if (!state || state.status === "loading") return <span className="block h-5 w-16 animate-pulse rounded-md bg-muted motion-reduce:animate-none" aria-hidden="true" />;
+  const sum = state.status === "ok" ? sparkSummary(state.data.points) : null;
+  if (state.status === "error" || !sum) {
+    const why = state.status === "error" && state.issue === "not_stored" ? S.notStored : S.failed;
+    return (
+      <span className="text-muted-foreground" title={why}>
+        <span aria-hidden="true">—</span>
+        <span className="sr-only">{why}</span>
+      </span>
+    );
+  }
+  const label = fill(S.label, {
+    s: symbol,
+    a: fmtPrice(sum.first.close, lang),
+    d1: fmtDate(sum.first.time, lang),
+    b: fmtPrice(sum.last.close, lang),
+    d2: fmtDate(sum.last.time, lang),
+    p: signedPct(sum.change, lang),
+  });
+  return <Sparkline points={state.data.points} label={label} className="block" />;
 }
 
 /** The next thing to know about a stock you don't hold: an alert, a new filing, results soon. */

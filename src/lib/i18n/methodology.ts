@@ -58,6 +58,7 @@ const es: MethodologyText = {
         "La cotización se guarda en caché 15 minutos con el mercado abierto, 60 minutos cuando ya se usó el 80 % de las consultas del día y 6 horas con el mercado cerrado. Los históricos se guardan 1 hora; perfil, fechas de resultados y datos de empresa, 24 horas; tipos de interés, 12 horas.",
         "Si FMP no puede dar un precio (límite diario, acción fuera del plan), la ficha se abre igual y muestra, en este orden: el último precio guardado, el último cierre diario o «sin precio», siempre diciendo cuál es y por qué.",
         "Cuando FMP responde que se alcanzó el límite, la app deja de preguntar 10 minutos. Una acción fuera del plan se recuerda 24 horas y un símbolo inexistente 6 horas, para no gastar consultas repitiendo la misma pregunta.",
+        "Las líneas de 3 meses de tus empresas salen de los cierres diarios guardados: no gastan consultas, porque la actualización después del cierre renueva cada día las acciones que usas. Una acción que nunca se guardó se pide la primera vez (como mucho 4 por visita) y las demás muestran «—» hasta esa actualización.",
       ],
     },
     {
@@ -322,6 +323,7 @@ const en: MethodologyText = {
         "A quote is cached for 15 minutes while the market is open, 60 minutes once 80% of the day's calls are used and 6 hours when the market is closed. Price history is kept for 1 hour; profile, earnings dates and company data for 24 hours; interest rates for 12 hours.",
         "If FMP can't give a price (daily limit, stock not in the plan), the page still opens and shows, in this order: the last saved price, the last daily close or “no price”, always saying which one and why.",
         "When FMP answers that the limit is reached, the app stops asking for 10 minutes. A stock outside the plan is remembered for 24 hours and an unknown symbol for 6 hours, so calls aren't spent asking the same question again.",
+        "The 3-month lines next to your companies come from the stored daily closes: they spend no calls, because the after-close refresh renews the stocks you use every day. A stock never stored is fetched the first time (at most 4 per visit) and the others show “—” until that refresh.",
       ],
     },
     {

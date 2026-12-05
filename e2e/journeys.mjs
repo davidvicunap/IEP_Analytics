@@ -533,11 +533,50 @@ await test("your companies: each row says the next thing to know (a new filing, 
   await p.context().close();
 });
 
+await test("your companies: a 3-month line per row from the price store, in one request, its first and last close read out; a list with no lines drops the column; none on phones", async () => {
+  const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO"], lang: "en" });
+  const asked = [];
+  p.on("request", (r) => new URL(r.url()).pathname === "/api/sparklines" && asked.push(r.url()));
+  await p.goto(base + "/");
+  await p.getByText("3 months", { exact: true }).waitFor();
+  await p.getByTestId("spark-KO").getByRole("img").waitFor();
+  assert(asked.length === 1, `asked ${asked.length} times`);
+  const data = await p.evaluate(async () => (await (await fetch("/api/sparklines?s=KO,MSFT,ORCL")).json()).data.items);
+  const usd = (v) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  for (const s of ["ORCL", "MSFT", "KO"]) {
+    const pts = data[s].data.points;
+    assert(pts.length > 55 && pts.length < 70, `${s}: ${pts.length} days`);
+    const img = p.getByTestId(`spark-${s}`).getByRole("img");
+    await img.waitFor();
+    const label = await img.getAttribute("aria-label");
+    assert(label.startsWith(`${s} over 3 months: ${usd(pts[0].close)} on `) && label.includes(`, ${usd(pts.at(-1).close)} on `), `${s}: ${label}`);
+  }
+  await p.getByText(/^3-month lines: daily closes through /).waitFor();
+  await axe(p);
+  // Phones: the line is left out of the row; nothing wider than the screen.
+  await p.setViewportSize({ width: 320, height: 800 });
+  assert(!(await p.getByTestId("spark-KO").isVisible()), "a line on a phone");
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `scrolls sideways by ${over}px at 320`);
+  // When no line can be drawn, the column goes.
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await p.route(/\/api\/sparklines/, (r) => r.fulfill(json({ ok: false, error: "upstream" }, 502)));
+  await p.reload();
+  await p.getByTestId("company-KO").locator("[data-quote]").waitFor();
+  await p.waitForFunction(() => !document.querySelector("[data-testid^='spark-']"));
+  assert(!(await p.getByText("3 months", { exact: true }).isVisible()), "an empty 3-month column");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("your companies: a fair value typed on a row is saved to the notebook, fills the difference and is watched; zero is refused, Escape cancels, an empty box removes it", async () => {
   const p = await page({ watchlist: ["ORCL", "GOOGL"], lang: "en" }); // the demo's own notebook store, not a stub
   await p.goto(base + "/");
   const row = p.getByTestId("company-GOOGL");
   const label = "Your fair value for GOOGL, in dollars";
+  // With no fair value anywhere, there's no gap to show: the column is left out.
+  await row.waitFor();
+  assert(!(await p.getByText("Gap", { exact: true }).isVisible()), "an empty Gap column");
   await row.getByRole("button", { name: label }).filter({ visible: true }).click();
   const box = row.getByRole("textbox", { name: label });
   await box.fill("0");
@@ -554,6 +593,7 @@ await test("your companies: a fair value typed on a row is saved to the notebook
   await row.getByRole("button", { name: /Change your fair value for GOOGL \(\$192\.50\)/ }).filter({ visible: true }).waitFor();
   await row.getByText(/\+10(\.0)?%/).filter({ visible: true }).first().waitFor(); // the demo price is $175
   await row.getByText("On track").waitFor();
+  await p.getByText("Gap", { exact: true }).waitFor(); // now there's one
   // In the notebook: after a reload, and in the stock page's header.
   await p.reload();
   await p.getByTestId("company-GOOGL").getByRole("button", { name: /Change your fair value for GOOGL \(\$192\.50\)/ }).filter({ visible: true }).waitFor();

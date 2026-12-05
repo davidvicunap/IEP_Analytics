@@ -72,9 +72,9 @@ export const snapshotsUrl = (symbols: string[]) => `/api/sec/snapshots?s=${[...s
  * The symbols a batch request asks for: cleaned with `normalize`, without repeats. Null when
  * there are none, one isn't a symbol, or there are more than a request may carry.
  */
-export function batchSymbols(raw: string | null, normalize: (s: string) => string | null): string[] | null {
+export function batchSymbols(raw: string | null, normalize: (s: string) => string | null, max = MAX_SNAPSHOT_BATCH): string[] | null {
   const parts = (raw ?? "").split(",").filter((x) => x.trim() !== "");
-  if (parts.length === 0 || parts.length > MAX_SNAPSHOT_BATCH) return null;
+  if (parts.length === 0 || parts.length > max) return null;
   const out = new Set<string>();
   for (const p of parts) {
     const s = normalize(p);
