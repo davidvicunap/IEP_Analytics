@@ -17,6 +17,7 @@ import {
   TEMPLATES,
   addWidget,
   bounds,
+  chartEngine,
   duplicateWidget,
   fitView,
   focusWidget,
@@ -337,6 +338,7 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
       symbol: (id, s) => edit((d, now) => setWidgetSymbol(d, id, s, now)),
       link: (id, l) => edit((d, now) => setWidgetLink(d, id, l, now)),
       interval: (id, i) => edit((d, now) => updateWidget(d, id, { interval: i }, now)),
+      engine: (id, e) => edit((d, now) => updateWidget(d, id, { engine: e }, now)),
       view: (id, v) => edit((d, now) => updateWidget(d, id, { view: v }, now)),
       text: (id, text) => edit((d, now) => updateWidget(d, id, { text }, now)),
       open: (id, kind) => {
@@ -426,7 +428,7 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
         <CanvasSwitcher doc={doc} all={all} select={(id) => select(id)} startNew={startNew} rename={rename} duplicate={duplicateCanvas} remove={remove} />
         <AddWindow open={adding} setOpen={setAdding} symbol={defaultSymbol} link={defaultLink} groups={groups} full={doc.widgets.length >= MAX_WIDGETS} onAdd={add} />
         {/* The indicators every chart window opens with, the same list as on the stock page. */}
-        {doc.widgets.some((w) => w.kind === "chart") && <ChartStudiesMenu align="left" />}
+        {doc.widgets.some((w) => w.kind === "chart" && chartEngine(w) === "tv") && <ChartStudiesMenu align="left" />}
         <div className="ml-auto flex items-center gap-0.5">
           <button type="button" aria-label={C.zoomOut} title={C.zoomOut} onClick={() => zoomBy(1 / 1.2)} className={iconBtn}>
             <MinusIcon size={16} />

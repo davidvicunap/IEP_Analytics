@@ -19,6 +19,10 @@ export const KIND_GROUPS: { key: "market" | "company" | "value" | "yours"; kinds
 /** Chart intervals offered (TradingView's codes). */
 export const INTERVALS = ["5", "15", "60", "240", "D", "W", "M"] as const;
 export type Interval = (typeof INTERVALS)[number];
+import type { ChartEngine } from "./priceChartPrefs";
+export type { ChartEngine };
+/** Our chart draws daily bars from the price store; intraday, weekly and monthly charts are TradingView's. */
+export const chartEngine = (w: Pick<Widget, "interval" | "engine">): ChartEngine => ((w.interval ?? "D") === "D" && w.engine !== "tv" ? "ours" : "tv");
 export const VALUATION_VIEWS = ["history", "comps", "dcf"] as const;
 export type ValuationView = (typeof VALUATION_VIEWS)[number];
 
@@ -40,6 +44,8 @@ export interface Widget {
   symbol: string | null;
   link: Link;
   interval?: Interval; // chart, technicals
+  /** chart: TradingView's chart instead of ours on the daily interval (ours has daily bars only, so other intervals are TradingView's). */
+  engine?: ChartEngine;
   view?: ValuationView; // valuation
   /**
    * note: text typed before notes were saved to the company's notebook. Kept (and shown) as a
@@ -123,6 +129,7 @@ function parseWidget(raw: unknown): Widget | null {
     link: symbol && (LINKS as readonly number[]).includes(r.link as number) ? (r.link as Link) : 0,
   };
   if (kind === "chart" || kind === "technicals") w.interval = (INTERVALS as readonly string[]).includes(r.interval as string) ? (r.interval as Interval) : "D";
+  if (kind === "chart" && r.engine === "tv") w.engine = "tv";
   if (kind === "valuation") w.view = (VALUATION_VIEWS as readonly string[]).includes(r.view as string) ? (r.view as ValuationView) : "history";
   if (kind === "note" && typeof r.text === "string" && r.text.trim()) w.text = r.text.slice(0, MAX_NOTE);
   return w;
@@ -256,7 +263,7 @@ export function addWidget(doc: CanvasDoc, input: { id: string; kind: WidgetKind;
   return { ok: true, doc: touch(doc, [...doc.widgets, widget], now), widget };
 }
 
-export function updateWidget(doc: CanvasDoc, id: string, patch: Partial<Pick<Widget, "x" | "y" | "w" | "h" | "interval" | "view" | "text">>, now: string): CanvasDoc {
+export function updateWidget(doc: CanvasDoc, id: string, patch: Partial<Pick<Widget, "x" | "y" | "w" | "h" | "interval" | "view" | "text" | "engine">>, now: string): CanvasDoc {
   return touch(
     doc,
     doc.widgets.map((w) => (w.id === id ? (parseWidget({ ...w, ...patch }) ?? w) : w)),

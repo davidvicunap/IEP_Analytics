@@ -19,7 +19,7 @@ import { Change, IssueNote, Panel, Provenance, Segmented, Skeleton, StatusMessag
 
 // Tabs other than the overview load their code on first visit (then stay mounted).
 const tabLoading = () => <Skeleton className="h-96" />;
-const StockChart = dynamic(() => import("./StockChart"), { loading: () => <Skeleton className="h-[min(64vh,600px)] min-h-[400px]" /> });
+const StockChart = dynamic(() => import("./StockChart"), { loading: () => <Skeleton className="h-[min(60vh,540px)] min-h-[400px]" /> });
 const RatiosPanel = dynamic(() => import("./RatiosPanel"), { loading: tabLoading });
 const ValuationPanel = dynamic(() => import("./ValuationPanel"), { loading: tabLoading });
 const FinancialStatements = dynamic(() => import("./FinancialStatements"), { loading: tabLoading });

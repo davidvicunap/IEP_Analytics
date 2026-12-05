@@ -29,6 +29,8 @@ export function tvSymbol(symbol: string, exchange?: string): string {
   return s;
 }
 
+const LOAD_TIMEOUT_MS = 15_000;
+
 /**
  * Embeds one of TradingView's free widgets (their script reads the JSON config placed inside
  * it). The attribution link below the widget is required by TradingView's terms.
@@ -46,6 +48,8 @@ export default function TradingViewWidget({
   attributionHref = "https://www.tradingview.com/",
   fullscreen,
   fill = false,
+  onError,
+  extra,
 }: {
   widget: "advanced-chart" | "timeline" | "technical-analysis";
   config: Record<string, unknown>;
@@ -57,6 +61,10 @@ export default function TradingViewWidget({
   fullscreen?: { enter: string; exit: string };
   /** Fill the parent's height (a canvas window) instead of using `heightClass`. */
   fill?: boolean;
+  /** TradingView's script failed, or no chart appeared within LOAD_TIMEOUT_MS (blocked or offline). */
+  onError?: () => void;
+  /** A control beside the attribution (switching back to our chart). */
+  extra?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -73,6 +81,10 @@ export default function TradingViewWidget({
     else void frame.current?.requestFullscreen().catch(() => {});
   };
   const key = JSON.stringify(config);
+  const onErrorRef = useRef(onError);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  });
 
   useEffect(() => {
     const el = ref.current;
@@ -87,9 +99,14 @@ export default function TradingViewWidget({
     script.type = "text/javascript";
     script.async = true;
     script.text = key;
+    script.onerror = () => onErrorRef.current?.();
     // The settings often change right after mounting (the resolved theme): wait a moment so only
     // the final one is embedded. A script removed before it runs makes TradingView's code throw.
     const start = setTimeout(() => el.append(inner, script), 60);
+    // A blocked script can also fail silently: no chart after a while counts as a failure.
+    const watchdog = setTimeout(() => {
+      if (!el.querySelector("iframe")) onErrorRef.current?.();
+    }, LOAD_TIMEOUT_MS);
     // TradingView creates its iframe asynchronously: give it a title for screen readers.
     const observer = new MutationObserver(() => {
       el.querySelectorAll("iframe:not([title])").forEach((f) => f.setAttribute("title", title));
@@ -97,6 +114,7 @@ export default function TradingViewWidget({
     observer.observe(el, { childList: true, subtree: true });
     return () => {
       clearTimeout(start);
+      clearTimeout(watchdog);
       observer.disconnect();
       el.replaceChildren();
     };
@@ -113,6 +131,7 @@ export default function TradingViewWidget({
             {attribution}
           </a>
         </p>
+        {extra}
         {fullscreen && canFull && (
           <button type="button" onClick={toggleFull} className="link inline-flex min-h-11 items-center gap-1.5 text-xs">
             <ExpandIcon size={14} />

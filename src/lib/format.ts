@@ -2,9 +2,26 @@ export type Lang = "es" | "en";
 
 const locale = (lang: Lang) => (lang === "es" ? "es-US" : "en-US");
 
+// Building an Intl formatter costs far more than using one, and a table or a chart readout
+// formats hundreds of figures: each kind is built once per locale and reused.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+function numberFormat(loc: string, opts: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${loc} ${JSON.stringify(opts)}`;
+  let f = numberFormats.get(key);
+  if (!f) numberFormats.set(key, (f = new Intl.NumberFormat(loc, opts)));
+  return f;
+}
+function dateFormat(loc: string, opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${loc} ${JSON.stringify(opts)}`;
+  let f = dateFormats.get(key);
+  if (!f) dateFormats.set(key, (f = new Intl.DateTimeFormat(loc, opts)));
+  return f;
+}
+
 export function fmtPrice(v: number | undefined, lang: Lang): string {
   if (v === undefined) return "—";
-  return new Intl.NumberFormat(locale(lang), { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(v);
+  return numberFormat(locale(lang), { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(v);
 }
 
 export function fmtPct(v: number | undefined, lang: Lang, opts: { sign?: boolean; fraction?: boolean } = {}): string {
@@ -12,7 +29,7 @@ export function fmtPct(v: number | undefined, lang: Lang, opts: { sign?: boolean
   const n = opts.fraction ? v * 100 : v;
   // A value that rounds to zero is shown as 0.00%, never "+0.00%" or "-0.00%".
   const shown = Math.round(n * 100) === 0 ? 0 : n;
-  const s = new Intl.NumberFormat(locale(lang), { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(shown);
+  const s = numberFormat(locale(lang), { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(shown);
   return `${opts.sign && shown > 0 ? "+" : ""}${s}%`;
 }
 
@@ -30,7 +47,7 @@ export function changeDirection(pct: number, value?: number): "up" | "down" | "f
 
 export function fmtNum(v: number | undefined, lang: Lang, digits = 2): string {
   if (v === undefined) return "—";
-  return new Intl.NumberFormat(locale(lang), { maximumFractionDigits: digits }).format(v);
+  return numberFormat(locale(lang), { maximumFractionDigits: digits }).format(v);
 }
 
 /**
@@ -46,7 +63,7 @@ export function fmtSignedPct(v: number, lang: Lang, digits = 1): string {
 /** 1.2T / 345B / 12M style. Always K/M/B/T: Spanish "B" (billón) would mean 10^12. */
 export function fmtBig(v: number | undefined, _lang?: Lang): string {
   if (v === undefined) return "—";
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(v);
+  return numberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(v);
 }
 
 /** "6 nov, 16:00 ET": market time (New York), whatever the viewer's time zone. */
@@ -54,7 +71,7 @@ export function fmtAsOf(iso: string | undefined, lang: Lang): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  const s = new Intl.DateTimeFormat(locale(lang), {
+  const s = dateFormat(locale(lang), {
     timeZone: "America/New_York",
     day: "numeric",
     month: "short",
@@ -68,7 +85,7 @@ export function fmtAsOf(iso: string | undefined, lang: Lang): string {
 export function fmtDate(iso: string, lang: Lang): string {
   const d = new Date(iso.includes("T") || iso.includes(" ") ? iso.replace(" ", "T") : iso + "T00:00:00");
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat(locale(lang), { dateStyle: "medium" }).format(d);
+  return dateFormat(locale(lang), { dateStyle: "medium" }).format(d);
 }
 
 /** Where a price sits between a low and a high, 0–100, clamped (a stale range can be passed). The middle when the range is empty. */

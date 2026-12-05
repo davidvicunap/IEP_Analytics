@@ -3,7 +3,7 @@ import { MAX_SCREENS, PREF_KEYS, isEmptyPref, isPrefKey, mergePref, normalizePre
 
 describe("account settings", () => {
   it("knows its keys", () => {
-    expect(PREF_KEYS).toEqual(["watchlist", "screens", "risk", "canvases", "chartstudies"]);
+    expect(PREF_KEYS).toEqual(["watchlist", "screens", "risk", "canvases", "chartstudies", "pricechart"]);
     expect(isPrefKey("watchlist")).toBe(true);
     expect(isPrefKey("theme")).toBe(false);
   });
@@ -17,6 +17,14 @@ describe("account settings", () => {
   it("caps saved screens", () => {
     const many = Array.from({ length: MAX_SCREENS + 5 }, (_, i) => ({ name: `S${i}`, query: "" }));
     expect(parseScreens(many)).toHaveLength(MAX_SCREENS);
+  });
+
+  it("our chart's style and indicators: the account's choice, unless it hasn't made one", () => {
+    expect(normalizePref("pricechart", { style: "line", studies: ["sma50", "x"] })).toEqual({ style: "line", studies: ["sma50"] });
+    expect(normalizePref("pricechart", ["sma50"])).toBeNull();
+    expect(isEmptyPref("pricechart", { style: "candles", studies: [] })).toBe(true);
+    expect(mergePref("pricechart", { style: "candles", studies: [] }, { style: "line", studies: ["rsi"] })).toEqual({ style: "line", studies: ["rsi"] });
+    expect(mergePref("pricechart", { style: "candles", studies: ["sma200"] }, { style: "line", studies: ["rsi"] })).toEqual({ style: "candles", studies: ["sma200"] });
   });
 
   it("merges a device's first sync without losing either side", () => {

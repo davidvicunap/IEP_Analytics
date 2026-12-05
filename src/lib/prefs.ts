@@ -4,11 +4,12 @@
 // you saved before is lost. Pure: storage is prefsStore.ts, the browser side prefsSync.ts.
 import { mergeCanvases, parseCanvases } from "./canvas";
 import { parseStudies } from "./chartStudies";
+import { isDefaultPriceChart, parsePriceChart } from "./priceChartPrefs";
 import { parseRisk } from "./planBuilder";
 import { WATCHLIST_LIMIT, sanitizeList } from "./watchlistShared";
 
-/** `risk`: the account size and % at risk the guided plan sizes positions with; `canvases`: Trading Canvas layouts; `chartstudies`: the indicators TradingView charts open with. */
-export const PREF_KEYS = ["watchlist", "screens", "risk", "canvases", "chartstudies"] as const;
+/** `risk`: the account size and % at risk the guided plan sizes positions with; `canvases`: Trading Canvas layouts; `chartstudies`: the indicators TradingView charts open with; `pricechart`: our chart's style and indicators. */
+export const PREF_KEYS = ["watchlist", "screens", "risk", "canvases", "chartstudies", "pricechart"] as const;
 export type PrefKey = (typeof PREF_KEYS)[number];
 export const isPrefKey = (k: string): k is PrefKey => (PREF_KEYS as readonly string[]).includes(k);
 
@@ -45,10 +46,11 @@ const PARSE: Record<PrefKey, (raw: unknown) => unknown> = {
   risk: parseRisk,
   canvases: parseCanvases,
   chartstudies: parseStudies,
+  pricechart: parsePriceChart,
 };
 
 /** Keys whose value is an object rather than a list. */
-const OBJECT_KEYS = new Set<PrefKey>(["risk"]);
+const OBJECT_KEYS = new Set<PrefKey>(["risk", "pricechart"]);
 
 /** The value as the app would read it back, or null when it isn't the right shape at all. */
 export function normalizePref(key: PrefKey, raw: unknown): unknown {
@@ -59,6 +61,7 @@ export function normalizePref(key: PrefKey, raw: unknown): unknown {
 /** True when a value holds nothing worth keeping (a new device's defaults). */
 export function isEmptyPref(key: PrefKey, value: unknown): boolean {
   if (key === "risk") return parseRisk(value).account === null;
+  if (key === "pricechart") return isDefaultPriceChart(parsePriceChart(value));
   return !Array.isArray(value) || value.length === 0;
 }
 
@@ -80,6 +83,8 @@ export function mergePref(key: PrefKey, account: unknown, device: unknown): unkn
     case "chartstudies":
       // One choice: the account's, unless it has none yet.
       return parseStudies(account).length ? parseStudies(account) : parseStudies(device);
+    case "pricechart":
+      return isDefaultPriceChart(parsePriceChart(account)) ? parsePriceChart(device) : parsePriceChart(account);
   }
 }
 

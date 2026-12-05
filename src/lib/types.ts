@@ -87,6 +87,12 @@ export interface Fundamentals {
 }
 
 
+/** A stock's stored daily bars (the price store) and whether they are real or simulated. */
+export interface PriceHistory {
+  source: DataSource;
+  days: Candle[];
+}
+
 export interface Candle {
   time: string; // YYYY-MM-DD
   open: number;

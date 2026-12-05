@@ -88,6 +88,17 @@ async function saveNote(p, symbol, fields) {
   assert(r.ok(), `saving ${symbol}: ${r.status()}`);
 }
 
+/**
+ * Stands in for TradingView's embed script (no network): like the real one it leaves its settings
+ * in place and adds an iframe, so the widget counts as loaded. Our chart is the default; journeys
+ * about TradingView open it with the "Advanced chart" button.
+ */
+const tvStandIn = (p) =>
+  p.route(/s3\.tradingview\.com\/external-embedding\//, (r) =>
+    r.fulfill({ status: 200, contentType: "text/javascript", body: `(()=>{const c=document.currentScript.parentElement;const f=document.createElement("iframe");f.style.cssText="display:block;height:100%;width:100%";c.append(f);})();` }),
+  );
+const openAdvanced = (p) => p.locator("#price").getByRole("button", { name: /Advanced chart \(TradingView\)|Gráfico avanzado \(TradingView\)/ }).click();
+
 // ---- Search ---------------------------------------------------------------------------------
 
 await test("search: a slow answer for an older query never replaces the newer one", async () => {
@@ -345,13 +356,14 @@ await test("research hub: how to start when empty; theses with today's price and
 
 await test("theme: dark on a first visit even on a light system; the choice is remembered and the TradingView chart follows it", async () => {
   const p = await page({ lang: "en", theme: null, colorScheme: "light" });
-  await p.route(/tradingview\.com|tradingview-widget\.com/, (r) => r.abort());
+  await tvStandIn(p);
   const chartTheme = () => p.evaluate(() => [...document.querySelectorAll(".tradingview-widget-container script")].map((s) => JSON.parse(s.textContent || "{}").theme ?? null));
   const background = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const topBar = () => p.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content"));
   await p.goto(base + "/stock/ORCL");
   assert((await p.evaluate(() => document.documentElement.dataset.theme)) === "dark", "not dark on a first visit");
   assert((await background()) === "rgb(31, 30, 28)", `background ${await background()}`);
+  await openAdvanced(p); // remembered on this device from here on
   await until(async () => JSON.stringify(await chartTheme()) === JSON.stringify(["dark"]), async () => `chart theme ${JSON.stringify(await chartTheme())}`);
   assert((await topBar()) === "#1f1e1c", `top bar ${await topBar()}`);
   await axe(p);
@@ -370,9 +382,10 @@ await test("theme: dark on a first visit even on a light system; the choice is r
 
 await test("chart indicators: chosen once, every TradingView chart opens with them (stock page and canvas), kept on reload", async () => {
   const p = await page({ lang: "en" });
-  await p.route(/tradingview\.com|tradingview-widget\.com/, (r) => r.abort());
+  await tvStandIn(p);
   const embedded = () => p.evaluate(() => [...document.querySelectorAll(".tradingview-widget-container script")].map((s) => JSON.parse(s.textContent || "{}").studies ?? null));
   await p.goto(base + "/stock/ORCL");
+  await openAdvanced(p);
   // One small menu, not a wall of chips: closed until asked for, closed again with Escape.
   const menu = p.getByTestId("studies-menu");
   await menu.click();
@@ -388,7 +401,7 @@ await test("chart indicators: chosen once, every TradingView chart opens with th
   await p.getByTestId("studies-menu").click();
   assert(await p.getByRole("group", { name: "Saved indicators" }).getByRole("checkbox", { name: "RSI", exact: true }).isChecked(), "kept on reload");
   // A canvas chart window opens with the same indicators, and the canvas bar has the same menu.
-  await p.evaluate(() => localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-tv", name: "TV", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "chart", x: 0, y: 0, w: 640, h: 400, z: 1, symbol: "ORCL", link: 1, interval: "D" }] }])));
+  await p.evaluate(() => localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-tv", name: "TV", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "chart", x: 0, y: 0, w: 640, h: 400, z: 1, symbol: "ORCL", link: 1, interval: "D", engine: "tv" }] }])));
   await p.goto(base + "/canvas?c=c-tv");
   await until(async () => JSON.stringify(await embedded()) === JSON.stringify([["BB@tv-basicstudies", "RSI@tv-basicstudies"]]), "canvas chart studies");
   await p.getByTestId("studies-menu").click();
@@ -758,10 +771,158 @@ await test("chart: TradingView keeps its full height after its script resizes th
     }),
   );
   await p.goto(base + "/stock/ORCL");
+  await openAdvanced(p);
   await p.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" });
   const h = await p.locator(".tradingview-widget-container iframe").evaluate((f) => f.getBoundingClientRect().height);
   assert(h >= 400, `chart is ${h}px tall`);
   await p.context().close();
+});
+
+// ---- Our price chart ----------------------------------------------------------------------------
+
+/** KO's stored days in demo mode, a notebook with a stop and a target, and a buy 30 days back. */
+async function chartWithPlan(opts = {}) {
+  const p = await page({ lang: "en", user: newUser(), ...opts });
+  const hist = await (await p.context().request.get(`${base}/api/history/KO`)).json();
+  assert(hist.ok && hist.data.source === "DEMO" && hist.data.days.length > 300, `history: ${JSON.stringify(hist).slice(0, 120)}`);
+  const days = hist.data.days;
+  const last = days.at(-1).close;
+  await saveNote(p, "KO", { thesis: "Steady volumes", stop: +(last * 0.9).toFixed(2), target: +(last * 1.12).toFixed(2) });
+  const bought = days.at(-30);
+  const r = await p.context().request.post(`${base}/api/trades`, { data: { symbol: "KO", side: "buy", date: bought.time, shares: 10, price: bought.close } });
+  assert(r.ok(), `trade: ${r.status()}`);
+  return { p, days, bought };
+}
+
+await test("price chart: ours by default, with your levels and trades in the summary, legend and keyboard readout", async () => {
+  const { p, days, bought } = await chartWithPlan();
+  await p.goto(base + "/stock/KO");
+  const sec = p.locator("#price");
+  const chart = sec.getByRole("group", { name: /^KO daily price chart, 1 year\./ });
+  await chart.waitFor();
+  assert((await sec.locator(".tradingview-widget-container").count()) === 0, "TradingView drawn by default");
+  assert((await sec.locator("canvas").count()) > 0, "nothing drawn");
+  const summary = sec.getByTestId("chart-summary");
+  await until(async () => /Stop \S+ is 10(\.0)?% below the last close\. Target \S+ is 12(\.0)?% above the last close\./.test(await summary.innerText()), async () => `summary: ${await summary.innerText()}`);
+  // The legend (the trades come after the prices; ▲ and ▼ mark buys and sells).
+  const legendLines = async () => (await sec.innerText()).split("\n").map((l) => l.replace(/^[▲▼]\s*/, "").trim());
+  for (const item of ["Day up", "Day down", "Volume", "Your levels", "Buy"]) await until(async () => (await legendLines()).includes(item), `legend: ${item}`);
+  assert(/Simulated daily prices \(demo\)/.test(await sec.innerText()), "the source");
+  // The keyboard crosshair: End is the last stored day; 29 days back is the buy, read out loud.
+  const readout = sec.getByTestId("chart-readout");
+  const readDay = () => readout.locator("time").getAttribute("datetime");
+  await chart.focus();
+  await p.keyboard.press("End");
+  assert((await readDay()) === days.at(-1).time, `End: ${await readDay()}`);
+  for (let k = 0; k < 5; k++) await p.keyboard.press("Shift+ArrowLeft");
+  for (let k = 0; k < 4; k++) await p.keyboard.press("ArrowLeft");
+  await until(async () => (await readDay()) === bought.time, async () => `on ${await readDay()}, the buy was ${bought.time}`);
+  assert((await readout.innerText()).includes("Buy 10 at"), `readout: ${await readout.innerText()}`);
+  await until(async () => (await sec.locator("[aria-live=polite]").innerText()).includes("Buy 10 at"), "the day isn't announced");
+  await p.keyboard.press("Home");
+  // Home: the first stored day on or after the same date a year before the last one.
+  const yearAgo = new Date(`${days.at(-1).time}T00:00:00Z`);
+  yearAgo.setUTCMonth(yearAgo.getUTCMonth() - 12);
+  const firstShown = days.find((d) => d.time >= yearAgo.toISOString().slice(0, 10)).time;
+  assert((await readDay()) === firstShown, `Home: ${await readDay()}, expected ${firstShown}`);
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("price chart: period, style and indicators; the indicators are kept on reload; the figures table follows the period", async () => {
+  const { p, days } = await chartWithPlan();
+  await p.goto(base + "/stock/KO");
+  const sec = p.locator("#price");
+  await sec.getByRole("group", { name: /KO daily price chart, 1 year/ }).waitFor();
+  await sec.getByRole("group", { name: "Period" }).getByRole("button", { name: "1 month" }).click();
+  await sec.getByRole("group", { name: /KO daily price chart, 1 month/ }).waitFor();
+  assert(/^1 month: from /.test(await sec.getByTestId("chart-summary").innerText()), "summary period");
+  await sec.getByRole("group", { name: "Style" }).getByRole("button", { name: "Line" }).click();
+  await sec.getByText("Close", { exact: true }).first().waitFor();
+  await sec.getByTestId("price-studies").click();
+  const menu = p.getByRole("dialog", { name: "Indicators on this chart" });
+  await menu.getByRole("checkbox", { name: "SMA 50" }).check();
+  await menu.getByRole("checkbox", { name: "RSI 14" }).check();
+  await axe(p);
+  await p.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+  assert((await sec.getByTestId("price-studies").innerText()).includes("2"), "the menu shows how many are on");
+  await until(async () => /SMA 50 [\d.,]+ · RSI 14 [\d.,]+/.test(await sec.getByTestId("chart-readout").innerText()), async () => `readout: ${await sec.getByTestId("chart-readout").innerText()}`);
+  // The figures: the period's days, newest first.
+  await sec.getByText("Show the daily figures").click();
+  const table = sec.getByRole("region", { name: /KO: daily prices, 1 month, latest first/ });
+  const rows = table.locator("tbody tr");
+  await rows.first().waitFor();
+  const n = await rows.count();
+  assert(n >= 19 && n <= 23, `${n} rows for a month`);
+  assert((await rows.first().locator("time").getAttribute("datetime")) === days.at(-1).time, "newest first");
+  await p.reload();
+  await sec.getByRole("group", { name: /KO daily price chart/ }).waitFor();
+  assert((await sec.getByRole("group", { name: "Style" }).getByRole("button", { name: "Line" }).getAttribute("aria-pressed")) === "true", "style kept");
+  await sec.getByTestId("price-studies").click();
+  assert(await p.getByRole("dialog", { name: "Indicators on this chart" }).getByRole("checkbox", { name: "RSI 14" }).isChecked(), "indicators kept");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("price chart: TradingView one click away and remembered; when it doesn't load, ours comes back and says why", async () => {
+  const p = await page({ lang: "en" });
+  await tvStandIn(p);
+  await p.goto(base + "/stock/KO");
+  const sec = p.locator("#price");
+  await sec.getByRole("group", { name: /KO daily price chart/ }).waitFor();
+  await openAdvanced(p);
+  await sec.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" });
+  await p.reload();
+  await sec.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" });
+  await sec.getByRole("button", { name: "Back to our chart" }).click();
+  await sec.getByRole("group", { name: /KO daily price chart/ }).waitFor();
+  // Blocked (an ad blocker, a company network): the context aborts tradingview.com.
+  await p.unrouteAll({ behavior: "ignoreErrors" });
+  await openAdvanced(p);
+  await sec.getByRole("status").filter({ hasText: "The TradingView chart didn't load (blocked or offline), so this is our chart." }).waitFor();
+  await sec.getByRole("group", { name: /KO daily price chart/ }).waitFor();
+  assert((await p.evaluate(() => localStorage.getItem("iep.chartengine"))) === '"ours"', "a chart that failed is not remembered");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("price chart: a canvas chart window draws ours and switches to TradingView and back", async () => {
+  const p = await page({ lang: "en" });
+  await tvStandIn(p);
+  await p.goto(base + "/");
+  await p.evaluate(() => localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-ours", name: "Ours", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "chart", x: 0, y: 0, w: 720, h: 520, z: 1, symbol: "KO", link: 1, interval: "D" }] }])));
+  await p.goto(base + "/canvas?c=c-ours");
+  const chart = p.getByRole("group", { name: /KO daily price chart, 1 year/ });
+  await chart.waitFor();
+  const box = await chart.boundingBox();
+  assert(box && box.height >= 200, `chart is ${box?.height}px tall`);
+  assert((await p.getByTestId("studies-menu").count()) === 0, "TradingView's indicator menu without a TradingView window");
+  await p.getByRole("button", { name: "Advanced chart (TradingView)" }).click();
+  await p.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" });
+  await p.getByTestId("studies-menu").waitFor();
+  await p.reload();
+  await p.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" }); // kept with the window
+  await p.getByRole("button", { name: "Back to our chart" }).click();
+  await chart.waitFor();
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("price chart: phones from 320 px, without sideways scroll; touch targets of 44 px", async () => {
+  for (const width of [320, 390]) {
+    const p = await page({ width, height: 800, touch: true, lang: "es" });
+    await p.goto(base + "/stock/KO");
+    const sec = p.locator("#price");
+    await sec.getByRole("group", { name: /^Gráfico de precios diarios de KO/ }).waitFor();
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert(wide <= 0, `${width} px: ${wide} px of sideways scroll`);
+    const small = await sec.locator("button").evaluateAll((bs) => bs.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 44).map((b) => `${b.textContent?.trim()} ${Math.round(b.getBoundingClientRect().height)}px`));
+    assert(small.length === 0, `${width} px, small targets: ${small.join(", ")}`);
+    await p.context().close();
+  }
 });
 
 // ---- Account sync -------------------------------------------------------------------------------

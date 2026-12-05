@@ -18,7 +18,7 @@ import { useSymbolInfo } from "@/lib/symbolsClient";
 import type { Direction } from "@/lib/thesis";
 import { book } from "@/lib/trades";
 import { useTrades } from "@/lib/tradesClient";
-import type { Candle } from "@/lib/types";
+import type { PriceHistory } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 import { IssueNote, Panel, Segmented, Skeleton, SourceNote } from "./ui";
 import { Stat, StatList } from "./ui/stat";
@@ -319,11 +319,11 @@ function WithAtr({ symbol, on, children }: { symbol: string | null; on: boolean;
 }
 
 function AtrFetch({ symbol, children }: { symbol: string; children: (a: AtrState) => React.ReactNode }) {
-  const { state, retry } = useResource<Candle[]>(`/api/history/${encodeURIComponent(symbol)}`, { shared: true });
+  const { state, retry } = useResource<PriceHistory>(`/api/history/${encodeURIComponent(symbol)}`, { shared: true });
   const a = useMemo<AtrState>(() => {
     if (state.status === "loading") return { status: "loading" };
     if (state.status === "error") return { status: "error", node: <IssueNote issue={state.issue} onRetry={retry} /> };
-    const bars = state.data;
+    const bars = state.data.days;
     return { status: "ok", atr: averageTrueRange(bars), date: bars.length ? bars[bars.length - 1].time : null, fetchedAt: state.fetchedAt };
   }, [state, retry]);
   return <>{children(a)}</>;

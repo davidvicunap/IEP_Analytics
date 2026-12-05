@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeDirection, fmtAsOf, fmtPct, fmtSignedPct, rangePosition } from "./format";
+import { changeDirection, fmtAsOf, fmtNum, fmtPct, fmtPrice, fmtSignedPct, rangePosition } from "./format";
 
 describe("fmtAsOf", () => {
   it("shows New York market time whatever the viewer's zone", () => {
@@ -71,5 +71,13 @@ describe("fmtSignedPct", () => {
     expect(fmtSignedPct(0.0004, "en")).toBe("0%");
     expect(fmtSignedPct(0, "en")).toBe("0%");
     expect(fmtSignedPct(-0.0004, "en", 2)).toBe("−0.04%");
+  });
+});
+
+describe("reused formatters", () => {
+  it("keep each locale and option apart", () => {
+    expect([fmtNum(1234.567, "en", 1), fmtNum(1234.567, "en", 2), fmtNum(1234.567, "es", 2), fmtNum(1234.567, "en", 1)]).toEqual(["1,234.6", "1,234.57", "1,234.57", "1,234.6"]);
+    expect(fmtPrice(5, "en")).toBe("$5.00");
+    expect(fmtPrice(5, "en")).toBe(fmtPrice(5, "en"));
   });
 });
