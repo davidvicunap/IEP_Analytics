@@ -1,6 +1,6 @@
 // Server-side: SEC financial statements for a ticker, cached for a day.
 import { unstable_cache } from "next/cache";
-import { secUserAgent } from "./sec";
+import { secFetch } from "./sec";
 import { liveCached, sampleIssue, sampleJson, secDb, secFetchedAt, secMissing, usingSample } from "./secSample";
 import { companyFactsUrl, parseCompanyFacts, type Financials } from "./secFinancials";
 import { getSecurity } from "./securities";
@@ -18,11 +18,7 @@ async function fetchFinancials(cik: number): Promise<Financials & { fetchedAt: s
   if (usingSample()) return { ...parseCompanyFacts(sampleJson(companyFactsUrl(cik))), fetchedAt: secFetchedAt() };
   let res: Response;
   try {
-    res = await fetch(companyFactsUrl(cik), {
-      headers: { "User-Agent": secUserAgent(), Accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(20_000),
-    });
+    res = await secFetch(companyFactsUrl(cik), "application/json", 20_000);
   } catch {
     throw new SecError("upstream");
   }

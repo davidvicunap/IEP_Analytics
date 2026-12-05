@@ -1930,6 +1930,34 @@ await test("stats: the admin funnel counts first-party events (here, the demo's 
   await p.context().close();
 });
 
+await test("error tracking: an uncaught error in the browser reaches /stats as its route's pattern with the ticker and amounts taken out; the endpoint refuses other sites and junk; provider failures have their own table", async () => {
+  const p = await page({ lang: "en" });
+  await p.goto(base + "/stock/MSFT");
+  await p.getByRole("tab", { name: "Overview" }).waitFor();
+  const stamp = Date.now().toString(36).replace(/\d/g, "");
+  const sent = p.waitForResponse((r) => r.url().endsWith("/api/errors") && r.request().method() === "POST");
+  await p.evaluate((word) => setTimeout(() => { throw new TypeError(`Boom ${word} for MSFT at $430.25 from "Microsoft" via https://example.com/x?symbol=MSFT`); }), stamp);
+  const body = (await sent).request().postData();
+  assert(!/MSFT|430|Microsoft|example\.com/.test(body), `the report carried data: ${body}`);
+  assert(JSON.parse(body).route === "/stock/[symbol]", body);
+  // The endpoint takes reports from this site only, and only in the expected shape.
+  const post = (data, headers = {}) => p.context().request.post(base + "/api/errors", { data, headers });
+  assert((await post({ kind: "error", route: "/", message: "x" }, { origin: "https://elsewhere.example" })).status() === 403, "another site's report was taken");
+  assert((await post({ kind: "request", route: "/", message: "x" })).status() === 400, "a browser claimed a server error");
+  assert((await post({ nonsense: true })).status() === 400, "junk was taken");
+  await p.goto(base + "/stats");
+  const box = p.locator("#errors");
+  await box.getByRole("heading", { name: "Errors today" }).waitFor();
+  const row = box.getByTestId("error-row").filter({ hasText: `Boom ${stamp} for <symbol> at <n> from <text> via <url>` });
+  await row.waitFor();
+  await row.getByText("/stock/[symbol]").waitFor();
+  await row.getByText("TypeError:", { exact: false }).waitFor();
+  // The demo calls no provider: the table says so rather than showing nothing.
+  await box.getByText("No failed provider requests today.").waitFor();
+  await axe(p);
+  await p.context().close();
+});
+
 await test("research notebook: an edit from an outdated tab is refused, not silently overwritten", async () => {
   const a = await page({ lang: "en" });
   const b = await a.context().newPage();

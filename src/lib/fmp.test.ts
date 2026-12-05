@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // unstable_cache needs a Next.js server; in unit tests it simply calls through.
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+const failures = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("./errorStore", () => ({ recordProviderFailure: failures }));
 
 import {
   fmpEquityRiskPremium, fmpQuote, fmpQuotes, fmpSearch, fmpTreasury10y,
@@ -98,6 +100,17 @@ describe("fmpQuote", () => {
     await fmpQuote("ZZZZ");
     expect(logs).toEqual([]);
     expect(JSON.parse(String(warn.mock.calls[0][0]))).toMatchObject({ event: "provider_error", kind: "plan_restricted", status: 402 });
+  });
+
+  it("counts each failure by endpoint and kind for /stats; a missing key isn't counted", async () => {
+    failures.mockClear();
+    vi.stubGlobal("fetch", respond(429, "Too Many Requests"));
+    await fmpQuote("ORCL");
+    expect(failures).toHaveBeenCalledWith("fmp", "quote", "rate_limited");
+    failures.mockClear();
+    vi.stubEnv("FMP_API_KEY", "");
+    await fmpQuote("ORCL");
+    expect(failures).not.toHaveBeenCalled();
   });
 
   it("never writes the API key to the logs", async () => {

@@ -8,16 +8,9 @@ import { demoSplitSeed, memorySplits, postgresSplits, recordSplitIfAny } from ".
 import { getSecurity, searchSecurities } from "./securities";
 import * as mock from "./mock";
 import type { Candle, DataIssue, DataSource, Profile, Quote, QuoteEntry, Result, SearchResult } from "./types";
+import { isDemo } from "./demoMode";
 
-/**
- * Simulated prices must never reach real users: demo data is only allowed outside
- * production, or when DEMO_MODE=1 is set explicitly (e.g. a local production build).
- */
-export function demoAllowed(env: Record<string, string | undefined> = process.env): boolean {
-  return env.NODE_ENV !== "production" || env.DEMO_MODE === "1";
-}
-
-export const isDemo = (): boolean => !fmp.hasFmpKey() && demoAllowed();
+export { demoAllowed, isDemo } from "./demoMode";
 
 export const dataSource = (): DataSource => (isDemo() ? "DEMO" : "FMP");
 

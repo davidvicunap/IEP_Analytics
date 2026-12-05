@@ -4,12 +4,15 @@
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtNum } from "@/lib/format";
 import { FUNNEL_STEPS, PATH_STEPS, type Funnel } from "@/lib/funnel";
+import { EXPECTED_FAILURES, type ErrorCount, type FailureCount } from "@/lib/errorReports";
 import type { ProviderUsage } from "@/lib/quota";
 import { EmptyState, Panel, StatusMessage } from "./ui";
 import { DataTable, RowHeader, Td, Th } from "./ui/table";
 import { Stat, StatList } from "./ui/stat";
 
-export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: ProviderUsage | null }) {
+export type ErrorsToday = { failures: FailureCount[]; errors: ErrorCount[] };
+
+export default function StatsView({ data, fmp, errors }: { data: Funnel | null; fmp: ProviderUsage | null; errors: ErrorsToday | null }) {
   const { t, lang } = useI18n();
   const S = t.stats;
   const pct = (a: number, b: number) => (b > 0 ? `${fmtNum((a / b) * 100, lang, 0)}%` : "—");
@@ -20,6 +23,7 @@ export default function StatsView({ data, fmp }: { data: Funnel | null; fmp: Pro
         <p className="mt-1 text-body text-muted-foreground">{S.intro}</p>
       </div>
       <Usage fmp={fmp} />
+      <Errors today={errors} />
       {!data ? (
         <StatusMessage tone="warn">{S.unavailable}</StatusMessage>
       ) : data.people === 0 ? (
@@ -125,6 +129,82 @@ function Usage({ fmp }: { fmp: ProviderUsage | null }) {
             </DataTable>
           )}
           <p className="mt-2 text-xs text-muted-foreground">{U.note}</p>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function Errors({ today }: { today: ErrorsToday | null }) {
+  const { t, lang } = useI18n();
+  const E = t.stats.errors;
+  return (
+    <Panel title={E.title} id="errors">
+      {!today ? (
+        <p className="text-sm text-muted-foreground">{E.unavailable}</p>
+      ) : (
+        <>
+          <h3 className="text-sm font-semibold">{E.failures}</h3>
+          {today.failures.length === 0 ? (
+            <p className="mt-1 text-sm text-muted-foreground">{E.noFailures}</p>
+          ) : (
+            <DataTable label={E.failures} bleed="none" density="compact" className="mt-2">
+              <thead>
+                <tr>
+                  <Th>{E.provider}</Th>
+                  <Th>{E.endpoint}</Th>
+                  <Th>{E.kind}</Th>
+                  <Th num>{E.count}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {today.failures.map((f) => (
+                  <tr key={`${f.provider}|${f.endpoint}|${f.kind}`} data-testid="failure-row">
+                    <RowHeader>{f.provider === "fmp" ? "FMP" : "SEC"}</RowHeader>
+                    <Td className="font-mono">{f.endpoint}</Td>
+                    <Td className="font-mono">
+                      {f.kind}
+                      {EXPECTED_FAILURES.has(f.kind) && <span className="ml-1.5 font-sans text-muted-foreground">({E.expected})</span>}
+                    </Td>
+                    <Td num>{fmtNum(f.count, lang, 0)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          )}
+          <h3 className="mt-5 text-sm font-semibold">{E.app}</h3>
+          {today.errors.length === 0 ? (
+            <p className="mt-1 text-sm text-muted-foreground">{E.noErrors}</p>
+          ) : (
+            <DataTable label={E.app} bleed="none" density="compact" className="mt-2">
+              <thead>
+                <tr>
+                  <Th>{E.where}</Th>
+                  <Th>{E.what}</Th>
+                  <Th num>{E.count}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {today.errors.map((e) => (
+                  <tr key={JSON.stringify(e)} data-testid="error-row">
+                    <RowHeader className="font-normal">
+                      <span className="block font-medium">{E.sides[e.side]}</span>
+                      <span className="block font-mono text-xs">{e.route}</span>
+                      <span className="block text-xs text-muted-foreground">{E.kinds[e.kind]}</span>
+                    </RowHeader>
+                    <Td className="whitespace-normal">
+                      <span className="block">
+                        {e.name}: {e.message}
+                      </span>
+                      {e.frame && <span className="block break-all font-mono text-xs text-muted-foreground">{e.frame}</span>}
+                    </Td>
+                    <Td num>{fmtNum(e.count, lang, 0)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">{E.note}</p>
         </>
       )}
     </Panel>

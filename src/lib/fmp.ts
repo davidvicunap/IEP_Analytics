@@ -6,6 +6,7 @@
 import type { FmpEarningsRow } from "./earnings";
 import { unstable_cache } from "next/cache";
 import { REMEMBER, currentQuoteTtl, isPaused, pause, rememberIssue, rememberKey, rememberedIssue } from "./fmpGuard";
+import { recordProviderFailure } from "./errorStore";
 import { recordProviderCall } from "./quota";
 import type {
   Candle,
@@ -70,19 +71,21 @@ export interface Fetched {
 /** Answers that are expected and handled (shown as "not in the data plan" / "not found"): not errors. */
 const EXPECTED = new Set(["plan_restricted", "not_found"]);
 
-function logged(err: ProviderError, endpoint: string): ProviderError {
+async function failed(err: ProviderError, endpoint: string): Promise<ProviderError> {
   // The request URL is never logged: it carries the API key. Expected answers are warnings, so
-  // real failures (upstream, unauthorized, rate limited) stand out in the error log.
+  // real failures (upstream, unauthorized, rate limited) stand out in the error log; all are
+  // counted by endpoint for /stats (a missing key isn't a failure of FMP's).
   const line = JSON.stringify({ event: "provider_error", provider: "fmp", endpoint, kind: err.kind, status: err.status ?? null });
   if (EXPECTED.has(err.kind)) console.warn(line);
   else console.error(line);
+  if (err.kind !== "not_configured") await recordProviderFailure("fmp", endpoint, err.kind);
   return err;
 }
 
 /** One uncached request to FMP. Throws ProviderError on any failure. */
 export async function fetchFmp(path: string, params: Record<string, string>): Promise<Fetched> {
   const key = process.env.FMP_API_KEY;
-  if (!key) throw logged(new ProviderError("not_configured"), path);
+  if (!key) throw await failed(new ProviderError("not_configured"), path);
   const qs = new URLSearchParams({ ...params, apikey: key });
   await recordProviderCall("fmp", path); // counts real upstream calls only (cache hits never get here)
 
@@ -90,17 +93,17 @@ export async function fetchFmp(path: string, params: Record<string, string>): Pr
   try {
     res = await fetch(`${BASE}/${path}?${qs}`, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
-    throw logged(new ProviderError("upstream"), path);
+    throw await failed(new ProviderError("upstream"), path);
   }
 
   const text = await res.text();
-  if (!res.ok) throw logged(new ProviderError(kindFromStatus(res.status, text), res.status), path);
+  if (!res.ok) throw await failed(new ProviderError(kindFromStatus(res.status, text), res.status), path);
 
   let body: unknown;
   try {
     body = JSON.parse(text);
   } catch {
-    throw logged(new ProviderError("upstream", res.status), path);
+    throw await failed(new ProviderError("upstream", res.status), path);
   }
 
   const fetchedAt = new Date().toISOString();
@@ -109,9 +112,9 @@ export async function fetchFmp(path: string, params: Record<string, string>): Pr
     const obj = body as Json;
     if (Array.isArray(obj.historical)) return { rows: obj.historical as Json[], fetchedAt };
     const message = obj["Error Message"] ?? obj.error ?? obj.message;
-    if (typeof message === "string") throw logged(new ProviderError(kindFromMessage(message), res.status), path);
+    if (typeof message === "string") throw await failed(new ProviderError(kindFromMessage(message), res.status), path);
   }
-  throw logged(new ProviderError("upstream", res.status), path);
+  throw await failed(new ProviderError("upstream", res.status), path);
 }
 
 /** A cached answer: data, or an issue that won't change soon (see fmpGuard.REMEMBER). */

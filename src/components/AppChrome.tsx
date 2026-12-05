@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { installErrorReporting } from "@/lib/errorClient";
 import { startSync } from "@/lib/prefsSync";
 import { trackArrival } from "@/lib/track";
 import { useI18n } from "@/lib/i18n";
@@ -22,6 +23,8 @@ export default function AppChrome({ demo, sampleAt = null, children }: { demo: b
       trackArrival();
     }
   }, [gate]);
+  // Uncaught errors are counted (scrubbed) for /stats, on every page.
+  useEffect(() => installErrorReporting(), []);
   if (pathname === "/beta" || pathname.startsWith("/beta/")) return <>{children}</>;
   const skip = (
     <a

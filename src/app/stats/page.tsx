@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import StatsView from "@/components/StatsView";
 import { Skeleton } from "@/components/ui";
 import { isDemo } from "@/lib/data";
+import { errorStore } from "@/lib/errorStore";
 import { eventStore } from "@/lib/eventStore";
 import { funnel, type Funnel } from "@/lib/funnel";
 import { DeepI18n } from "@/lib/i18n";
@@ -27,10 +28,13 @@ export default async function StatsPage() {
   let data: Funnel | null = null;
   if (store) data = funnel(await store.since(new Date(Date.now() - 90 * 86_400_000)), new Date());
   const fmp = await providerUsageToday("fmp");
+  const errors = await errorStore()
+    ?.today()
+    .catch(() => null);
   return (
     <Suspense fallback={<Skeleton className="mx-auto h-96 max-w-3xl rounded-lg" />}>
       <DeepI18n>
-        <StatsView data={data} fmp={fmp} />
+        <StatsView data={data} fmp={fmp} errors={errors ?? null} />
       </DeepI18n>
     </Suspense>
   );
