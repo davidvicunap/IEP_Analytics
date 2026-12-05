@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeDirection, fmtAsOf, fmtNum, fmtPct, fmtPrice, fmtSignedPct, rangePosition } from "./format";
+import { changeDirection, fmtAsOf, fmtNum, fmtPct, fmtPrice, fmtSignedPct, rangePosition, titleCase } from "./format";
 
 describe("fmtAsOf", () => {
   it("shows New York market time whatever the viewer's zone", () => {
@@ -79,5 +79,13 @@ describe("reused formatters", () => {
     expect([fmtNum(1234.567, "en", 1), fmtNum(1234.567, "en", 2), fmtNum(1234.567, "es", 2), fmtNum(1234.567, "en", 1)]).toEqual(["1,234.6", "1,234.57", "1,234.57", "1,234.6"]);
     expect(fmtPrice(5, "en")).toBe("$5.00");
     expect(fmtPrice(5, "en")).toBe(fmtPrice(5, "en"));
+  });
+});
+
+describe("titleCase", () => {
+  it("SEC names filed in capitals read as names", () => {
+    expect(titleCase("SERVICES-PREPACKAGED SOFTWARE")).toBe("Services-Prepackaged Software");
+    expect(titleCase("BOTTLED & CANNED SOFT DRINKS & CARBONATED WATERS")).toBe("Bottled & Canned Soft Drinks & Carbonated Waters");
+    expect([titleCase(null), titleCase(undefined), titleCase("")]).toEqual(["", "", ""]);
   });
 });

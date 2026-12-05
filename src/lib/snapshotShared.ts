@@ -13,6 +13,8 @@ export type FilingRef = Pick<Filing, "accn" | "form" | "filed" | "reportDate" | 
 export interface SnapshotPayload {
   symbol: string;
   cik: number;
+  /** The SEC's industry for the company (its SIC description, in capitals as filed); null when the SEC gives none. Missing in summaries cached before it was added. */
+  industry?: string | null;
   filings: Part<{
     /** The newest periodic report (a holding's "report filed" reason). */
     report: FilingRef | null;

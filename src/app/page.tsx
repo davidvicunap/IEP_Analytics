@@ -4,11 +4,12 @@ import Companies from "@/components/home/Companies";
 import ResearchHub from "@/components/home/ResearchHub";
 import { NOTES_URL, TRADES_URL } from "@/lib/apiUrls";
 import { hubSymbols } from "@/lib/companies";
+import { BENCHMARKS } from "@/lib/dashboard";
 import { followedFromCookie, pushWasOn, reservedAlertsHeight } from "@/lib/hubCookies";
 import { hubQuotes, hubSeeds } from "@/lib/hubSeed";
 import type { ResearchNote } from "@/lib/research";
 import { QuoteSeedProvider, SeedProvider } from "@/lib/seed";
-import type { Trade } from "@/lib/trades";
+import { book, type Trade } from "@/lib/trades";
 
 /**
  * Home: your research (theses with your holdings, and canvases). The server reads your
@@ -25,6 +26,8 @@ export default async function Home() {
   const trades = seeds[TRADES_URL]?.ok ? (seeds[TRADES_URL].data as Trade[]) : [];
   // Prices only when the server knows the whole list (notebooks read, followed list known).
   const symbols = notes && followed !== null ? hubSymbols({ notes, trades, followed }) : [];
+  // With holdings, the summary sets them against SPY and QQQ: their prices come in the same read.
+  const priced = symbols.length > 0 && book(trades).open.length > 0 ? [...new Set([...symbols, ...BENCHMARKS])] : symbols;
   const companies = <Companies initialFollowed={followed} />;
   return (
     <SeedProvider seeds={seeds}>
@@ -32,7 +35,7 @@ export default async function Home() {
         companies={
           symbols.length > 0 ? (
             <Suspense fallback={companies}>
-              <PricedCompanies symbols={symbols} followed={followed} />
+              <PricedCompanies symbols={priced} followed={followed} />
             </Suspense>
           ) : (
             companies

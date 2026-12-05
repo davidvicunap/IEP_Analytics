@@ -1508,7 +1508,9 @@ await test("holdings on the hub: each held stock is a row, a split restated, a r
   await list.getByTestId("holding-OLDCO").getByText("Now trades as NEWCO.").waitFor();
   await list.getByTestId("holding-KO").getByText(/No exit set/).waitFor();
   await list.getByTestId("company-KO").getByText("No thesis yet").waitFor();
-  await p.getByTestId("holdings-total").getByText(/You hold 4 positions worth/).waitFor();
+  // The summary over all four (the demo still prices the delisted one), with the split's shares.
+  await p.getByTestId("portfolio").getByTestId("portfolio-result").waitFor();
+  assert((await p.getByTestId("portfolio").getByTestId("allocation").locator("li").count()) === 4, "four slices");
   assert((await p.getByText("To log what you own of a stock", { exact: false }).count()) === 0, "the how-to shows only with no holdings");
   await axe(p);
   // The renamed ticker: its row opens the research tab, where one tap moves the notebook, alerts and trades.
@@ -1518,6 +1520,71 @@ await test("holdings on the hub: each held stock is a row, a split restated, a r
   await p.waitForURL(/\/stock\/NEWCO\?tab=research/);
   const symbols = await p.evaluate(async () => (await (await fetch("/api/trades")).json()).data.map((t) => t.symbol));
   assert(symbols.includes("NEWCO") && !symbols.includes("OLDCO"), `trades moved: ${symbols}`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("portfolio summary on the hub: value, the day's move, the result since the first trade and the same money in SPY and QQQ, worked out again here from the same prices; allocation by position and by SEC industry, with its table; phones from 320 px", async () => {
+  const p = await page({ lang: "en", watchlist: [], user: "portfolio-summary", secSample: true });
+  await p.goto(base + "/");
+  await p.evaluate(async () => {
+    const all = await (await fetch("/api/trades")).json();
+    for (const t of [...all.data].reverse()) await fetch(`/api/trades/${t.id}`, { method: "DELETE" });
+  });
+  await p.reload();
+  await p.getByRole("heading", { name: "Your companies" }).waitFor();
+  // No holdings: no summary, the companies list as before.
+  assert((await p.getByTestId("portfolio").count()) === 0, "no summary without holdings");
+  const trades = [
+    { symbol: "KO", side: "buy", date: "2025-03-03", shares: 40, price: 62, fees: 1 },
+    { symbol: "MSFT", side: "buy", date: "2025-04-07", shares: 6, price: 380, fees: 1 },
+    { symbol: "JPM", side: "buy", date: "2025-06-02", shares: 8, price: 250, fees: 1 },
+    { symbol: "KO", side: "sell", date: "2025-09-15", shares: 10, price: 68, fees: 1 },
+  ];
+  await p.evaluate(async (list) => {
+    for (const t of list) await fetch("/api/trades", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(t) });
+  }, trades);
+  await p.reload();
+  const box = p.getByTestId("portfolio");
+  await box.getByTestId("bench-QQQ").waitFor();
+  // The same prices the page reads, and the funds' daily closes.
+  const data = await p.evaluate(async () => {
+    const q = await (await fetch("/api/quotes?symbols=KO,MSFT,JPM,SPY,QQQ")).json();
+    const h = async (s) => (await (await fetch(`/api/history/${s}`)).json()).data.days;
+    return { quotes: Object.fromEntries(q.quotes.map((x) => [x.symbol, x])), SPY: await h("SPY"), QQQ: await h("QQQ") };
+  });
+  const usd = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}US$ ${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const held = { KO: 30, MSFT: 6, JPM: 8 };
+  const value = Object.entries(held).reduce((s, [k, n]) => s + n * data.quotes[k].price, 0);
+  const invested = 40 * 62 + 1 + 6 * 380 + 1 + 8 * 250 + 1;
+  const withdrawn = 10 * 68 - 1;
+  assert((await box.getByTestId("portfolio-value").innerText()) === usd(value).replace("+", ""), `value ${await box.getByTestId("portfolio-value").innerText()} vs ${usd(value)}`);
+  assert((await box.getByTestId("portfolio-result").innerText()) === usd(value + withdrawn - invested), `result ${await box.getByTestId("portfolio-result").innerText()} vs ${usd(value + withdrawn - invested)}`);
+  // Same money: each trade's dollars in or out of the fund at that day's close (or the last before it).
+  for (const b of ["SPY", "QQQ"]) {
+    const close = (d) => data[b].filter((c) => c.time <= d).at(-1).close;
+    let units = 0;
+    for (const t of trades) units += (t.side === "buy" ? t.shares * t.price + t.fees : -(t.shares * t.price - t.fees)) / close(t.date);
+    const expected = units * data.quotes[b].price + withdrawn - invested;
+    const shown = await box.getByTestId(`bench-${b}`).innerText();
+    assert(shown === usd(expected), `${b}: ${shown} vs ${usd(expected)}`);
+  }
+  await box.getByText(/^Prices from simulated data \(demo\); SPY and QQQ at their daily closes on the days you traded;/).waitFor();
+  // Allocation: by position, the largest named; by industry from the SEC sample.
+  const top = Object.entries(held).map(([k, n]) => [k, n * data.quotes[k].price]).sort((a, b) => b[1] - a[1])[0];
+  await box.getByTestId("largest").getByText(new RegExp(`^Largest position: ${top[0]}, `)).waitFor();
+  assert((await box.getByTestId("allocation").locator("li").count()) === 3, "three slices");
+  await box.getByRole("button", { name: "Industry", exact: true }).click();
+  await box.getByTestId("allocation").getByText("Beverages").waitFor();
+  await box.getByTestId("allocation").getByText("Services-Prepackaged Software").waitFor();
+  await box.getByText("Show the data as a table").click();
+  await box.getByRole("region", { name: "Allocation" }).getByRole("rowheader", { name: "National Commercial Banks" }).waitFor();
+  await axe(p);
+  // Phones: nothing wider than the screen.
+  await p.setViewportSize({ width: 320, height: 800 });
+  await p.waitForTimeout(300);
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `scrolls sideways by ${over}px at 320`);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });

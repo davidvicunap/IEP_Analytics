@@ -7,7 +7,9 @@ export type QuantReason =
   | "length_mismatch" // paired series of different lengths
   | "zero_variance" // the series doesn't move, so a ratio by its spread has no meaning
   | "no_downside" // no returns below the target: the downside deviation is 0
-  | "invalid_input"; // a value outside the domain (a negative price, a probability above 1, NaN…)
+  | "invalid_input" // a value outside the domain (a negative price, a probability above 1, NaN…)
+  | "missing_price" // a date with no price to value it at (before the stored history)
+  | "overdrawn"; // a sale takes out more than the comparison holds, so it can't follow you
 
 export type Q<T> = { ok: true; value: T } | { ok: false; reason: QuantReason };
 

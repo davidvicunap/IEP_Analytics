@@ -93,3 +93,6 @@ export function rangePosition(low: number, high: number, price: number): number 
   if (!(high > low)) return 50;
   return Math.min(100, Math.max(0, ((price - low) / (high - low)) * 100));
 }
+
+/** An SEC name filed in capitals ("SERVICES-PREPACKAGED SOFTWARE") as "Services-Prepackaged Software"; "" for none. */
+export const titleCase = (s: string | null | undefined): string => (s ? s.toLowerCase().replace(/(^|[\s&/-])([a-z])/g, (_, p, c) => p + c.toUpperCase()) : "");

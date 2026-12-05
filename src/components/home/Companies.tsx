@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtDate, fmtNum, fmtPrice } from "@/lib/format";
 import type { CanvasDoc } from "@/lib/canvas";
 import { symbolsOf, useCanvasesByDate } from "@/lib/canvasClient";
 import { companyRows, nextEvent, type NextEvent } from "@/lib/companies";
+import { BENCHMARKS } from "@/lib/dashboard";
 import { fmtMoney } from "@/lib/money";
-import { holdingLight, holdingReasons, totals, type Light, type Reason } from "@/lib/portfolio";
+import { holdingLight, holdingReasons, type Light, type Reason } from "@/lib/portfolio";
 import { upside } from "@/lib/research";
 import { useNotes, useTheses } from "@/lib/researchClient";
 import { useSnapshots } from "@/lib/snapshotClient";
@@ -23,6 +24,7 @@ import SyncNote from "../SyncNote";
 import { signedPct } from "../research/ResearchPanel";
 import { StatusBadge } from "../research/Thesis";
 import FairValueEdit from "./FairValueEdit";
+import PortfolioSummary from "./PortfolioSummary";
 import { Change, IssueNote, Provenance, Skeleton, StatusMessage } from "../ui";
 
 type Lang = "es" | "en";
@@ -47,7 +49,8 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
   const tradesRes = useTrades();
   const trades = tradesRes.state.status === "ok" ? tradesRes.state.data : tradesRes.state.status === "loading" ? (tradesRes.state.previous?.data ?? null) : null;
   const info = useSymbolInfo(useMemo(() => [...new Set((trades ?? []).map((x) => x.symbol))], [trades]));
-  const open = useMemo(() => positions(book(trades ?? [], info.splits).open), [trades, info.splits]);
+  const ledger = useMemo(() => book(trades ?? [], info.splits), [trades, info.splits]);
+  const open = useMemo(() => positions(ledger.open), [ledger]);
   const held = open.map((p) => p.symbol);
 
   const local = useWatchlist().list;
@@ -61,13 +64,19 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
   const rows = useMemo(() => companyRows({ notes: (notes ?? []).map((n) => n.symbol), held, followed }), [notes, held, followed]);
   const symbols = useMemo(() => rows.map((r) => r.symbol), [rows]);
   const ready = !!notes && (!!trades || tradesRes.state.status === "error") && (hydrated || initialFollowed !== null);
-  const q = useQuotes(symbols, { enabled: ready && symbols.length > 0 });
+  // With holdings, SPY and QQQ are priced in the same request, for the summary's comparison.
+  const priced = useMemo(() => (open.length > 0 ? [...new Set([...symbols, ...BENCHMARKS])] : symbols), [symbols, open.length]);
+  const q = useQuotes(priced, { enabled: ready && symbols.length > 0 });
   const price = (s: string) => q.items.find((i) => i.symbol === s)?.quote?.price ?? null;
   const theses = useTheses();
   const statusOf = (s: string) => (theses.state.status === "ok" ? theses.state.data.items.find((i) => i.symbol === s)?.status : undefined);
   const unseenAlerts = (s: string) => (theses.state.status === "ok" ? (theses.state.data.items.find((i) => i.symbol === s)?.alerts.filter((a) => !a.dismissedAt).length ?? 0) : 0);
   const snaps = useSnapshots(symbols, ready);
-  const quoteOf = (s: string) => q.items.find((i) => i.symbol === s)?.quote ?? null;
+  const quoteOf = useCallback((s: string) => q.items.find((i) => i.symbol === s)?.quote ?? null, [q.items]);
+  const industryOf = (s: string) => {
+    const snap = snaps.state[s];
+    return !snap || snap.status === "loading" ? undefined : snap.status === "ok" ? (snap.data.industry ?? null) : null;
+  };
   const [today] = useState(localToday);
 
   if (notesRes.state.status === "error") return <IssueNote issue={notesRes.state.issue} onRetry={notesRes.retry} className="mt-3" />;
@@ -113,27 +122,23 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
       today,
     });
   };
-  const sum = totals(open.map((p) => ({ position: p, price: price(p.symbol) })));
-  const pricedCost = sum.cost - open.filter((p) => price(p.symbol) === null).reduce((s, p) => s + p.cost, 0);
   const asOf = q.items.map((i) => i.fetchedAt).filter((x): x is string => !!x).sort().at(-1);
-  const missing = q.loading ? 0 : q.items.filter((i) => !i.quote && i.error).length;
+  const missing = q.loading ? 0 : q.items.filter((i) => symbols.includes(i.symbol) && !i.quote && i.error).length;
 
   return (
     <>
       {open.length > 0 && (
-        <p className="num mt-2 text-sm" data-testid="holdings-total">
-          {q.loading ? (
-            <span className="text-muted-foreground">{t.ux.loading}</span>
-          ) : (
-            <>
-              {fill(open.length === 1 ? H.heldOne : H.held, { n: open.length, v: fmtMoney(sum.value, "USD", lang) })}{" "}
-              <span className={sum.gain > 0 ? "text-up" : sum.gain < 0 ? "text-down" : "text-muted-foreground"}>
-                {signedUsd(sum.gain, lang)} ({pricedCost > 0 ? signedPct(sum.gain / pricedCost, lang) : "—"})
-              </span>
-              {sum.unpriced > 0 && <span className="text-muted-foreground"> · {fill(t.portfolio.unpriced, { n: sum.unpriced })}</span>}
-            </>
-          )}
-        </p>
+        <PortfolioSummary
+          lots={ledger.open}
+          trades={trades ?? []}
+          oversold={ledger.oversold.length > 0}
+          quoteOf={quoteOf}
+          industryOf={industryOf}
+          loading={q.loading}
+          source={q.source}
+          asOf={asOf}
+          today={today}
+        />
       )}
       {tradesRes.state.status === "error" && <IssueNote issue={tradesRes.state.issue} onRetry={tradesRes.retry} className="mt-2" />}
       {/* Column names once, above the list; each value also carries its name for screen readers. */}

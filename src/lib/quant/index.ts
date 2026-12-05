@@ -9,3 +9,4 @@ export * from "./risk";
 export * from "./options";
 export * from "./sizing";
 export * from "./indicators";
+export * from "./benchmark";

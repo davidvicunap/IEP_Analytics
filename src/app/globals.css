@@ -121,6 +121,8 @@
   --chart-reference: var(--graphite-700);
   --chart-band: var(--graphite-500);
   --chart-negative: var(--down);
+  /* What's folded into one "other" slice once the categorical series run out: a neutral, 3:1 on the page. */
+  --chart-other: var(--graphite-500);
   /* The data point at the end of the logo's line. */
   --brand-dot: var(--sky-500);
 
@@ -176,6 +178,7 @@
   --chart-reference: var(--graphite-200);
   --chart-band: var(--graphite-500);
   --chart-negative: var(--down);
+  --chart-other: var(--graphite-500);
   --brand-dot: var(--sky-600);
   --elev-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
   color-scheme: dark;

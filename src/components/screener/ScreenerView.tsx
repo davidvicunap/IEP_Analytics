@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { fill, useI18n } from "@/lib/i18n";
-import { fmtAsOf, fmtBig, fmtNum } from "@/lib/format";
+import { fmtAsOf, fmtBig, fmtNum, titleCase } from "@/lib/format";
 import { shown } from "@/lib/resource";
 import {
   DIVISIONS,
@@ -39,7 +39,6 @@ function fmtRatio(k: ScreenRatio, v: number | null, lang: Lang) {
   if (v === null) return "—";
   return isPercent(k) ? `${v < 0 ? "−" : ""}${fmtNum(Math.abs(v) * 100, lang, 1)}%` : `${fmtNum(v, lang, 2)}x`;
 }
-const titleCase = (s: string | null) => (s ? s.toLowerCase().replace(/(^|[\s&/-])([a-z])/g, (_, p, c) => p + c.toUpperCase()) : "");
 /** SEC names come in capitals for many companies ("COCA COLA CO"); those read better in title case. */
 const companyName = (s: string) => (/[a-z]/.test(s) ? s : titleCase(s));
 
