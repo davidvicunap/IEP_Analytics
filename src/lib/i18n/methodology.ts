@@ -59,6 +59,7 @@ const es: MethodologyText = {
         "Si FMP no puede dar un precio (límite diario, acción fuera del plan), la ficha se abre igual y muestra, en este orden: el último precio guardado, el último cierre diario o «sin precio», siempre diciendo cuál es y por qué.",
         "Cuando FMP responde que se alcanzó el límite, la app deja de preguntar 10 minutos. Una acción fuera del plan se recuerda 24 horas y un símbolo inexistente 6 horas, para no gastar consultas repitiendo la misma pregunta.",
         "Las líneas de 3 meses de tus empresas salen de los cierres diarios guardados: no gastan consultas, porque la actualización después del cierre renueva cada día las acciones que usas. Una acción que nunca se guardó se pide la primera vez (como mucho 4 por visita) y las demás muestran «—» hasta esa actualización.",
+        "Los mayores movimientos de todo el mercado (las acciones que más suben y más bajan según FMP) solo se piden al abrirlos y se guardan una hora: como mucho 2 consultas por hora. En el modo demo no se muestran, porque necesitan precios reales.",
       ],
     },
     {
@@ -153,6 +154,7 @@ const es: MethodologyText = {
       title: "Próximos resultados",
       body: [
         "Próximos resultados: la fecha que lista FMP (puede ser provisional hasta que la empresa la anuncie). Si FMP no puede responder, se estima con la SEC: 52 semanas después de la publicación de resultados (8-K, apartado 2.02) del mismo trimestre del año anterior, y se indica como estimación.",
+        "En la página de inicio, «Hoy» muestra tus empresas con resultados en los próximos 14 días. La fecha de FMP solo se pide para las que la SEC sitúa a 21 días o menos (una consulta al día por empresa, la misma que usa su ficha); si FMP no la da, se muestra la estimación de la SEC, indicada como tal.",
       ],
     },
     {
@@ -324,6 +326,7 @@ const en: MethodologyText = {
         "If FMP can't give a price (daily limit, stock not in the plan), the page still opens and shows, in this order: the last saved price, the last daily close or “no price”, always saying which one and why.",
         "When FMP answers that the limit is reached, the app stops asking for 10 minutes. A stock outside the plan is remembered for 24 hours and an unknown symbol for 6 hours, so calls aren't spent asking the same question again.",
         "The 3-month lines next to your companies come from the stored daily closes: they spend no calls, because the after-close refresh renews the stocks you use every day. A stock never stored is fetched the first time (at most 4 per visit) and the others show “—” until that refresh.",
+        "The whole market's biggest moves (the stocks up and down most, from FMP) are asked for only when you open them and kept for an hour: at most 2 calls an hour. Demo mode doesn't show them, because they need real prices.",
       ],
     },
     {
@@ -418,6 +421,7 @@ const en: MethodologyText = {
       title: "Next results",
       body: [
         "Next results: the date FMP lists (it may be provisional until the company announces it). If FMP can't answer, it's estimated from the SEC: 52 weeks after last year's results release (8-K, item 2.02) for the same quarter, and labelled as an estimate.",
+        "On the home page, “Today” lists your companies with results in the next 14 days. FMP's date is asked only for those the SEC places 21 days away or less (one call a day per company, the same one its stock page uses); when FMP doesn't give it, the SEC estimate is shown, labelled as such.",
       ],
     },
     {

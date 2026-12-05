@@ -430,7 +430,7 @@ const many = Array.from({ length: 45 }, (_, i) => `W${String.fromCharCode(65 + (
 /** The hub with nothing but the followed list: a user of its own, with no notebooks or trades. */
 const hubWithFollowed = (opts) => page({ ...opts, user: newUser() });
 
-await test("your companies: 45 followed stocks are all listed and priced, in quote pages of at most 30", async () => {
+await test("your companies: 45 followed stocks are all listed and priced, with SPY and QQQ for the day's market, in quote pages of at most 30", async () => {
   const p = await hubWithFollowed({ watchlist: many });
   const sizes = [];
   p.on("request", (r) => {
@@ -440,7 +440,7 @@ await test("your companies: 45 followed stocks are all listed and priced, in quo
   await p.goto(base + "/");
   await p.waitForFunction(() => document.querySelectorAll("[data-testid^='company-']").length === 45);
   await p.waitForFunction(() => [...document.querySelectorAll("[data-testid^='company-']")].every((li) => li.textContent.includes("$")));
-  assert(sizes.every((n) => n <= 30) && sizes.reduce((a, b) => a + b, 0) === 45, `pages ${sizes}`);
+  assert(sizes.every((n) => n <= 30) && sizes.reduce((a, b) => a + b, 0) === 47, `pages ${sizes}`);
   await p.getByTestId("company-WA").getByText("Siguiendo").waitFor();
   await p.context().close();
 });
@@ -530,6 +530,79 @@ await test("your companies: each row says the next thing to know (a new filing, 
   // One request for the whole list: no row asked for twice.
   assert(asked.length === new Set(asked).size && asked.length === 3, `summaries asked: ${asked.join(",")}`);
   await axe(p);
+  await p.context().close();
+});
+
+await test("today on the hub: SPY and QQQ, your companies by the day's move from the same prices, results due in 14 days (FMP's date over the SEC estimate), the whole market only when asked; phones from 320 px", async () => {
+  const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO", "JPM"], lang: "en" });
+  const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const at = new Date().toISOString();
+  // SEC estimates: KO in 5 days (FMP lists it in 3), MSFT in 10 (FMP can't say), ORCL in 40 (too far to ask), JPM's summary failed.
+  const next = { KO: day(5), MSFT: day(10), ORCL: day(40) };
+  await p.route(/\/api\/sec\/snapshots\?/, (r) => {
+    const symbols = new URL(r.request().url()).searchParams.get("s").split(",");
+    const item = (s) =>
+      s === "JPM"
+        ? { ok: false, error: "upstream" }
+        : { ok: true, data: { symbol: s, cik: 1, filings: { ok: true, data: { report: null, recent: [], nextResults: { date: next[s], basedOn: day(-360) } } } }, fetchedAt: at };
+    return r.fulfill(json({ ok: true, data: { items: Object.fromEntries(symbols.map((s) => [s, item(s)])) }, fetchedAt: at }));
+  });
+  const earnings = [];
+  await p.route(/\/api\/earnings\//, (r) => {
+    const s = decodeURIComponent(new URL(r.request().url()).pathname.split("/").pop());
+    earnings.push(s);
+    if (s === "KO") return r.fulfill(json({ ok: true, data: { symbol: s, next: { kind: "listed", date: day(3), epsEstimate: null, revenueEstimate: null }, fmpIssue: null }, fetchedAt: at }));
+    return r.fulfill(json({ ok: true, data: { symbol: s, next: { kind: "unknown" }, fmpIssue: "rate_limited" }, fetchedAt: at }));
+  });
+  let movers = json({ ok: false, error: "plan_restricted" }, 403);
+  const asked = { quotes: 0, movers: 0 };
+  p.on("request", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path === "/api/quotes") asked.quotes++;
+    if (path === "/api/movers") asked.movers++;
+  });
+  await p.route(/\/api\/movers/, (r) => r.fulfill(movers));
+  await p.goto(base + "/");
+  const box = p.getByTestId("today");
+  await box.getByTestId("movers").waitFor();
+  const before = { ...asked };
+  // The same prices the list shows: SPY and QQQ's day, then the companies by the size of their move.
+  const quotes = await p.evaluate(async () => Object.fromEntries((await (await fetch("/api/quotes?symbols=ORCL,MSFT,KO,JPM,SPY,QQQ")).json()).quotes.map((q) => [q.symbol, q])));
+  const pct = (v) => (Math.round(v * 100) === 0 ? "0.00%" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}%`);
+  const line = await box.getByTestId("market-line").innerText();
+  for (const b of ["SPY", "QQQ"]) assert(line.includes(b) && line.includes(pct(quotes[b].changePercent)), `market line: ${line}`);
+  const order = ["ORCL", "MSFT", "KO", "JPM"].sort((a, b) => Math.abs(quotes[b].changePercent) - Math.abs(quotes[a].changePercent) || a.localeCompare(b));
+  const shown = await box.getByTestId("movers").locator("li").allInnerTexts();
+  assert(shown.map((t) => t.split(/\s/)[0]).join() === order.join(), `movers ${shown.map((t) => t.split(/\s/)[0])} vs ${order}`);
+  for (const [i, s] of order.entries()) assert(shown[i].includes(pct(quotes[s].changePercent)), `${s}: ${shown[i]}`);
+  // Results: FMP's date for KO, the SEC estimate for MSFT, sooner first; ORCL too far, JPM unknown.
+  const results = box.getByTestId("results");
+  await results.getByText("on FMP's calendar").waitFor();
+  const rows = await results.locator("li").allInnerTexts();
+  assert(rows.length === 2 && rows[0].startsWith("KO") && rows[0].includes("in 3 days") && rows[1].startsWith("MSFT") && rows[1].includes("in 10 days") && rows[1].includes("estimated from last year (SEC)"), `results: ${rows.join(" | ")}`);
+  assert(earnings.sort().join() === "KO,MSFT", `earnings asked: ${earnings.join(",")}`);
+  // Nothing asked twice: the list and Today read the same quotes; the whole market waits for the button.
+  assert(before.quotes <= 1 && before.movers === 0, `asked ${JSON.stringify(before)}`);
+  const show = box.getByRole("button", { name: "Show the market's biggest moves" });
+  assert((await show.getAttribute("aria-expanded")) === "false", "expanded before asked");
+  await show.click();
+  await box.getByText(/isn't included in the current data plan/).waitFor();
+  await box.getByRole("button", { name: "Hide the market's biggest moves" }).click();
+  const row = (symbol, changePercent) => ({ symbol, name: `${symbol} Corp`, price: 10, changePercent });
+  movers = json({ ok: true, data: { gainers: [row("WXYZ", 31.5), row("QRST", 12.25)], losers: [row("LMNO", -18)], source: "FMP" }, fetchedAt: at });
+  await show.click();
+  const wide = box.getByTestId("market-movers");
+  await wide.getByRole("link", { name: "WXYZ" }).waitFor();
+  await wide.getByText("+31.50%").waitFor();
+  await wide.getByRole("link", { name: "LMNO" }).waitFor();
+  await wide.getByText(/^Source: Financial Modeling Prep/).waitFor();
+  assert(asked.movers === 2, `movers asked ${asked.movers} times`);
+  await axe(p);
+  await p.setViewportSize({ width: 320, height: 800 });
+  await p.waitForTimeout(300);
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `scrolls sideways by ${over}px at 320`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
 

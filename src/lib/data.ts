@@ -306,3 +306,22 @@ export async function searchSymbols(query: string): Promise<Result<SearchResult[
   }
   return fmp.fmpSearch(q);
 }
+
+export interface MarketMovers {
+  gainers: fmp.MarketMover[];
+  losers: fmp.MarketMover[];
+}
+
+/**
+ * The whole market's biggest movers today (FMP: two calls, cached an hour, asked for only when
+ * someone opens the list; "not in your plan" remembered for a day). Demo mode has no market to
+ * show: its prices are simulated per stock.
+ */
+export async function getMarketMovers(): Promise<Result<MarketMovers>> {
+  trace("quote", "movers");
+  if (isDemo()) return { ok: false, error: "demo_prices" };
+  const [gainers, losers] = await Promise.all([fmp.fmpMarketMovers("gainers"), fmp.fmpMarketMovers("losers")]);
+  if (!gainers.ok) return gainers;
+  if (!losers.ok) return losers;
+  return { ok: true, data: { gainers: gainers.data, losers: losers.data }, fetchedAt: [gainers.fetchedAt, losers.fetchedAt].sort()[0] };
+}

@@ -238,6 +238,33 @@ export async function fmpQuotes(symbols: string[]): Promise<Map<string, Result<Q
   }
 }
 
+/** A stock among the day's biggest movers across the market. */
+export interface MarketMover {
+  symbol: string;
+  name: string;
+  price: number;
+  changePercent: number;
+}
+
+/** Pure: FMP's biggest-gainers/-losers rows, the unusable ones dropped. */
+export function mapMovers(rows: Json[]): MarketMover[] {
+  return rows
+    .map((r) => ({ symbol: str(r.symbol) ?? "", name: str(r.name) ?? "", price: num(r.price) ?? NaN, changePercent: num(r.changesPercentage) ?? num(r.changePercentage) ?? NaN }))
+    .filter((m) => m.symbol !== "" && Number.isFinite(m.price) && m.price > 0 && Number.isFinite(m.changePercent));
+}
+
+/**
+ * The market's biggest movers today, up or down: one call each, cached an hour (asked for only
+ * when someone opens the list). "Not in your plan" is remembered for a day (fmpGuard).
+ */
+export function fmpMarketMovers(kind: "gainers" | "losers"): Promise<Result<MarketMover[]>> {
+  const path = kind === "gainers" ? "biggest-gainers" : "biggest-losers";
+  return attempt(path, async () => {
+    const { rows, fetchedAt } = await get(path, {}, TTL.prices);
+    return { data: mapMovers(rows), fetchedAt };
+  });
+}
+
 /** Earnings dates with analysts' estimates (past rows carry the actual figures). Cached a day. */
 export function fmpEarnings(symbol: string): Promise<Result<FmpEarningsRow[]>> {
   return attempt("earnings", async () => {

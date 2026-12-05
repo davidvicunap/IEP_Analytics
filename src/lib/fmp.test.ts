@@ -187,3 +187,21 @@ describe("batch quotes", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("market movers", () => {
+  it("maps FMP's biggest-movers rows and drops the unusable ones", async () => {
+    const { mapMovers } = await import("./fmp");
+    expect(
+      mapMovers([
+        { symbol: "WXYZ", name: "Wxyz Inc.", price: 4.2, change: 1.1, changesPercentage: 35.48, exchange: "NASDAQ" },
+        { symbol: "QRS", name: "Qrs Corp.", price: 12, changePercentage: -21.5 },
+        { symbol: "", price: 3, changesPercentage: 10 },
+        { symbol: "NOPE", price: 0, changesPercentage: 10 },
+        { symbol: "NAN", price: 5 },
+      ]),
+    ).toEqual([
+      { symbol: "WXYZ", name: "Wxyz Inc.", price: 4.2, changePercent: 35.48 },
+      { symbol: "QRS", name: "Qrs Corp.", price: 12, changePercent: -21.5 },
+    ]);
+  });
+});

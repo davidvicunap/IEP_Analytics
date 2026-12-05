@@ -3,9 +3,9 @@
 // A list's rows asked for in one request (split past `size`), each moving through
 // loading → ok | error on its own: the hub's SEC summaries and its 3-month lines. A row already
 // answered or on its way isn't asked for again when the list grows; a retry asks only for the
-// rows that failed.
+// rows that failed. Two views of the same list share each request (sharedLoader).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchViewResult, type ViewIssue, type ViewResult } from "./resource";
+import { sharedLoader, type ViewIssue, type ViewResult } from "./resource";
 import { chunk } from "./snapshotShared";
 
 /** `I`: the reasons a single row can fail with, besides the request's own. */
@@ -46,11 +46,14 @@ export function useBatchRows<T, I>(symbols: string[], enabled: boolean, url: (pa
     setState((prev) => ({ ...prev, ...Object.fromEntries(want.map((s) => [s, { status: "loading" } as RowState<T, I>])) }));
     for (const part of chunk(want, size)) {
       for (const s of part) asking.current.add(s);
-      void fetchViewResult<RowBatch<T, I>>(urlRef.current(part)).then((r) => {
+      const url = urlRef.current(part);
+      void sharedLoader.load<RowBatch<T, I>>(url).then((r) => {
         for (const s of part) {
           asking.current.delete(s);
           if (r.ok && r.data.items[s]?.ok) answered.current.add(s);
         }
+        // A batch with a failed row isn't kept: asking again (a retry) goes back to the server.
+        if (r.ok && part.some((s) => !r.data.items[s]?.ok)) sharedLoader.forget(url);
         setState((prev) => settleRows(prev, part, r));
       });
     }

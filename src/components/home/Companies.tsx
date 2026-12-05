@@ -1,26 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtDate, fmtNum, fmtPrice } from "@/lib/format";
 import type { CanvasDoc } from "@/lib/canvas";
 import { symbolsOf, useCanvasesByDate } from "@/lib/canvasClient";
-import { companyRows, nextEvent, type NextEvent } from "@/lib/companies";
-import { BENCHMARKS } from "@/lib/dashboard";
+import { nextEvent, type NextEvent } from "@/lib/companies";
 import { fmtMoney } from "@/lib/money";
 import { holdingLight, holdingReasons, type Light, type Reason } from "@/lib/portfolio";
 import { upside } from "@/lib/research";
-import { useNotes, useTheses } from "@/lib/researchClient";
-import { useSnapshots } from "@/lib/snapshotClient";
+import { useTheses } from "@/lib/researchClient";
 import { sparkSummary } from "@/lib/sparklines";
 import { useSparklines, type SparkState } from "@/lib/sparklinesClient";
-import { useSymbolInfo } from "@/lib/symbolsClient";
 import { isWatched } from "@/lib/thesis";
-import { book, positions, type Position } from "@/lib/trades";
-import { useTrades } from "@/lib/tradesClient";
-import { useQuotes } from "@/lib/useQuotes";
-import { useHydrated, useWatchlist } from "@/lib/watchlist";
+import type { Position } from "@/lib/trades";
 import { Sparkline } from "../chart/Sparkline";
 import { CanvasIcon } from "../icons";
 import SyncNote from "../SyncNote";
@@ -28,13 +22,10 @@ import { signedPct } from "../research/ResearchPanel";
 import { StatusBadge } from "../research/Thesis";
 import FairValueEdit from "./FairValueEdit";
 import PortfolioSummary from "./PortfolioSummary";
+import { useHubCompanies } from "./useHubCompanies";
 import { Change, IssueNote, Provenance, Skeleton, StatusMessage } from "../ui";
 
 type Lang = "es" | "en";
-const localToday = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 const signedUsd = (v: number, lang: Lang) => `${v > 0 ? "+" : ""}${fmtMoney(v, "USD", lang)}`;
 const REASON_TONE: Record<Light, string> = { red: "text-down", amber: "text-warn", green: "text-muted-foreground", gray: "text-muted-foreground" };
 
@@ -47,41 +38,20 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
   const { t, lang } = useI18n();
   const R = t.research;
   const H = t.hub;
-  const notesRes = useNotes();
-  const notes = notesRes.state.status === "ok" ? notesRes.state.data : notesRes.state.status === "loading" ? (notesRes.state.previous?.data ?? null) : null;
-  const tradesRes = useTrades();
-  const trades = tradesRes.state.status === "ok" ? tradesRes.state.data : tradesRes.state.status === "loading" ? (tradesRes.state.previous?.data ?? null) : null;
-  const info = useSymbolInfo(useMemo(() => [...new Set((trades ?? []).map((x) => x.symbol))], [trades]));
-  const ledger = useMemo(() => book(trades ?? [], info.splits), [trades, info.splits]);
-  const open = useMemo(() => positions(ledger.open), [ledger]);
-  const held = open.map((p) => p.symbol);
-
-  const local = useWatchlist().list;
-  const hydrated = useHydrated();
+  const { notesRes, notes, tradesRes, trades, info, ledger, open, hydrated, followed, rows, symbols, ready, q, snaps, today } = useHubCompanies(initialFollowed);
   // Canvases live in this browser: none on the server render and hydration.
   const canvases = useCanvasesByDate();
   const canvasFor = (symbol: string): CanvasDoc | null => (hydrated ? (canvases.find((c) => symbolsOf(c).includes(symbol)) ?? null) : null);
-  // The server render and hydration use the list this browser last mirrored to a cookie (null: unknown, so wait for it).
-  const followed = hydrated ? local : (initialFollowed ?? local);
-  // Notebooks first (in their order), then stocks held without one, then those only followed.
-  const rows = useMemo(() => companyRows({ notes: (notes ?? []).map((n) => n.symbol), held, followed }), [notes, held, followed]);
-  const symbols = useMemo(() => rows.map((r) => r.symbol), [rows]);
-  const ready = !!notes && (!!trades || tradesRes.state.status === "error") && (hydrated || initialFollowed !== null);
-  // With holdings, SPY and QQQ are priced in the same request, for the summary's comparison.
-  const priced = useMemo(() => (open.length > 0 ? [...new Set([...symbols, ...BENCHMARKS])] : symbols), [symbols, open.length]);
-  const q = useQuotes(priced, { enabled: ready && symbols.length > 0 });
   const price = (s: string) => q.items.find((i) => i.symbol === s)?.quote?.price ?? null;
   const theses = useTheses();
   const statusOf = (s: string) => (theses.state.status === "ok" ? theses.state.data.items.find((i) => i.symbol === s)?.status : undefined);
   const unseenAlerts = (s: string) => (theses.state.status === "ok" ? (theses.state.data.items.find((i) => i.symbol === s)?.alerts.filter((a) => !a.dismissedAt).length ?? 0) : 0);
-  const snaps = useSnapshots(symbols, ready);
   const sparks = useSparklines(symbols, ready);
   const quoteOf = useCallback((s: string) => q.items.find((i) => i.symbol === s)?.quote ?? null, [q.items]);
   const industryOf = (s: string) => {
     const snap = snaps.state[s];
     return !snap || snap.status === "loading" ? undefined : snap.status === "ok" ? (snap.data.industry ?? null) : null;
   };
-  const [today] = useState(localToday);
 
   if (notesRes.state.status === "error") return <IssueNote issue={notesRes.state.issue} onRetry={notesRes.retry} className="mt-3" />;
   if (!ready)

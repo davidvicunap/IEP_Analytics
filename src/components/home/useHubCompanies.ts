@@ -1,0 +1,48 @@
+"use client";
+
+// The hub's companies, as both of its views read them (the list, and Today beside it): your
+// notebooks, what you hold and what you follow, in one order, with their prices and SEC
+// summaries. Every source is shared (seeded resources, the quote cache, one batch request per
+// list), so a second reader costs no request.
+import { useMemo, useState } from "react";
+import { companyRows } from "@/lib/companies";
+import { BENCHMARKS } from "@/lib/dashboard";
+import { useNotes } from "@/lib/researchClient";
+import { useSnapshots } from "@/lib/snapshotClient";
+import { useSymbolInfo } from "@/lib/symbolsClient";
+import { book, positions } from "@/lib/trades";
+import { useTrades } from "@/lib/tradesClient";
+import { useQuotes } from "@/lib/useQuotes";
+import { useHydrated, useWatchlist } from "@/lib/watchlist";
+
+/** Today in this browser's time zone (YYYY-MM-DD). */
+export const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+export function useHubCompanies(initialFollowed: string[] | null) {
+  const notesRes = useNotes();
+  const notes = notesRes.state.status === "ok" ? notesRes.state.data : notesRes.state.status === "loading" ? (notesRes.state.previous?.data ?? null) : null;
+  const tradesRes = useTrades();
+  const trades = tradesRes.state.status === "ok" ? tradesRes.state.data : tradesRes.state.status === "loading" ? (tradesRes.state.previous?.data ?? null) : null;
+  const info = useSymbolInfo(useMemo(() => [...new Set((trades ?? []).map((x) => x.symbol))], [trades]));
+  const ledger = useMemo(() => book(trades ?? [], info.splits), [trades, info.splits]);
+  const open = useMemo(() => positions(ledger.open), [ledger]);
+  const held = useMemo(() => open.map((p) => p.symbol), [open]);
+
+  const local = useWatchlist().list;
+  const hydrated = useHydrated();
+  // The server render and hydration use the list this browser last mirrored to a cookie (null: unknown, so wait for it).
+  const followed = hydrated ? local : (initialFollowed ?? local);
+  // Notebooks first (in their order), then stocks held without one, then those only followed.
+  const rows = useMemo(() => companyRows({ notes: (notes ?? []).map((n) => n.symbol), held, followed }), [notes, held, followed]);
+  const symbols = useMemo(() => rows.map((r) => r.symbol), [rows]);
+  const ready = !!notes && (!!trades || tradesRes.state.status === "error") && (hydrated || initialFollowed !== null);
+  // SPY and QQQ are priced in the same request: the day's market line and the summary's comparison.
+  const priced = useMemo(() => [...new Set([...symbols, ...BENCHMARKS])], [symbols]);
+  const q = useQuotes(priced, { enabled: ready && symbols.length > 0 });
+  const snaps = useSnapshots(symbols, ready);
+  const [today] = useState(localToday);
+  return { notesRes, notes, tradesRes, trades, info, ledger, open, hydrated, followed, rows, symbols, ready, priced, q, snaps, today };
+}

@@ -19,10 +19,22 @@ import { Skeleton, buttonClass } from "../ui";
 /**
  * The home page: your research. Search first (the one action that starts everything), then your
  * companies (theses, holdings and the ones you follow, each with what to know next; `companies`
- * comes from the server, which streams its prices in), then your canvases. No market tiles or
- * popular stocks: this page is yours.
+ * comes from the server, which streams its prices in), then today beside them (the market line
+ * and your companies' moves and results soon) and your canvases. No popular stocks or market
+ * tiles beyond SPY and QQQ: this page is yours.
  */
-export default function ResearchHub({ companies, alertsHeight = 0, pushOn = false }: { companies: React.ReactNode; alertsHeight?: number; pushOn?: boolean }) {
+export default function ResearchHub({
+  companies,
+  today = null,
+  alertsHeight = 0,
+  pushOn = false,
+}: {
+  companies: React.ReactNode;
+  /** The market line, your movers and results soon (nothing without companies). */
+  today?: React.ReactNode;
+  alertsHeight?: number;
+  pushOn?: boolean;
+}) {
   const { t } = useI18n();
   const H = t.hub;
   const hydrated = useHydrated();
@@ -53,6 +65,7 @@ export default function ResearchHub({ companies, alertsHeight = 0, pushOn = fals
         </section>
 
         <div className="min-w-0 space-y-10">
+          {today}
           <section aria-labelledby="hub-canvases">
             <div className="flex items-center justify-between gap-3">
               <h2 id="hub-canvases" className="section-title">{H.canvasesTitle}</h2>
