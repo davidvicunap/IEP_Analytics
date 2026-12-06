@@ -65,6 +65,12 @@ describe("commands for a line", () => {
     expect(hrefs(commandsFor("dis", ctx({ symbol: "MSFT" })))).toEqual(["/stock/MSFT?tab=valuation", "/stock/DIS"]);
   });
 
+  it("opens the options lab: a stock's, or an empty one", () => {
+    expect(hrefs(commandsFor("msft opciones", ctx()))).toEqual(["/options?s=MSFT"]);
+    expect(hrefs(commandsFor("griegas", ctx()))).toContain("page:options");
+    expect(hrefs(commandsFor("straddle", ctx({ symbol: "KO" })))).toEqual(expect.arrayContaining(["page:options", "/options?s=KO"]));
+  });
+
   it("opens the position-size calculator: a stock's, or the one on its own page", () => {
     expect(hrefs(commandsFor("kelly msft", ctx()))).toEqual(["/stock/MSFT?tab=research#size"]);
     expect(hrefs(commandsFor("tamaño", ctx()))).toContain("page:size");
@@ -75,7 +81,9 @@ describe("commands for a line", () => {
     for (const q of ["comparar", "calendario", "generador", "aciertos"]) {
       expect(hrefs(commandsFor(q, ctx())).filter((h) => h.startsWith("page:"))).toEqual([]);
     }
-    expect(hrefs(commandsFor("cartera", ctx()))[0]).toBe("page:home");
+    expect(hrefs(commandsFor("cartera", ctx()))[0]).toBe("page:portfolio");
+    expect(hrefs(commandsFor("riesgo", ctx()))[0]).toBe("page:portfolio");
+    expect(hrefs(commandsFor("posiciones", ctx()))[0]).toBe("page:home");
     expect(hrefs(commandsFor("lienzo", ctx()))[0]).toBe("page:canvas");
   });
 

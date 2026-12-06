@@ -194,6 +194,9 @@ const es: MethodologyText = {
       title: "Buscador de acciones",
       body: [
         "Un año completo de cifras por empresa (el último año natural con datos en los «frames» de la SEC), con las mismas fórmulas que en cada acción. El tamaño es la posición de la empresa en la lista de la SEC, ordenada por valor de mercado. Los datos se renuevan a diario y se guardan 6 horas.",
+        "Puntuaciones por factor: calidad (ROIC, margen bruto y operativo, Piotroski F), crecimiento (ingresos, BPA y flujo de caja libre) y solidez financiera (deuda sobre patrimonio, mejor cuanto menor, y Altman Z″). Cada medida se convierte en percentil dentro de la industria de la empresa (código SIC de 4 dígitos; de 3 o 2 si informan menos de 10 empresas): la parte de empresas con una cifra menor, contando los empates como media. Una medida necesita al menos 5 empresas con cifra; un factor es la media de sus percentiles si tiene al menos la mitad. La compuesta es la media de los factores con los pesos que elijas (0 a 3); a una empresa sin alguno de los factores ponderados no se le da.",
+        "Piotroski F y el crecimiento del flujo de caja libre leen también el año anterior. Altman Z″ usa el patrimonio contable para todas las empresas, porque el buscador no tiene precios. Valor y momento necesitarían el precio de cada empresa, así que no están entre las puntuaciones. Bancos y aseguradoras no tienen puntuaciones: sus medidas no aplican.",
+        "Valor y momento, solo para tus empresas (las que sigues, tienes o investigas, cuyos cierres diarios guardamos): la rentabilidad por beneficio es el beneficio neto ÷ el valor de mercado y la del flujo de caja libre, (flujo de caja operativo − inversión en activos) ÷ el valor de mercado, con el año de la SEC del buscador; el valor de mercado son las acciones de la portada del informe a la SEC × el último cierre guardado, como en los comparables. Bancos y aseguradoras no tienen rentabilidad del flujo de caja libre. El momento es la rentabilidad desde hace 252 sesiones hasta hace 21, sin el último mes (Jegadeesh y Titman, 1993); necesita un año de cierres. Con precios de demo no se calcula nada.",
       ],
     },
     {
@@ -270,6 +273,44 @@ const es: MethodologyText = {
           ],
         },
         "Cuando un cálculo no tiene sentido (pocos datos, una serie que no se mueve, una entrada imposible) se dice por qué y no se muestra ningún número. Cada fórmula se comprueba contra valores publicados (por ejemplo, los ejemplos de Hull para Black-Scholes) o calculados aparte con la biblioteca estándar de Python.",
+      ],
+    },
+    {
+      id: "portfolio-risk",
+      title: "Riesgo de la cartera",
+      body: [
+        "En /portfolio: cuánto se mueven tus posiciones, juntas y frente al mercado, con los cierres diarios del almacén de precios (los mismos del gráfico). Tus posiciones son tus acciones de hoy, tras los splits; también puedes probar las empresas que sigues a partes iguales. Periodo de 1, 3 o 5 años. [lib/portfolioRisk.ts]",
+        {
+          list: [
+            "Días: solo los que todas las posiciones tienen cierre, dentro del periodo. Si una empezó a cotizar (o a guardarse) más tarde, el periodo empieza con ella y se dice. Hacen falta al menos 60 rentabilidades diarias. Una posición sin precios guardados queda fuera de todas las cifras y se nombra.",
+            "Pesos: lo que vale cada posición al último cierre, fijos durante todo el periodo; la rentabilidad de la cartera cada día es la suma de pesos × rentabilidades.",
+            "Volatilidad, beta frente a SPY, caída máxima, VaR y CVaR al 95 %: las fórmulas de «Rentabilidad y riesgo». A 10 días, el VaR histórico usa todos los tramos de 10 días seguidos (solapados); el normal escala la media por 10 y la dispersión por √10.",
+            "Parte del riesgo de cada posición: peso × su covarianza con la cartera ÷ la varianza de la cartera (la asignación de Euler; suman 100 %, y una posición que cubre a las demás puede ser negativa).",
+            "Correlación: Pearson entre las rentabilidades diarias de cada par, en los mismos días.",
+            "El abanico de un año: 5.000 caminos de 252 días, cada día sacado al azar de los días del periodo (bootstrap con reposición), con una semilla fija para que los mismos datos den lo mismo. Se muestran los percentiles 5, 50 y 95 cada mes y la parte de caminos que terminan perdiendo algo o más de un 10, 20 o 30 %. Conserva la forma de los días reales (colas, asimetría) pero no su orden: no es una previsión.",
+            "Tu historial frente a SPY y QQQ: rentabilidad ponderada por tiempo desde el inicio del periodo (o tu primera operación, si es posterior). Cada día de mercado crece (valor al cierre + dinero de las ventas) ÷ (valor del día anterior + dinero de las compras), con comisiones, y los días se encadenan; lo que ya tenías al empezar el periodo cuenta como dinero puesto ese día. Una operación en un día sin mercado cuenta el siguiente. SPY y QQQ: su precio en los mismos días. Solo precios, sin dividendos.",
+          ],
+        },
+        "Las fórmulas se comprueban con una cartera de referencia calculada aparte en Python (la varianza de la matriz igual a la de la serie, las partes del riesgo, el VaR a 10 días, la caída máxima y la rentabilidad ponderada por tiempo con compras, ventas y un split), y el bootstrap con un caso de solución exacta (±1 % al día: una binomial). Coste en FMP: ninguno con las series ya guardadas; como mucho 4 primeras cargas por consulta para una empresa nunca guardada.",
+      ],
+    },
+    {
+      id: "options",
+      title: "Laboratorio de opciones",
+      body: [
+        "En /options: una posición de calls, puts y acciones, valorada con los datos que ves en la página. No tenemos cotizaciones de opciones (ni cadenas ni volatilidad implícita), así que las primas son las tuyas o las del modelo. [lib/quant/strategy.ts, lib/optionsLab.ts]",
+        {
+          list: [
+            "Modelo: Black–Scholes–Merton con rendimiento por dividendo continuo q, para opciones europeas (sin ejercicio anticipado; las de acciones de EE. UU. son americanas). Una sola volatilidad para todos los strikes (sin sonrisa) y un solo vencimiento.",
+            "Precio de la acción: el último de la empresa (`?s=`), o el que escribas. Volatilidad de partida: la desviación típica de las rentabilidades logarítmicas diarias del último año (252 días), anualizada con √252: lo que se movió, no lo que espera el mercado.",
+            "Tasa: el rendimiento del Tesoro de EE. UU. al plazo del vencimiento, interpolado en línea recta entre los dos plazos más cercanos (1, 2, 3 y 6 meses, 1, 2, 3, 5, 7, 10, 20 y 30 años) y pasado de rendimiento semestral a tasa continua: r = 2 ln(1 + y/2).",
+            "Primas del modelo: el precio de Black–Scholes de hoy, redondeado a centavos. Las acciones entran a su precio. Un contrato son 100 acciones.",
+            "Ganancia o pérdida = Σ signo × acciones × (valor − prima): al vencimiento el valor es lo que la opción esté dentro del dinero; antes, el de Black–Scholes con los días que falten.",
+            "Puntos sin ganar ni perder, lo más que puede ganar y lo más que puede perder: el pago al vencimiento es recto entre strikes, así que se miran el precio 0, cada strike y la pendiente por encima del strike más alto (si sube, la ganancia no tiene límite; si baja, la pérdida).",
+            "Griegas de la posición: las de cada opción por sus acciones y su signo: delta en acciones, gamma por $1, theta por día natural (÷ 365), vega y rho por punto porcentual (÷ 100). Las acciones solo tienen delta.",
+          ],
+        },
+        "Comprobado con los ejemplos de Hull (spread alcista, spread bajista, mariposa, straddle), la paridad put–call y diferencias finitas de cada griega.",
       ],
     },
     {
@@ -461,6 +502,9 @@ const en: MethodologyText = {
       title: "Screener",
       body: [
         "One full year of figures per company (the latest calendar year with data in the SEC “frames”), with the same formulas as on each stock. Size is the company's position in the SEC list, ordered by market value. The data is refreshed daily and kept for 6 hours.",
+        "Factor scores: quality (ROIC, gross and operating margin, Piotroski F), growth (revenue, EPS and free cash flow) and financial health (debt to equity, lower being better, and Altman Z″). Each measure becomes a percentile within the company's industry (4-digit SIC code; 3 or 2 digits when fewer than 10 companies report): the share of companies with a lower figure, ties counting half. A measure needs at least 5 companies with a figure; a factor is the mean of its percentiles when it has at least half of them. The composite is the factors' mean with the weights you choose (0 to 3); a company missing a weighted factor doesn't get one.",
+        "Piotroski F and free cash flow growth also read the year before. Altman Z″ uses book equity for every company, because the screener has no prices. Value and momentum would need every company's price, so they aren't among the scores. Banks and insurers have no scores: their measures don't apply.",
+        "Value and momentum, for your companies only (the ones you follow, hold or research, whose daily closes we keep): earnings yield is net income ÷ market value and free cash flow yield (operating cash flow − capital spending) ÷ market value, with the screener's SEC year; market value is the shares on the SEC report's cover × the last stored close, as in comps. Banks and insurers have no free cash flow yield. Momentum is the return from 252 market days ago to 21 days ago, leaving out the last month (Jegadeesh and Titman, 1993); it needs a year of closes. Nothing is calculated with demo prices.",
       ],
     },
     {
@@ -537,6 +581,44 @@ const en: MethodologyText = {
           ],
         },
         "When a calculation has no meaning (too little data, a series that doesn't move, an impossible input), we say why and show no number. Every formula is checked against published values (Hull's Black–Scholes examples, for instance) or values computed separately with Python's standard library.",
+      ],
+    },
+    {
+      id: "portfolio-risk",
+      title: "Portfolio risk",
+      body: [
+        "On /portfolio: how much your holdings move, together and against the market, from the price store's daily closes (the same as the chart). Your holdings are the shares you hold today, after splits; you can also try the companies you follow at equal weights. A look-back of 1, 3 or 5 years. [lib/portfolioRisk.ts]",
+        {
+          list: [
+            "Days: only those on which every holding has a close, inside the look-back. If one started trading (or being stored) later, the window starts with it and says so. At least 60 daily returns are needed. A holding without stored prices is left out of every figure and named.",
+            "Weights: what each holding is worth at the last close, fixed over the whole window; the portfolio's return each day is the sum of weight × return.",
+            "Volatility, beta against SPY, worst fall, VaR and CVaR at 95%: the formulas under \"Return and risk\". Over 10 days, historical VaR uses every run of 10 days in a row (overlapping); normal scales the mean by 10 and the spread by √10.",
+            "Each holding's share of risk: weight × its covariance with the portfolio ÷ the portfolio's variance (Euler's allocation; they add up to 100%, and a holding that hedges the rest can be negative).",
+            "Correlation: Pearson, between each pair's daily returns on the same days.",
+            "The year's range: 5,000 paths of 252 days, each day drawn at random from the window's days (a bootstrap with replacement), with a fixed seed so the same data gives the same answer. It shows the 5th, 50th and 95th percentiles each month and the share of paths that end with any loss, or one over 10, 20 or 30%. It keeps the shape of real days (tails, skew) but not their order: it isn't a forecast.",
+            "Your record against SPY and QQQ: the time-weighted return from the window's start (or your first trade, if later). Each market day grows by (value at the close + money from sales) ÷ (the day before's value + money for buys), fees included, and the days are chained; what you already held when the window starts counts as money put in that day. A trade on a day the market was shut counts on the next one. SPY and QQQ: their price over the same days. Prices only, without dividends.",
+          ],
+        },
+        "The formulas are checked against a reference portfolio computed separately in Python (the matrix's variance equal to the series', the shares of risk, the 10-day VaR, the worst fall and the time-weighted return with buys, sales and a split), and the bootstrap against a case with an exact answer (±1% a day: a binomial). FMP cost: none once the series are stored; at most 4 first fills per request for a company never stored.",
+      ],
+    },
+    {
+      id: "options",
+      title: "Options lab",
+      body: [
+        "On /options: a position of calls, puts and stock, valued from the inputs on the page. We have no option quotes (no chains, no implied volatility), so premiums are yours or the model's. [lib/quant/strategy.ts, lib/optionsLab.ts]",
+        {
+          list: [
+            "Model: Black–Scholes–Merton with a continuous dividend yield q, for European options (no early exercise; US stock options are American). One volatility for every strike (no smile) and one expiry.",
+            "Stock price: the company's last (`?s=`), or the one you type. Starting volatility: the standard deviation of the past year's daily log returns (252 days), annualized by √252: how much it moved, not what the market expects.",
+            "Rate: the US Treasury yield at the expiry's maturity, on a straight line between the two nearest (1, 2, 3 and 6 months, 1, 2, 3, 5, 7, 10, 20 and 30 years), turned from a twice-a-year yield into a continuous rate: r = 2 ln(1 + y/2).",
+            "Model premiums: today's Black–Scholes price, rounded to cents. Stock enters at its price. A contract is 100 shares.",
+            "Profit or loss = Σ sign × shares × (value − premium): at expiry an option is worth what it's in the money; before then, Black–Scholes with the days left.",
+            "Breakevens, the most it can make and the most it can lose: the payoff at expiry is straight between strikes, so we look at a price of 0, each strike and the slope above the highest strike (rising: no limit to the gain; falling: no limit to the loss).",
+            "The position's Greeks: each option's, times its shares and sign: delta in shares, gamma per $1, theta per calendar day (÷ 365), vega and rho per percentage point (÷ 100). Stock has delta only.",
+          ],
+        },
+        "Checked against Hull's examples (bull spread, bear spread, butterfly, straddle), put–call parity and finite differences of every Greek.",
       ],
     },
     {

@@ -101,7 +101,10 @@ async function main() {
     log("group", { group: g, peers: added });
   }
   await db.delete(securities).where(notInArray(securities.cik, [...universe]));
-  log("metrics", await refreshCompanyMetrics(db, new Date(), live));
+  const metrics = await refreshCompanyMetrics(db, new Date(), live);
+  log("metrics", metrics);
+  // The year before, for the screener's Piotroski F (the cron stores it the day after).
+  log("metrics_prior", await refreshCompanyMetrics(db, new Date(), live, metrics.year - 1));
 
   await rm(out, { recursive: true, force: true });
   await mkdir(path.join(out, "facts"), { recursive: true });
@@ -114,21 +117,21 @@ async function main() {
   }
 
   const rows = await db.select().from(securities).orderBy(sql`${securities.rank} asc nulls last`, securities.symbol);
-  const metrics = await db.select({ cik: schema.companyMetrics.cik, year: schema.companyMetrics.year, inputs: schema.companyMetrics.inputs }).from(schema.companyMetrics);
+  const stored = await db.select({ cik: schema.companyMetrics.cik, year: schema.companyMetrics.year, inputs: schema.companyMetrics.inputs }).from(schema.companyMetrics);
   await writeFile(
     path.join(out, "securities.json"),
     JSON.stringify(rows.map((r) => ({ symbol: r.symbol, cik: r.cik, name: r.name, exchange: r.exchange, rank: r.rank, sic: r.sic, sicDescription: r.sicDescription }))),
   );
-  await writeFile(path.join(out, "metrics.json"), JSON.stringify(metrics.sort((a, b) => a.cik - b.cik || a.year - b.year)));
+  await writeFile(path.join(out, "metrics.json"), JSON.stringify(stored.sort((a, b) => a.cik - b.cik || a.year - b.year)));
   const manifest: SampleManifest = {
     recordedAt: new Date().toISOString(),
     symbols: SAMPLE,
     companies: universe.size,
-    metricsYear: Math.max(...metrics.map((m) => m.year)),
+    metricsYear: metrics.year,
     requests,
   };
   await writeFile(path.join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
-  log("done", { ...manifest, securities: rows.length, metrics: metrics.length });
+  log("done", { ...manifest, securities: rows.length, metrics: stored.length });
   await client.close();
 }
 

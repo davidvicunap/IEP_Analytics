@@ -6,6 +6,8 @@ import { TICKER } from "./search";
 
 /** The position-size calculator: a stock's (My research) or the one on its own page. */
 const SIZE_WORDS = ["tamano", "size", "sizing", "kelly", "calculadora", "calculator", "dimensionar"] as const;
+/** The options lab: a stock's (`/options?s=`) or an empty one. */
+const OPTIONS_WORDS = ["opciones", "opcion", "options", "option", "call", "calls", "put", "puts", "griegas", "greeks", "straddle", "spread", "condor", "collar", "cubierta", "covered", "payoff"] as const;
 
 export const SECTIONS = {
   overview: { words: ["resumen", "overview", "precio", "price"], path: "" },
@@ -21,16 +23,20 @@ export const SECTIONS = {
   research: { words: ["analisis", "research", "tesis", "thesis", "notas", "notes"], path: "?tab=research" },
   report: { words: ["10-k", "10k", "informe", "report", "lector", "reader", "leer", "read"], path: "/report" },
   size: { words: SIZE_WORDS, path: "?tab=research#size" },
+  // Not a tab of the stock page: its own page, starting from the stock.
+  options: { words: OPTIONS_WORDS, path: "", outside: "/options?s=" },
 } as const;
 export type SectionId = keyof typeof SECTIONS;
 
 export const PAGES = {
-  home: { words: ["inicio", "home", "portada", "cartera", "portfolio", "posiciones", "positions", "holdings", "lista", "watchlist", "list", "favoritos", "empresas", "companies"], href: "/" },
+  home: { words: ["inicio", "home", "portada", "posiciones", "positions", "holdings", "lista", "watchlist", "list", "favoritos", "empresas", "companies"], href: "/" },
+  portfolio: { words: ["cartera", "portfolio", "riesgo", "risk", "volatilidad", "volatility", "var", "correlacion", "correlation", "montecarlo", "beta", "drawdown", "caida"], href: "/portfolio" },
   screener: { words: ["buscador", "screener", "filtrar", "filter", "screen"], href: "/screener" },
   research: { words: ["analisis", "research", "tesis", "theses", "cuaderno", "notebook"], href: "/" },
   methodology: { words: ["metodologia", "methodology", "como", "how", "calculamos"], href: "/methodology" },
   canvas: { words: ["canvas", "lienzo", "mesa", "workspace", "trading", "ventanas", "windows"], href: "/canvas" },
   size: { words: SIZE_WORDS, href: "/size" },
+  options: { words: OPTIONS_WORDS, href: "/options" },
 } as const;
 export type PageId = keyof typeof PAGES;
 
@@ -77,7 +83,8 @@ const anyWord = (token: string, words: readonly string[]) => words.some((w) => m
 /** The href a stock command opens. */
 export function hrefFor(c: Extract<Command, { type: "stock" }>): string {
   const s = encodeURIComponent(c.symbol);
-  return `/stock/${s}${SECTIONS[c.section].path}`;
+  const section = SECTIONS[c.section];
+  return "outside" in section ? `${section.outside}${s}` : `/stock/${s}${section.path}`;
 }
 
 export interface Parsed {

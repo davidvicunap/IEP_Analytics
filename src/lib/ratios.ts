@@ -30,11 +30,19 @@ export interface RatioInputs {
   currentDebt?: number;
   cash?: number;
   depreciation?: number;
+  // For the screener's Piotroski F and Altman Z″ (lib/factors.ts).
+  currentAssets?: number;
+  currentLiabilities?: number;
+  retainedEarnings?: number;
+  totalLiabilities?: number;
+  dilutedShares?: number;
+  assetsPrev?: number; // total assets at the end of the year before
   revenueAmbiguous?: number; // 1 when the SEC data has two revenue totals more than 2 % apart
 }
 export const INPUT_KEYS: (keyof RatioInputs)[] = [
   "revenue", "revenuePrev", "grossProfit", "costOfRevenue", "operatingIncome", "netIncome",
-  "eps", "epsPrev", "ocf", "capex", "equity", "assets", "longTermDebt", "currentDebt", "cash", "depreciation", "revenueAmbiguous",
+  "eps", "epsPrev", "ocf", "capex", "equity", "assets", "longTermDebt", "currentDebt", "cash", "depreciation",
+  "currentAssets", "currentLiabilities", "retainedEarnings", "totalLiabilities", "dilutedShares", "assetsPrev", "revenueAmbiguous",
 ];
 
 /** Ratios divided by (or growing from) revenue. */
@@ -162,6 +170,12 @@ export function inputsFromStatements(set: StatementSet): RatioInputs[] {
       currentDebt: v("currentDebt", i),
       cash: v("cash", i),
       depreciation: v("depreciation", i),
+      currentAssets: v("currentAssets", i),
+      currentLiabilities: v("currentLiabilities", i),
+      retainedEarnings: v("retainedEarnings", i),
+      totalLiabilities: v("totalLiabilities", i),
+      dilutedShares: v("dilutedShares", i),
+      assetsPrev: prevOk ? v("totalAssets", i - 1) : undefined,
     };
     for (const k of INPUT_KEYS) if (inputs[k] === undefined) delete inputs[k];
     return inputs;

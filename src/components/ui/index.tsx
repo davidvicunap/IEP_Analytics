@@ -102,6 +102,8 @@ export function buttonClass(variant: Variant = "secondary", compact = false, ext
 /**
  * A set of mutually exclusive options (range, chart style…). Each option is a toggle button
  * with aria-pressed inside a labelled group: simple, and fully usable with keyboard or touch.
+ * `fill`: on phones the options share the full width and long labels wrap, for sets too wide for
+ * a 320 px screen; from `sm` up it is the usual inline group.
  */
 export function Segmented<T extends string>({
   label,
@@ -109,15 +111,17 @@ export function Segmented<T extends string>({
   value,
   onChange,
   className = "",
+  fill = false,
 }: {
   label: string;
   options: { value: T; label: React.ReactNode; title?: string }[];
   value: T;
   onChange: (v: T) => void;
   className?: string;
+  fill?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className={cn("inline-flex rounded-lg bg-muted p-0.5", className)}>
+    <div role="group" aria-label={label} className={cn(fill ? "grid w-full auto-cols-fr grid-flow-col sm:inline-flex sm:w-auto" : "inline-flex", "rounded-lg bg-muted p-0.5", className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -127,6 +131,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             "h-11 min-w-11 rounded-md px-3 text-ui font-medium transition-colors sm:h-8 sm:min-w-9",
+            fill && "min-w-0 px-1 leading-tight sm:px-3",
             value === o.value ? "bg-card text-foreground ring-1 ring-border-strong" : "text-muted-foreground hover:text-foreground",
           )}
         >

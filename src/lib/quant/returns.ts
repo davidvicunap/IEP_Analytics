@@ -71,3 +71,18 @@ export function annualizedReturn(returns: readonly number[], periodsPerYear: num
 export function yearsBetween(fromIso: string, toIso: string): number {
   return (Date.parse(toIso) - Date.parse(fromIso)) / (365.25 * 86_400_000);
 }
+
+/**
+ * Momentum "12 minus 1": the return from a year ago to a month ago, P_{t−21} ÷ P_{t−252} − 1 in
+ * market days. The latest month is left out, where prices tend to reverse (Jegadeesh and Titman
+ * 1993, "Returns to Buying Winners and Selling Losers", Journal of Finance 48(1); the usual
+ * academic momentum factor).
+ */
+export function momentum(xs: readonly number[], lookback = 252, skip = 21): Q<number> {
+  const p = prices(xs);
+  if (!p.ok) return p;
+  if (!(lookback > skip && skip >= 0)) return fail("invalid_input");
+  if (xs.length < lookback + 1) return fail("too_short");
+  const n = xs.length - 1;
+  return ok(xs[n - skip] / xs[n - lookback] - 1);
+}

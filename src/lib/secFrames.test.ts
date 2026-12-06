@@ -9,6 +9,7 @@ describe("frames helpers", () => {
     expect(framePeriod({ period: "year" }, 2025)).toBe("CY2025");
     expect(framePeriod({ period: "prevYear" }, 2025)).toBe("CY2024");
     expect(framePeriod({ period: "yearEnd" }, 2025)).toBe("CY2025Q4I");
+    expect(framePeriod({ period: "prevYearEnd" }, 2025)).toBe("CY2024Q4I"); // assets a year earlier, for Piotroski F
     expect(frameUrl("Assets", "USD", "CY2025Q4I")).toBe("https://data.sec.gov/api/xbrl/frames/us-gaap/Assets/USD/CY2025Q4I.json");
   });
 

@@ -12,7 +12,7 @@ interface FrameSpec {
   input: keyof RatioInputs;
   concepts: string[]; // first concept with a value for a company wins, as in the statements
   uom: string;
-  period: "year" | "prevYear" | "yearEnd";
+  period: "year" | "prevYear" | "yearEnd" | "prevYearEnd";
   largest?: boolean; // revenue: the largest candidate wins, as in the statements
   fallback?: string[];
 }
@@ -38,12 +38,20 @@ export const FRAME_SPECS: FrameSpec[] = [
   { input: "currentDebt", concepts: chain("currentDebt"), uom: "USD", period: "yearEnd" },
   { input: "cash", concepts: chain("cash"), uom: "USD", period: "yearEnd" },
   { input: "depreciation", concepts: chain("depreciation"), uom: "USD", period: "year" },
+  // For the screener's Piotroski F and Altman Z″ (lib/factors.ts), with the year before's row.
+  { input: "currentAssets", concepts: chain("currentAssets"), uom: "USD", period: "yearEnd" },
+  { input: "currentLiabilities", concepts: chain("currentLiabilities"), uom: "USD", period: "yearEnd" },
+  { input: "retainedEarnings", concepts: chain("retainedEarnings"), uom: "USD", period: "yearEnd" },
+  { input: "totalLiabilities", concepts: chain("totalLiabilities"), uom: "USD", period: "yearEnd" },
+  { input: "dilutedShares", concepts: chain("dilutedShares"), uom: "shares", period: "year" },
+  { input: "assetsPrev", concepts: chain("totalAssets"), uom: "USD", period: "prevYearEnd" },
 ];
 
 /** Frame period code: annual flows use CY2025, balances at year end use CY2025Q4I. */
 export function framePeriod(spec: Pick<FrameSpec, "period">, year: number): string {
   if (spec.period === "prevYear") return `CY${year - 1}`;
   if (spec.period === "yearEnd") return `CY${year}Q4I`;
+  if (spec.period === "prevYearEnd") return `CY${year - 1}Q4I`;
   return `CY${year}`;
 }
 

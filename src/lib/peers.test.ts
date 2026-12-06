@@ -5,7 +5,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db/client";
-import { backfillSic, ensureSic, latestMetricsYear, peerInputs, rankPeers, refreshCompanyMetrics, type ListedPeer } from "./peers";
+import { backfillSic, ensureSic, latestMetricsYear, metricsComplete, peerInputs, rankPeers, refreshCompanyMetrics, type ListedPeer } from "./peers";
 import { assembleRatios, sectorComparison } from "./ratiosData";
 import type { StatementSet } from "./secFinancials";
 
@@ -77,6 +77,21 @@ describe("yearly peer inputs", () => {
   it("stores listed companies for the reference year", async () => {
     expect(await refreshCompanyMetrics(db, new Date("2026-11-07"), fetchJson)).toEqual({ year: 2025, companies: 3 });
     expect((await latestMetricsYear(db))?.year).toBe(2025);
+  });
+
+  it("stores the year before on request, with the figures the screener's scores read", async () => {
+    expect(await metricsComplete(db, 2025)).toBe(false); // no current assets in these frames
+    const prior = async (url: string) => {
+      if (url.endsWith("NetIncomeLoss/USD/CY2024.json")) return frame([[1, 80], [2, 18], [3, 4], [99, 1]]);
+      if (url.endsWith("AssetsCurrent/USD/CY2024Q4I.json")) return frame([[1, 40], [3, 10]]);
+      if (url.endsWith("Assets/USD/CY2023Q4I.json")) return frame([[1, 280]]);
+      throw notFound();
+    };
+    expect(await refreshCompanyMetrics(db, new Date("2026-11-07"), prior, 2024)).toEqual({ year: 2024, companies: 3 });
+    expect(await metricsComplete(db, 2024)).toBe(true);
+    const [big] = await db.select().from(schema.companyMetrics).where(eq(schema.companyMetrics.cik, 1)).orderBy(schema.companyMetrics.year).limit(1);
+    expect(big).toMatchObject({ year: 2024, inputs: { netIncome: 80, currentAssets: 40, assetsPrev: 280 } });
+    expect((await latestMetricsYear(db))?.year).toBe(2025); // the reference year stays the latest
   });
 
   it("returns peers in the same 2-digit SIC group, excluding the company", async () => {

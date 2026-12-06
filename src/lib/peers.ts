@@ -72,15 +72,21 @@ export async function latestMetricsYear(db: Db): Promise<{ year: number; updated
   return { year: row.year, updatedAt: u?.updatedAt ?? new Date(0) };
 }
 
-/** Picks the reference year from frame coverage and stores every listed company's inputs. */
-export async function refreshCompanyMetrics(db: Db, now = new Date(), fetchJson: FetchJson = secJson) {
-  const y = now.getUTCFullYear();
-  const counts = [];
-  for (const year of [y - 1, y - 2]) {
-    const pts = parseFrame(await fetchJson(frameUrl("NetIncomeLoss", "USD", `CY${year}`))).length;
-    counts.push({ year, pts });
+/**
+ * Stores every listed company's inputs for a year: the reference year, picked from frame coverage,
+ * or `onlyYear` (the year before it, which the screener's Piotroski F reads alongside).
+ */
+export async function refreshCompanyMetrics(db: Db, now = new Date(), fetchJson: FetchJson = secJson, onlyYear?: number) {
+  let year = onlyYear ?? null;
+  if (year === null) {
+    const y = now.getUTCFullYear();
+    const counts = [];
+    for (const yr of [y - 1, y - 2]) {
+      const pts = parseFrame(await fetchJson(frameUrl("NetIncomeLoss", "USD", `CY${yr}`))).length;
+      counts.push({ year: yr, pts });
+    }
+    year = pickReferenceYear(counts);
   }
-  const year = pickReferenceYear(counts);
   if (!year) throw new Error("metrics: no reference year");
 
   const listed = await db.selectDistinct({ cik: securities.cik }).from(securities).where(eq(securities.active, true));
@@ -99,6 +105,19 @@ export async function refreshCompanyMetrics(db: Db, now = new Date(), fetchJson:
       });
   }
   return { year, companies: rows.length };
+}
+
+/**
+ * Whether a year's stored inputs include the figures the screener's scores read (current assets,
+ * added after the first frames were stored): rows from before that need refreshing.
+ */
+export async function metricsComplete(db: Db, year: number): Promise<boolean> {
+  const [row] = await db
+    .select({ cik: companyMetrics.cik })
+    .from(companyMetrics)
+    .where(and(eq(companyMetrics.year, year), sql`${companyMetrics.inputs} ->> 'currentAssets' is not null`))
+    .limit(1);
+  return !!row;
 }
 
 // ---- Peers -------------------------------------------------------------------------------

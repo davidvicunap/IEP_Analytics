@@ -1,5 +1,5 @@
-// Server side of the screener: every listed company's latest yearly SEC inputs, one row per
-// company (its most valuable share class). Built from our database (no provider calls) and
+// Server side of the screener: every listed company's latest yearly SEC inputs (and the year
+// before's), one row per company (its most valuable share class), scored within its industry. Built from our database (no provider calls) and
 // kept in memory for a few hours per server instance: ~5,000 rows are too big for the data
 // cache, and they only change when the weekly SEC job runs.
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -8,7 +8,7 @@ import { companyMetrics, securities } from "@/db/schema";
 import { latestMetricsYear } from "./peers";
 import { secDb } from "./secSample";
 import { cleanInputs } from "./secFrames";
-import { screenRow, type ScreenRow } from "./screener";
+import { scoreRows, screenRow, type ScreenRow } from "./screener";
 import type { Result } from "./types";
 
 export interface Universe {
@@ -37,14 +37,18 @@ export async function loadUniverse(db: Db): Promise<Universe | null> {
     .innerJoin(companyMetrics, and(eq(companyMetrics.cik, securities.cik), eq(companyMetrics.year, latest.year)))
     .where(eq(securities.active, true))
     .orderBy(sql`${securities.rank} asc nulls last`, asc(securities.symbol));
+  // The year before, for Piotroski F and FCF growth (stored by the sector job a day after the reference year).
+  const before = await db.select({ cik: companyMetrics.cik, inputs: companyMetrics.inputs }).from(companyMetrics).where(eq(companyMetrics.year, latest.year - 1));
+  const prior = new Map(before.map((r) => [r.cik, cleanInputs(r.inputs)]));
   const seen = new Set<number>();
   const rows: ScreenRow[] = [];
   for (const r of raw) {
     if (seen.has(r.cik)) continue; // first row per company = its largest share class
     seen.add(r.cik);
-    rows.push(screenRow({ symbol: r.symbol, name: r.name, cik: r.cik, rank: r.rank, sic: r.sic, industry: r.industry }, cleanInputs(r.inputs)));
+    rows.push(screenRow({ symbol: r.symbol, name: r.name, cik: r.cik, rank: r.rank, sic: r.sic, industry: r.industry }, cleanInputs(r.inputs), prior.get(r.cik) ?? null));
   }
-  return { year: latest.year, updatedAt: latest.updatedAt.toISOString(), rows };
+  // Factor percentiles within each SEC industry, once per load: requests only filter and sort.
+  return { year: latest.year, updatedAt: latest.updatedAt.toISOString(), rows: scoreRows(rows) };
 }
 
 /** The screener's universe, or why it's unavailable (no database, no SEC data loaded yet). */

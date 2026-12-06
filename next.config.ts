@@ -5,10 +5,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The demo's SEC sample is read only by a local demo server (lib/secSample.ts): never ship it in functions.
   outputFileTracingExcludes: { "*": ["demo/**"] },
-  // The portfolio page became part of the research hub: holdings sit on each thesis.
+  // /portfolio is portfolio risk now (its old list lives on the hub).
   async redirects() {
     return [
-      { source: "/portfolio", destination: "/", permanent: false },
       // The followed list joined theses and holdings in "Your companies" on the hub.
       { source: "/watchlist", destination: "/", permanent: false },
     ];
