@@ -4,6 +4,7 @@
 // equal one (a followed list tried as a portfolio). The maths is lib/quant; this file lines the
 // series up, says which days and holdings a figure rests on, and why a figure is missing.
 // I/O: portfolioRiskData.ts. Page: /portfolio.
+import { CRYPTO_YEAR, yearOf } from "./crypto";
 import { closeOn } from "./dashboard";
 import {
   annualizedVolatility,
@@ -101,6 +102,8 @@ export interface RiskReport {
   monteCarlo: Q<Bootstrap>;
   /** Your record's time-weighted return over the look-back (or since your first trade); null for an equal-weight list. */
   timeWeighted: Q<TimeWeightedResult> | null;
+  /** Daily returns in a year and in a month: 365 and 30 when every holding is a coin (they trade every day), 252 and 21 otherwise. */
+  calendar: { year: number; month: number };
 }
 
 export type RiskAnswer =
@@ -167,6 +170,8 @@ export function buildRisk(input: RiskInput): RiskAnswer {
   const days = common.filter((t) => t >= requestedFrom);
   if (days.length - 1 < MIN_RETURNS) return { kind: "too_short", returns: Math.max(0, days.length - 1), newest, leftOut };
 
+  const year = yearOf(priced.map((p) => p.symbol));
+  const month = year === CRYPTO_YEAR ? 30 : 21;
   const closes = maps.map((m) => days.map((t) => m.get(t)!));
   const R = closes.map(returnsOf);
   const lastClose = closes.map((c) => c[c.length - 1]);
@@ -175,10 +180,16 @@ export function buildRisk(input: RiskInput): RiskAnswer {
   const weights = total !== null && total > 0 ? values.map((v) => v! / total) : priced.map(() => 1 / priced.length);
 
   const rp = portfolioReturns(weights, R);
-  // The market's returns on the same days (its close on a day it lacks is the one before).
+  // The market's returns on the same days (its close on a day it lacks is the one before). Coins
+  // are set against it on the market's own days: a coin's weekend counts in its Friday-to-Monday
+  // move, not against two days the market was shut.
   const marketSeries = input.series.get(MARKET);
   const marketClose = marketSeries && marketSeries.length ? closeOn(marketSeries) : null;
-  const marketCloses = marketClose ? days.map((t) => marketClose(t)) : null;
+  const marketDays = year === CRYPTO_YEAR && marketSeries ? new Set(marketSeries.map((d) => d.time)) : null;
+  const betaDays = marketDays ? days.filter((t) => marketDays.has(t)) : days;
+  const betaR = betaDays === days ? R : maps.map((m) => returnsOf(betaDays.map((t) => m.get(t)!)));
+  const betaRp = betaDays === days ? rp : portfolioReturns(weights, betaR);
+  const marketCloses = marketClose && betaDays.length > 1 ? betaDays.map((t) => marketClose(t)) : null;
   const rm: Q<number[]> = marketCloses && marketCloses.every((c): c is number => c !== null && c > 0) ? ok(returnsOf(marketCloses)) : fail("missing_price");
 
   const cov = covarianceMatrix(R);
@@ -189,8 +200,8 @@ export function buildRisk(input: RiskInput): RiskAnswer {
       weight: weights[i],
       shares: p.shares,
       value: values[i],
-      volatility: valueOf(annualizedVolatility(R[i], 252)),
-      beta: rm.ok ? valueOf(beta(R[i], rm.value)) : null,
+      volatility: valueOf(annualizedVolatility(R[i], year)),
+      beta: rm.ok ? valueOf(beta(betaR[i], rm.value)) : null,
       riskShare: shares.ok ? shares.value[i] : null,
       since: firstDays[i],
       short: firstDays[i] > addDays(requestedFrom, SHORT_GRACE_DAYS),
@@ -207,13 +218,14 @@ export function buildRisk(input: RiskInput): RiskAnswer {
     value: total,
     holdings,
     leftOut,
-    volatility: rp.ok ? annualizedVolatility(rp.value, 252) : rp,
-    beta: !rp.ok ? rp : !rm.ok ? rm : beta(rp.value, rm.value),
+    volatility: rp.ok ? annualizedVolatility(rp.value, year) : rp,
+    beta: !betaRp.ok ? betaRp : !rm.ok ? rm : beta(betaRp.value, rm.value),
     drawdown: rp.ok ? drawdownOf(rp.value, days) : rp,
     losses: ([1, 10] as const).map((h) => ({ horizon: h, ...lossesOf(rp, h) })),
     correlation: corr && corr.ok ? { symbols: holdings.map((h) => h.symbol), matrix: corr.value } : null,
-    monteCarlo: rp.ok ? bootstrapGrowth(rp.value, MONTE_CARLO) : rp,
+    monteCarlo: rp.ok ? bootstrapGrowth(rp.value, { ...MONTE_CARLO, horizon: 12 * month, every: month }) : rp,
     timeWeighted: input.basis === "holdings" && input.record ? timeWeighted(input.record, input.series, requestedFrom, last) : null,
+    calendar: { year, month },
   };
   return { kind: "report", report };
 }

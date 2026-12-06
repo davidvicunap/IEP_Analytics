@@ -19,6 +19,7 @@ export const SECTIONS = {
   dcf: { words: ["dcf", "descontado", "discounted", "expectativas", "expectations", "implied", "implicito"], path: "?tab=valuation" },
   filings: { words: ["filings", "informes", "presentaciones", "sec"], path: "?tab=filings" },
   insiders: { words: ["insiders", "directivos", "form4"], path: "?tab=filings&view=insiders" },
+  institutions: { words: ["institutions", "institucionales", "instituciones", "13f", "holders", "tenedores", "inversores"], path: "?tab=filings&view=institutions" },
   news: { words: ["noticias", "news"], path: "?tab=filings&view=news" },
   research: { words: ["analisis", "research", "tesis", "thesis", "notas", "notes"], path: "?tab=research" },
   report: { words: ["10-k", "10k", "informe", "report", "lector", "reader", "leer", "read"], path: "/report" },
@@ -37,6 +38,7 @@ export const PAGES = {
   canvas: { words: ["canvas", "lienzo", "mesa", "workspace", "trading", "ventanas", "windows"], href: "/canvas" },
   size: { words: SIZE_WORDS, href: "/size" },
   options: { words: OPTIONS_WORDS, href: "/options" },
+  backtest: { words: ["backtest", "backtester", "backtesting", "estrategia", "strategy", "regla", "rule", "walk-forward", "walkforward"], href: "/backtest" },
 } as const;
 export type PageId = keyof typeof PAGES;
 

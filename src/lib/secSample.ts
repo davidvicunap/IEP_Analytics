@@ -32,6 +32,11 @@ const file = (name: string) => `${process.cwd()}/${SAMPLE_DIR}/${name}`;
 const exists = (name: string) => builtin<typeof import("node:fs")>("node:fs").existsSync(file(name));
 const readJson = (name: string): unknown => JSON.parse(builtin<typeof import("node:fs")>("node:fs").readFileSync(file(name), "utf8"));
 
+/** A recorded file's bytes, or null when the sample doesn't have it. */
+export function sampleBytes(name: string): Uint8Array | null {
+  return exists(name) ? new Uint8Array(builtin<typeof import("node:fs")>("node:fs").readFileSync(file(name))) : null;
+}
+
 /** One copy per process (pages and API routes are separate bundles). */
 function shared<T>(name: string): { get: () => T | undefined; set: (v: T | undefined) => void } {
   const g = globalThis as unknown as Record<symbol, T | undefined>;

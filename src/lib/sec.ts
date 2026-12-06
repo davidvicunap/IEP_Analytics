@@ -68,10 +68,10 @@ export async function secFailed(url: string, status: number | null): Promise<voi
 }
 
 /** One request to the SEC, identified as it asks; a failed answer or no answer is counted. */
-export async function secFetch(url: string, accept: string, timeoutMs: number): Promise<Response> {
+export async function secFetch(url: string, accept: string, timeoutMs: number, headers: Record<string, string> = {}): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(url, { headers: { "User-Agent": secUserAgent(), Accept: accept }, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    res = await fetch(url, { headers: { ...headers, "User-Agent": secUserAgent(), Accept: accept }, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) {
     await secFailed(url, null);
     throw e;
@@ -93,6 +93,33 @@ export async function secText(url: string, timeoutMs = 15_000): Promise<string> 
   const res = await secFetch(url, "application/xml,text/xml,*/*", timeoutMs);
   if (!res.ok) throw new SecHttpError(res.status, url);
   return res.text();
+}
+
+/**
+ * Bytes of a large SEC file: `start` to `end` inclusive, or with a negative `start` and no end,
+ * its last -start bytes. Answers the file's full size and when it last changed.
+ */
+export async function secRange(url: string, start: number, end: number | null, timeoutMs = 30_000): Promise<{ bytes: Uint8Array; size: number; modified: string | null }> {
+  if (usingSample()) throw new SampleMiss(url);
+  await secSlot();
+  const range = start < 0 ? `bytes=${start}` : `bytes=${start}-${end ?? ""}`;
+  const res = await secFetch(url, "application/octet-stream,*/*", timeoutMs, { Range: range });
+  if (!res.ok) throw new SecHttpError(res.status, url);
+  if (res.status !== 206) throw new Error(`sec: no byte ranges for ${url}`);
+  const size = Number(res.headers.get("content-range")?.split("/")[1]);
+  if (!Number.isFinite(size)) throw new Error(`sec: no size for ${url}`);
+  const modified = res.headers.get("last-modified");
+  return { bytes: new Uint8Array(await res.arrayBuffer()), size, modified: modified ? new Date(modified).toISOString() : null };
+}
+
+/** A byte range of a large SEC file as it arrives (`timeoutMs` covers the whole download). */
+export async function secStream(url: string, start: number, end: number, timeoutMs: number): Promise<ReadableStream<Uint8Array>> {
+  if (usingSample()) throw new SampleMiss(url);
+  await secSlot();
+  const res = await secFetch(url, "application/octet-stream,*/*", timeoutMs, { Range: `bytes=${start}-${end}` });
+  if (!res.ok) throw new SecHttpError(res.status, url);
+  if (res.status !== 206 || !res.body) throw new Error(`sec: no byte ranges for ${url}`);
+  return res.body;
 }
 
 /** JSON from the SEC; in demo mode, the recorded sample's answer (never the network). */

@@ -106,7 +106,8 @@ async function main() {
   // The year before, for the screener's Piotroski F (the cron stores it the day after).
   log("metrics_prior", await refreshCompanyMetrics(db, new Date(), live, metrics.year - 1));
 
-  await rm(out, { recursive: true, force: true });
+  // Only what this script writes: the 13F holders (record-13f-sample.ts) stay.
+  for (const d of ["facts", "submissions"]) await rm(path.join(out, d), { recursive: true, force: true });
   await mkdir(path.join(out, "facts"), { recursive: true });
   await mkdir(path.join(out, "submissions"), { recursive: true });
   for (const r of withSic) {

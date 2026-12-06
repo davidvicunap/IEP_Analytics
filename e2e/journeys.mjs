@@ -329,7 +329,7 @@ await test("keyboard shortcuts: ? lists them, g then h/s/c goes, 1–5 pick a st
   await p.context().close();
 });
 
-await test("navigation: research, canvas and screener; More holds portfolio risk, the options lab and the method; the old list addresses open the hub; a sheet on phones", async () => {
+await test("navigation: research, canvas and screener; More holds portfolio risk, the options lab, the backtester and the method; the old list addresses open the hub; a sheet on phones", async () => {
   const p = await page({ lang: "en" });
   await p.goto(base + "/");
   await p.getByRole("heading", { level: 1, name: "My research" }).waitFor();
@@ -342,6 +342,7 @@ await test("navigation: research, canvas and screener; More holds portfolio risk
   await axe(p);
   // Portfolio risk and the options lab are pages of their own, one click from More.
   await p.getByRole("link", { name: /Options lab/ }).waitFor();
+  await p.getByRole("link", { name: /Backtester/ }).waitFor();
   await p.getByRole("link", { name: /Portfolio risk/ }).click();
   await p.waitForURL((u) => u.pathname === "/portfolio");
   await p.getByRole("heading", { level: 1, name: "Portfolio risk" }).waitFor();
@@ -2064,6 +2065,247 @@ await test("options lab: without a company nothing is guessed (price and volatil
   await p.context().close();
 });
 
+await test("backtester: a moving-average rule on the funds, SPY's line worked out again here; settings in the address, refused values explained, costs, the chart by keyboard, trades and a walk-forward test out of sample", async () => {
+  const p = await page({ lang: "en", user: newUser(), theme: "dark", colorScheme: "dark" });
+  await p.goto(base + "/backtest?u=funds");
+  await p.getByTestId("bt-results").waitFor({ timeout: 30_000 });
+  await p.getByText("Today's list, tested on the past").waitFor();
+  assert((await p.getByText("Past results don't predict future results.").count()) >= 3, "the warning beside each result");
+
+  // The same prices the page tested, read here: SPY bought at the close of the rule's first decision (day 200).
+  const r = await p.context().request.get(`${base}/api/backtest/prices?u=funds`);
+  const { data } = await r.json();
+  const from = 200;
+  const to = data.dates.length - 1;
+  const fmt = (iso) => new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(iso + "T00:00:00"));
+  const period = await p.getByTestId("bt-period").innerText();
+  assert(period === `${fmt(data.dates[from])} to ${fmt(data.dates[to])} · ${data.companies.length} companies`, `period ${period}`);
+  const years = (Date.parse(data.dates[to]) - Date.parse(data.dates[from])) / (365.25 * 86_400_000);
+  const spyCagr = (data.spy[to] / data.spy[from]) ** (1 / years) - 1;
+  const stats = await p.getByTestId("bt-stats").innerText();
+  const shown = Number(/SPY held, a year: ([+−-]?[\d.]+)%/.exec(stats)[1].replace("−", "-"));
+  assert(Math.abs(shown - spyCagr * 100) <= 0.051, `SPY a year ${shown} vs ${(spyCagr * 100).toFixed(3)}`);
+
+  // The trade list: 20 rows, then all of them.
+  const trades = Number((await p.getByTestId("bt-trade-count").innerText()).replace(/,/g, ""));
+  const rows = p.getByTestId("bt-trades").locator("tbody tr");
+  assert((await rows.count()) === Math.min(20, trades), `rows ${await rows.count()} of ${trades}`);
+  if (trades > 20) {
+    await p.getByTestId("bt-trades-all").click();
+    await until(async () => (await rows.count()) === trades, "all trades");
+  }
+
+  // The chart: arrows and Home/End move the readout; no shortcut fires.
+  const readout = p.getByTestId("bt-readout");
+  assert((await readout.innerText()).startsWith(fmt(data.dates[to])), await readout.innerText());
+  await p.getByTestId("bt-equity").focus();
+  await p.keyboard.press("Home");
+  await until(async () => (await readout.innerText()).startsWith(fmt(data.dates[from])), async () => `Home: ${await readout.innerText()}`);
+  await p.keyboard.press("ArrowRight");
+  await until(async () => (await readout.innerText()).startsWith(fmt(data.dates[from + 1])), "→ a day");
+  assert(new URL(p.url()).pathname === "/backtest", "a shortcut fired");
+
+  // A refused value is explained and not applied; a pair that can't go together is named.
+  const fast = p.getByLabel("Fast average (days)");
+  await fast.fill("1");
+  await p.getByTestId("bt-invalid-fast").getByText("Use 2 to 250, whole numbers.", { exact: false }).waitFor();
+  assert(!new URL(p.url()).searchParams.has("fast"), "a refused value reached the address");
+  await fast.fill("200");
+  await p.getByTestId("bt-problem").getByText("The fast average needs fewer days than the slow one.").waitFor();
+  await fast.fill("20");
+  await until(() => new URL(p.url()).searchParams.get("fast") === "20", "fast=20 in the address");
+  await p.getByTestId("bt-problem").waitFor({ state: "detached" });
+
+  // Costs are on by default; with none, nothing is paid.
+  assert(/Commissions paid: US\$ [1-9]/.test(await p.getByTestId("bt-results").innerText()), "costs on by default");
+  await p.getByLabel("Commission per trade ($)").fill("0");
+  await p.getByLabel("Slippage (bp)").fill("0");
+  await until(async () => (await p.getByTestId("bt-results").innerText()).includes("Commissions paid: US$ 0.00."), "no costs");
+  const q = new URL(p.url()).searchParams;
+  assert(q.get("fee") === "0" && q.get("slip") === "0" && q.get("u") === "funds", `address ${p.url()}`);
+
+  // Momentum: the top 3 by 12-month return, rebalanced monthly; the address keeps it, and a reload starts from it.
+  await p.getByRole("button", { name: "Momentum", exact: true }).click();
+  await p.getByLabel("Hold the top").fill("3");
+  await until(() => new URL(p.url()).searchParams.get("r") === "momentum" && new URL(p.url()).searchParams.get("top") === "3", async () => `address ${p.url()}`);
+  await p.getByTestId("bt-how").getByText("holds the 3 companies with the best return over the past 12 months", { exact: false }).waitFor();
+  await p.reload();
+  await p.getByTestId("bt-results").waitFor({ timeout: 30_000 });
+  assert((await p.getByRole("button", { name: "Momentum", exact: true }).getAttribute("aria-pressed")) === "true", "momentum after a reload");
+  assert((await p.getByLabel("Hold the top").inputValue()) === "3", "top 3 after a reload");
+
+  // Back to moving averages for the walk-forward: windows of 504 days chosen, 126 traded, from day 200.
+  await p.getByRole("button", { name: "Moving averages", exact: true }).click();
+  await p.getByTestId("bt-wf-run").click();
+  await p.getByTestId("bt-wf-result").waitFor({ timeout: 30_000 });
+  let windows = 0;
+  for (let s = 200; ; s += 126) {
+    const outFrom = s + 504;
+    const outTo = Math.min(outFrom + 125, data.dates.length - 1);
+    if (outTo - outFrom + 1 < 21) break;
+    windows++;
+    if (outTo === data.dates.length - 1) break;
+  }
+  const table = p.getByRole("region", { name: "Walk-forward windows" });
+  assert((await table.locator("tbody tr").count()) === windows, `windows ${await table.locator("tbody tr").count()} vs ${windows}`);
+  const wf = await p.getByTestId("bt-wf-result").innerText();
+  assert(wf.includes("In sample, for contrast") && wf.includes(`${fmt(data.dates[200 + 504])} to `), `out of sample starts after the first choice: ${wf.slice(0, 200)}`);
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("backtester: your companies on a phone in Spanish from 320 px; no companies or saved screens say what to do; a saved screen tests its first companies", async () => {
+  const p = await page({ lang: "es", width: 320, height: 760, touch: true, user: newUser(), watchlist: ["MSFT", "KO", "JPM"] });
+  await p.goto(base + "/backtest");
+  await p.getByTestId("bt-results").waitFor({ timeout: 30_000 });
+  assert((await p.getByTestId("bt-period").innerText()).endsWith("· 3 empresas"), await p.getByTestId("bt-period").innerText());
+  await p.getByText("Estas empresas se eligieron hoy", { exact: false }).waitFor();
+  await p.getByText("Los resultados pasados no predicen los futuros.").first().waitFor();
+  await p.getByRole("button", { name: "Momento", exact: true }).click();
+  await p.getByTestId("bt-results").waitFor();
+  await axe(p);
+  const wide = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(wide <= 0, `the page scrolls ${wide} px sideways at 320`);
+
+  // No saved screens: the way to make one.
+  await p.getByRole("button", { name: "Un filtro guardado" }).click();
+  await p.getByTestId("bt-empty").getByText("Aún no tienes filtros guardados", { exact: false }).waitFor();
+  await p.getByTestId("bt-empty").getByRole("link", { name: "Abrir el buscador" }).waitFor();
+  // With one, its first companies (all 48 matches in the sample, under the 50 cap).
+  await p.evaluate(() => localStorage.setItem("iep:screens", JSON.stringify([{ name: "Todo", query: "" }])));
+  await p.reload();
+  await until(() => new URL(p.url()).searchParams.get("u") === "screen", "the screen universe in the address");
+  await p.getByTestId("bt-results").waitFor({ timeout: 30_000 });
+  assert((await p.getByTestId("bt-screen").inputValue()) === "Todo", "the saved screen picked");
+  assert(/· (4\d|50) empresas$/.test(await p.getByTestId("bt-period").innerText()), await p.getByTestId("bt-period").innerText());
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // Nothing followed, held or researched: say so, and offer the funds.
+  const e = await page({ lang: "en", user: newUser() });
+  await e.goto(base + "/backtest");
+  await e.getByTestId("bt-empty").getByText("Follow, hold or research a company", { exact: false }).waitFor();
+  await e.getByTestId("bt-empty").getByRole("button", { name: "Funds" }).click();
+  await until(() => new URL(e.url()).searchParams.get("u") === "funds", "funds in the address");
+  await e.getByTestId("bt-results").waitFor({ timeout: 30_000 });
+  assert(e.errors.length === 0, e.errors.join(" | "));
+  await e.context().close();
+});
+
+await test("crypto: Bitcoin found by name; its page has the price, our chart and its year over 365 days worked out again, no company tabs and why, no earnings call; followed, it's on the hub as crypto and the backtester names it", async () => {
+  const p = await page({ lang: "en", user: newUser(), theme: "dark", colorScheme: "dark" });
+  const asked = [];
+  p.on("request", (r) => asked.push(new URL(r.url()).pathname));
+  await p.goto(base + "/");
+  const box = searchBox(p).first();
+  await box.pressSequentially("bitcoin");
+  await p.getByRole("option", { name: /Bitcoin/ }).waitFor();
+  await box.press("Enter");
+  await p.waitForURL(/\/stock\/BTCUSD/);
+  await p.getByRole("heading", { level: 1, name: "Bitcoin" }).waitFor();
+  await p.getByText("Cryptocurrency", { exact: true }).waitFor();
+  // Two tabs: no company behind a coin, and the page says so.
+  const tabs = await p.getByRole("tab").allInnerTexts();
+  assert(tabs.join() === "Overview,My research", `tabs ${tabs}`);
+  await p.getByTestId("coin-no-fundamentals").getByText("isn't a company", { exact: false }).waitFor();
+
+  // The year from the same daily prices, weekends included: the close on or before 365 days back, and √365.
+  const r = await p.context().request.get(`${base}/api/history/BTCUSD`);
+  const { data } = await r.json();
+  assert(data.days.some((d) => new Date(d.time + "T00:00:00Z").getUTCDay() === 6), "no Saturday bars");
+  const days = data.days;
+  const last = days.at(-1);
+  const back = new Date(Date.parse(last.time) - 365 * 86_400_000).toISOString().slice(0, 10);
+  const k = days.findLastIndex((d) => d.time <= back);
+  const year = days.slice(k);
+  const rs = year.slice(1).map((d, i) => d.close / year[i].close - 1);
+  const mean = rs.reduce((s, x) => s + x, 0) / rs.length;
+  const vol = Math.sqrt(rs.reduce((s, x) => s + (x - mean) ** 2, 0) / (rs.length - 1)) * Math.sqrt(365);
+  const num = async (id) => Number((await p.getByTestId(id).innerText()).replace("−", "-").replace(/[+%,]/g, ""));
+  await p.getByTestId("coin-figures").waitFor();
+  assert(Math.abs((await num("coin-year")) - (last.close / year[0].close - 1) * 100) <= 0.051, `year ${await num("coin-year")}`);
+  assert(Math.abs((await num("coin-volatility")) - vol * 100) <= 0.051, `volatility ${await num("coin-volatility")} vs ${(vol * 100).toFixed(2)}`);
+  assert(!asked.some((x) => x.startsWith("/api/earnings")), "a coin asked for results dates");
+  await axe(p);
+
+  // Followed: on the hub, grouped as crypto; the backtester says why it isn't tested.
+  await p.getByRole("button", { name: "Follow", exact: true }).click();
+  await p.getByRole("button", { name: "Following", exact: true }).waitFor();
+  await p.goto(base + "/");
+  await p.locator("[data-nav-item]", { hasText: "BTCUSD" }).first().waitFor();
+  await p.goto(base + "/backtest");
+  await p.getByTestId("bt-left-out").getByText("BTCUSD (a coin: it trades every day", { exact: false }).waitFor();
+  await p.getByTestId("bt-empty").getByText("Follow, hold or research a company", { exact: false }).waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // Ether on a phone, in Spanish, from 320 px.
+  const m = await page({ lang: "es", width: 320, height: 760, touch: true });
+  await m.goto(base + "/stock/ETHUSD");
+  await m.getByRole("heading", { level: 1, name: "Ether" }).waitFor();
+  await m.getByText("Criptomoneda", { exact: true }).waitFor();
+  assert((await m.getByRole("tab").allInnerTexts()).join() === "Resumen,Mi análisis", "phone tabs");
+  await m.getByTestId("coin-figures").waitFor();
+  await m.getByTestId("coin-no-fundamentals").getByText("no es una empresa", { exact: false }).waitFor();
+  await axe(m);
+  const wide = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(wide <= 0, `the page scrolls ${wide} px sideways at 320`);
+  assert(m.errors.length === 0, m.errors.join(" | "));
+  await m.context().close();
+});
+
+await test("institutions: a company's 13F holders on the SEC sample, the quarter and its 45-day lag first; each holder's part worked out again from the shares; reached from the Filings tab; outside the sample said so; 320 px in Spanish", async () => {
+  const p = await page({ lang: "en", theme: "dark", colorScheme: "dark", secSample: true });
+  await p.goto(base + "/stock/KO?tab=filings");
+  const view = p.getByRole("button", { name: "Institutions", exact: true });
+  await until(async () => {
+    if ((await view.getAttribute("aria-pressed")) !== "true") await view.click();
+    return (await view.getAttribute("aria-pressed")) === "true";
+  }, "Institutions never opened");
+  await p.waitForURL(/view=institutions/);
+  const rows = p.getByTestId("inst-top").locator("tr");
+  await rows.first().waitFor();
+  await p.getByTestId("inst-quarter").getByText("(45 days)", { exact: false }).waitFor();
+
+  // The page shows what the API answers, and each holder's part is its shares over all 13F shares.
+  const r = await p.context().request.get(`${base}/api/sec/institutions/KO`);
+  const { data } = await r.json();
+  assert(data.kind === "report" && data.quarter.due > data.quarter.period, `answer ${data.kind}`);
+  const o = data.ownership;
+  const n = (s) => Number(s.replace(/[,%]/g, ""));
+  assert(n(await p.getByTestId("inst-holders").innerText()) === o.holders, "holders");
+  assert((await rows.count()) === o.top.length && o.top.length === 10, `rows ${await rows.count()}`);
+  const total = o.shares;
+  for (let i = 0; i < 3; i++) {
+    const cells = await rows.nth(i).locator("td").allInnerTexts();
+    assert(n(cells[0]) === o.top[i].shares, `shares row ${i}`);
+    assert(Math.abs(n(cells[1]) - (o.top[i].shares / total) * 100) <= 0.051, `part row ${i}: ${cells[1]}`);
+    if (o.top[i].previous === 0) assert(cells[2] === "New", `change row ${i}`);
+  }
+  // Holders rank by shares.
+  assert(o.top.every((t, i) => i === 0 || o.top[i - 1].shares >= t.shares), "ranked");
+  await p.getByTestId("institutions").getByText("How it's calculated").click();
+  await p.getByText("can count the same shares twice", { exact: false }).waitFor();
+  await axe(p);
+
+  // A company outside the demo's sample.
+  await p.goto(base + "/stock/TSLA?tab=filings&view=institutions");
+  await p.getByTestId("institutions").getByText("Not in the demo's SEC sample", { exact: false }).waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  const m = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await m.goto(base + "/stock/NVDA?tab=filings&view=institutions");
+  await m.getByTestId("inst-top").locator("tr").first().waitFor();
+  await m.getByTestId("inst-quarter").getByText("(45 días)", { exact: false }).waitFor();
+  await axe(m);
+  const wide = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(wide <= 0, `the page scrolls ${wide} px sideways at 320`);
+  assert(m.errors.length === 0, m.errors.join(" | "));
+  await m.context().close();
+});
+
 await test("trading canvas: a template, linked windows, notes and a plan written on the canvas land in the company's notebook, a window moved by keyboard and by drag, close and undo, maximize, saved across reloads; a sheet on phones", async () => {
   const p = await page({ lang: "en" });
   await p.route(/\/api\/search\?q=/, (r) => {
@@ -2640,7 +2882,12 @@ await test("screener factors: percentiles within the industry and a weighted com
   // Spanish, on a phone: the factor controls wait behind "More filters"; nothing scrolls sideways.
   const m = await page({ lang: "es", secSample: true, width: 320, height: 720, touch: true });
   await m.goto(base + "/screener?sort=composite");
-  await m.getByRole("button", { name: /^Más filtros: factores/ }).click();
+  // A tap before the page is live does nothing (seen under load): tap until it says it's open.
+  const more = m.getByRole("button", { name: /^Más filtros: factores/ });
+  await until(async () => {
+    if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+    return (await more.getAttribute("aria-expanded")) === "true";
+  }, "Más filtros never opened", 20_000);
   await m.getByRole("group", { name: "Calidad: Peso en la compuesta" }).waitFor();
   assert((await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, "horizontal overflow at 320 px");
   await axe(m);

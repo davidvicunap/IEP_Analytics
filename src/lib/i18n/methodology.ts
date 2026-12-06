@@ -314,6 +314,58 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "backtester",
+      title: "Backtester",
+      body: [
+        "En /backtest: una regla sencilla probada con precios diarios pasados del almacén de precios (los mismos del gráfico), sobre tus empresas, las primeras 50 de un filtro guardado o 15 fondos amplios y sectoriales. La prueba se calcula en tu navegador. [lib/quant/backtest.ts, lib/backtestLab.ts]",
+        {
+          list: [
+            "Sin mirar al futuro: la regla decide con el cierre de un día y opera en la apertura del siguiente. La regla solo ve los días hasta el que decide; una prueba que pidiera un día posterior se detiene con un error (lo comprueba un test).",
+            "Reglas: medias móviles (mantiene la empresa mientras la media rápida de cierres está por encima de la lenta), RSI de Wilder (compra por debajo de un nivel, vende por encima de otro), ruptura (compra si un cierre supera el máximo de los N cierres anteriores, vende si cae bajo el mínimo de los M anteriores) y momentum (cada 21 días de mercado, las K empresas con mejor rentabilidad de 6 o 12 meses, a partes iguales). Los indicadores usan los días con precio de cada empresa.",
+            "Tamaño: en las tres primeras reglas cada empresa tiene una parte igual del dinero (1 ÷ número de empresas) mientras la regla la mantiene; el resto queda en efectivo, sin intereses. Los ajustes de menos del 1 % no se operan. Se admiten fracciones de acción.",
+            "Stop-loss y take profit: se miran con el cierre frente al precio medio de compra y se venden en la apertura siguiente. Tras uno, la empresa no vuelve a comprarse hasta que la regla dé una entrada nueva (o, en momentum, hasta el siguiente reequilibrio).",
+            "Costes, activados por defecto: comisión fija por operación + puntos básicos sobre el importe, y deslizamiento: se compra a la apertura × (1 + d) y se vende a la apertura × (1 − d). Las ventas van antes que las compras, y una compra nunca gasta más efectivo del que hay.",
+            "Cifras: crecimiento anual compuesto (años = días naturales ÷ 365,25), Sharpe y Sortino con rentabilidades diarias, tipo sin riesgo 0 % y 252 días al año, caída máxima desde un pico, operaciones ganadoras (resultado > 0) y la media de ganadoras y perdedoras, tiempo invertido (la media de la parte del dinero en empresas), rotación (la mitad de lo comprado y vendido ÷ el valor medio ÷ los años). SPY: comprado al cierre del primer día de la prueba y mantenido.",
+            "Fuera de muestra (walk-forward): se elige entre unos pocos ajustes por el mejor Sharpe en 504 días (dos años), se opera con esa elección los 126 días siguientes (seis meses) y se avanza 126 días. Solo esos tramos de seis meses, encadenados en una prueba, dan el resultado; las cifras de los dos años de elección se muestran al lado solo para comparar.",
+            "Sesgo de supervivencia: las empresas son las de hoy. Las que quebraron, fueron compradas o dejaron de cumplir el filtro no están, así que el resultado probablemente es mejor que el de una prueba que solo pudiera conocer lo que cotizaba entonces. Solo precios: sin dividendos, ni para la regla ni para SPY.",
+          ],
+        },
+        "El motor se comprueba con una operación calculada a mano con comisiones y deslizamiento (verificada en Python), un test que intenta mirar el día siguiente y debe fallar, y que añadir días después de una fecha no cambia nada antes de ella. Los resultados pasados no predicen los futuros. Coste en FMP: ninguno con las series ya guardadas; como mucho 4 primeras cargas por consulta para una empresa nunca guardada.",
+      ],
+    },
+    {
+      id: "institutions",
+      title: "Inversores institucionales (13F)",
+      body: [
+        "Informes SEC › Instituciones muestra quién tiene la acción según los conjuntos de datos del Formulario 13F de la SEC (dominio público). Todo gestor con 100 millones de dólares o más en acciones cotizadas en EE. UU. declara lo que tenía al cierre de cada trimestre, en 45 días. La SEC publica lo recibido en periodos de tres meses (del 1 de junio al 31 de agosto están las posiciones al 30 de junio), unas semanas después de cerrar cada periodo: las cifras llegan con meses de retraso y la página dice de qué trimestre son, cuándo vencía el plazo y cuándo se publicó el conjunto. [lib/thirteenF.ts, lib/institutionsData.ts]",
+        {
+          list: [
+            "Qué declaraciones cuentan: para cada gestor, su última declaración completa del trimestre (una enmienda de tipo «restatement» la reemplaza) más las enmiendas que añaden posiciones presentadas después. Los avisos (13F-NT) no tienen posiciones. Las declaraciones tardías de un trimestre que llegan en el periodo siguiente no se incluyen.",
+            "Qué se suma: acciones (SH) tal como se declaran, sin opciones (put o call) ni importes de principal (bonos); varias líneas de un gestor para el mismo valor se suman. Gestores que comparten decisiones sobre una posición pueden declararla cada uno, así que los totales pueden contar dos veces las mismas acciones; por eso no damos un porcentaje de las acciones en circulación.",
+            "Cambios: frente al trimestre anterior, gestores que entraron (no la tenían), que salieron (ya no declaran ninguna), que subieron o bajaron su número de acciones. Un gestor nuevo entre los mayores aparece como «Nueva». Si el trimestre anterior no está cargado, no se muestra ningún cambio.",
+            "CUSIP: las declaraciones identifican los valores por CUSIP, no por ticker. Lo tomamos de las listas de entregas fallidas (fails-to-deliver) de la SEC, que dan los dos; un ticker que no aparece en las últimas no se puede buscar, y la página lo dice.",
+            "Carga: un proceso diario lee el conjunto de datos de la SEC por partes (su índice, las dos tablas pequeñas y la de posiciones descomprimida al vuelo) y guarda solo las empresas que alguien sigue, tiene o analiza; un trimestre por ejecución. Si un conjunto no se puede leer, el trimestre queda marcado como no disponible y la página lo dice en vez de presentar el anterior como el último. No gasta llamadas a FMP.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "crypto",
+      title: "Criptomonedas (BTC y ETH)",
+      body: [
+        "Bitcoin y Ether se abren en la página de una acción, como /stock/BTCUSD y /stock/ETHUSD: su precio (FMP, con su hora), nuestro gráfico con los precios diarios guardados (el de TradingView a un clic), las cifras de abajo y tu análisis y operaciones. No hay pestañas de empresa: una moneda no tiene estados financieros, informes a la SEC, fechas de resultados ni múltiplos. [lib/crypto.ts]",
+        {
+          list: [
+            "Días: una moneda cotiza todos los días, también los fines de semana. Su día termina a medianoche UTC y la barra se guarda desde una hora después; los fines de semana son días como los demás.",
+            "Último año: el último cierre ÷ el cierre de 365 días antes (o el anterior más cercano) − 1. Volatilidad: la desviación típica muestral de las rentabilidades diarias del último año × √365. Peor caída: desde un máximo, en todos los días guardados (hasta 5 años). Peor día: la peor rentabilidad diaria del último año.",
+            "Riesgo de la cartera: si todas las posiciones son monedas, un año son 365 rentabilidades diarias y el año que viene, 12 meses de 30 días; la beta frente a SPY se mide en los días de mercado (el fin de semana de una moneda cuenta en su movimiento de viernes a lunes). Con acciones, se usan los días que todas tienen (días de mercado): el movimiento del fin de semana de una moneda cuenta en el del lunes, y el año son 252.",
+            "El buscador encuentra las monedas por nombre o código sin llamadas. BTC solo es el ticker de un fondo cotizado, así que las monedas van por su par con el dólar. El backtester no las mezcla con acciones: sus reglas usan los días de mercado.",
+          ],
+        },
+        "Coste en FMP: según su documentación, el plan gratuito incluye la cotización y 5 años de precios diarios de BTCUSD y ETHUSD (lo consultamos en su documentación, no gastando llamadas). Una cotización es 1 llamada por moneda y periodo de caché; la primera carga de su historia, 1; después, como mucho 1 al día. Sin perfil ni fechas de resultados. La cotización conjunta de criptomonedas no está en el plan gratuito.",
+      ],
+    },
+    {
       id: "limits",
       title: "Límites",
       body: [
@@ -619,6 +671,58 @@ const en: MethodologyText = {
           ],
         },
         "Checked against Hull's examples (bull spread, bear spread, butterfly, straddle), put–call parity and finite differences of every Greek.",
+      ],
+    },
+    {
+      id: "backtester",
+      title: "Backtester",
+      body: [
+        "On /backtest: a simple rule tested on past daily prices from the price store (the same as the chart), over your companies, the first 50 of a saved screen or 15 broad and sector funds. The test runs in your browser. [lib/quant/backtest.ts, lib/backtestLab.ts]",
+        {
+          list: [
+            "No look-ahead: the rule decides on a day's close and trades at the next day's open. The rule sees only the days up to the one it decides on; a test that asked for a later day stops with an error (a test checks this).",
+            "Rules: moving averages (holds a company while the fast average close is above the slow one), Wilder's RSI (buys below one level, sells above another), breakout (buys when a close beats the highest of the N closes before it, sells when one falls below the lowest of the M before it) and momentum (every 21 market days, the K companies with the best 6- or 12-month return, in equal parts). Indicators use each company's own days with a price.",
+            "Size: in the first three rules each company gets an equal share of the money (1 ÷ the number of companies) while the rule holds it; the rest stays in cash, earning nothing. Changes under 1% aren't traded. Fractional shares are allowed.",
+            "Stop-loss and take profit: checked on the close against the average buy price, sold at the next open. After one, the company isn't bought again until the rule gives a new entry (for momentum, until the next rebalance).",
+            "Costs, on by default: a fixed commission per trade + basis points of the amount, and slippage: buys fill at the open × (1 + s), sales at the open × (1 − s). Sales go before buys, and a buy never spends more cash than there is.",
+            "Figures: compound annual growth (years = calendar days ÷ 365.25), Sharpe and Sortino on daily returns with a 0% risk-free rate and 252 days a year, the worst fall from a peak, winning trades (result > 0) and the average winner and loser, time invested (the average share of the money in companies), turnover (half of what was bought and sold ÷ the average value ÷ years). SPY: bought at the close of the test's first day and held.",
+            "Out of sample (walk-forward): chooses among a few settings by the best Sharpe over 504 days (two years), trades that choice for the next 126 days (six months), and steps forward 126 days. Only those six-month stretches, chained into one test, make the result; the figures from the two-year choosing windows are shown beside it for contrast only.",
+            "Survivorship bias: the companies are today's. Those that went bankrupt, were bought or no longer pass the screen aren't there, so the result is likely better than a test that could only know what was listed back then. Prices only: no dividends, for the rule or for SPY.",
+          ],
+        },
+        "The engine is checked against a trade worked by hand with commissions and slippage (verified in Python), a test that tries to read the next day and must fail, and that adding days after a date changes nothing before it. Past results don't predict future results. FMP cost: none once the series are stored; at most 4 first fills per request for a company never stored.",
+      ],
+    },
+    {
+      id: "institutions",
+      title: "Institutional holders (13F)",
+      body: [
+        "Filings › Institutions shows who holds the stock according to the SEC's Form 13F data sets (public domain). Every manager with $100 million or more in US-listed shares reports what it held at the end of each quarter, within 45 days. The SEC publishes what it received in three-month windows (1 June to 31 August holds the positions on 30 June), a few weeks after each window closes: the figures are months old and the page says which quarter they're for, when reports were due and when the data set came out. [lib/thirteenF.ts, lib/institutionsData.ts]",
+        {
+          list: [
+            "Which reports count: for each manager, its latest full report for the quarter (a restatement amendment replaces it) plus amendments filed after it that add holdings. Notices (13F-NT) carry no holdings. Late reports for a quarter that arrive in the next window aren't included.",
+            "What's added up: shares (SH) as reported, without options (puts and calls) or principal amounts (bonds); a manager's several lines for one security are added together. Managers that share decisions over a holding can each report it, so totals can count the same shares twice; that's why there's no percentage of shares outstanding.",
+            "Changes: against the quarter before, managers that started (held none), left (report none now), and added or cut shares. A new holder among the largest shows as New. If the quarter before isn't loaded, no change is shown.",
+            "CUSIP: reports name securities by CUSIP, not ticker. We take it from the SEC's fails-to-deliver lists, which give both; a ticker missing from the latest lists can't be looked up, and the page says so.",
+            "Loading: a daily job reads the SEC's data set in pieces (its directory, the two small tables and the holdings table inflated as it streams) and keeps only the companies someone follows, holds or researches, one quarter a run. If a data set can't be read, that quarter is marked as missing and the page says so rather than showing the one before as the latest. It spends no FMP calls.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "crypto",
+      title: "Crypto (BTC and ETH)",
+      body: [
+        "Bitcoin and Ether open on the stock page, as /stock/BTCUSD and /stock/ETHUSD: their price (FMP, with its time), our chart on the stored daily prices (TradingView's one click away), the figures below and your research and trades. There are no company tabs: a coin has no financial statements, SEC filings, results dates or multiples. [lib/crypto.ts]",
+        {
+          list: [
+            "Days: a coin trades every day, weekends too. Its day ends at midnight UTC and the bar is stored from an hour later; weekends are days like any other.",
+            "Past year: the last close ÷ the close 365 days earlier (or the nearest before it) − 1. Volatility: the sample standard deviation of the last year's daily returns × √365. Worst fall: from a peak, over every stored day (up to 5 years). Worst day: the worst daily return of the last year.",
+            "Portfolio risk: when every holding is a coin, a year is 365 daily returns and the year ahead 12 months of 30 days; beta against SPY is measured on market days (a coin's weekend counts in its Friday-to-Monday move). With stocks, the days used are those every holding has (market days): a coin's weekend move counts in Monday's, and the year is 252.",
+            "The search finds coins by name or code without a call. BTC alone is an exchange-traded fund's ticker, so coins go by their pair with the dollar. The backtester doesn't mix them with stocks: its rules run on market days.",
+          ],
+        },
+        "FMP cost: by its documentation, the free plan includes the quote and 5 years of daily prices for BTCUSD and ETHUSD (checked in the documentation, not by spending calls). A quote is 1 call per coin per cache period; the first fill of its history, 1; then at most 1 a day. No profile or results dates. The batch crypto quote isn't on the free plan.",
       ],
     },
     {

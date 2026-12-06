@@ -97,6 +97,8 @@ export function secEndpoint(url: string): string {
   if (p.startsWith("/Archives/edgar/data/")) return p.endsWith(".xml") ? "archives-xml" : p.endsWith("index.json") ? "archives-index" : "archives";
   if (p.startsWith("/files/company_tickers")) return "company-tickers";
   if (p.startsWith("/cgi-bin/")) return "cgi-bin";
+  if (p.includes("form-13f-data-sets")) return "13f-data-sets";
+  if (p.includes("fails-deliver-data")) return "fails-to-deliver";
   return "other";
 }
 
