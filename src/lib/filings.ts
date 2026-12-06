@@ -1,8 +1,8 @@
 // SEC filings for a company, from the EDGAR submissions API (public data), with direct links
 // to each document, its index page and the interactive XBRL viewer.
 import { unstable_cache } from "next/cache";
-import { getDb } from "@/db/client";
 import { secJson, submissionsUrl } from "./sec";
+import { liveCached, sampleIssue, secDb, secFetchedAt, secMissing } from "./secSample";
 import { getSecurity } from "./securities";
 import type { DataIssue, Result } from "./types";
 
@@ -64,19 +64,19 @@ async function fetchFilings(cik: number, older: boolean): Promise<Omit<FilingsPa
   };
 }
 
-const cachedFilings = unstable_cache(fetchFilings, ["sec-filings-v1"], { revalidate: 3600, tags: ["sec"] });
+const cachedFilings = liveCached(fetchFilings, unstable_cache(fetchFilings, ["sec-filings-v1"], { revalidate: 3600, tags: ["sec"] }));
 
 export async function getFilings(symbol: string, older = false): Promise<Result<FilingsPayload>> {
-  const db = getDb();
+  const db = await secDb();
   if (!db) return { ok: false, error: "not_configured" };
   try {
     const security = await getSecurity(db, symbol);
-    if (!security) return { ok: false, error: "not_found" };
+    if (!security) return { ok: false, error: secMissing() };
     const data = await cachedFilings(security.cik, older);
-    return { ok: true, data: { ...data, symbol: security.symbol }, fetchedAt: new Date().toISOString() };
+    return { ok: true, data: { ...data, symbol: security.symbol }, fetchedAt: secFetchedAt() };
   } catch (e) {
     const status = (e as { status?: number }).status;
-    const kind: DataIssue = status === 429 ? "rate_limited" : status === 404 ? "not_found" : "upstream";
+    const kind: DataIssue = sampleIssue(e) ?? (status === 429 ? "rate_limited" : status === 404 ? "not_found" : "upstream");
     console.error(JSON.stringify({ event: "filings_error", symbol, status: status ?? null, message: e instanceof Error ? e.message : String(e) }));
     return { ok: false, error: kind };
   }

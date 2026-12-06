@@ -40,7 +40,7 @@ describe("validating a trade", () => {
 
 describe("matching sells to buys (first in, first out)", () => {
   it("closes the oldest shares first, splitting a lot and its fees", () => {
-    const trades = [t("AAPL", "buy", "2026-01-05", 10, 100, { fees: 10, stop: 90 }), t("AAPL", "buy", "2026-02-05", 10, 120), t("AAPL", "sell", "2026-03-05", 15, 130, { fees: 3 })];
+    const trades = [t("ORCL", "buy", "2026-01-05", 10, 100, { fees: 10, stop: 90 }), t("ORCL", "buy", "2026-02-05", 10, 120), t("ORCL", "sell", "2026-03-05", 15, 130, { fees: 3 })];
     const b = book(trades);
     expect(b.oversold).toEqual([]);
     expect(b.closed).toHaveLength(2);
@@ -50,7 +50,7 @@ describe("matching sells to buys (first in, first out)", () => {
     expect(first.ret).toBeCloseTo(288 / 1010);
     // 5 from the second: (130 − 120) × 5 − 1 sell fee; no stop, no R.
     expect(second).toMatchObject({ shares: 5, buyPrice: 120, pnl: 49, r: null });
-    expect(positions(b.open)).toEqual([{ symbol: "AAPL", shares: 5, cost: 600, avgPrice: 120, since: "2026-02-05", stop: null }]);
+    expect(positions(b.open)).toEqual([{ symbol: "ORCL", shares: 5, cost: 600, avgPrice: 120, since: "2026-02-05", stop: null }]);
   });
 
   it("flags a sell of shares that weren't bought before", () => {

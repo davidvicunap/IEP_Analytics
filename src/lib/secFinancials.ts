@@ -19,8 +19,8 @@ export type StatementKey = "income" | "balance" | "cashflow";
 export type LineKey =
   | "revenue" | "costOfRevenue" | "grossProfit" | "researchDevelopment" | "sga" | "operatingIncome" | "interestExpense"
   | "pretaxIncome" | "incomeTax" | "netIncome" | "epsDiluted" | "dilutedShares"
-  | "cash" | "shortTermInvestments" | "receivables" | "inventory" | "currentAssets" | "totalAssets"
-  | "currentLiabilities" | "totalLiabilities" | "currentDebt" | "longTermDebt" | "equity"
+  | "cash" | "shortTermInvestments" | "receivables" | "inventory" | "currentAssets" | "ppe" | "totalAssets"
+  | "currentLiabilities" | "totalLiabilities" | "currentDebt" | "longTermDebt" | "retainedEarnings" | "equity"
   | "operatingCashFlow" | "depreciation" | "stockComp" | "capex" | "freeCashFlow" | "dividendsPaid" | "buybacks";
 
 interface LineDef {
@@ -32,6 +32,8 @@ interface LineDef {
   additive: boolean; // false: quarterly values are never derived by subtraction (per-share data)
   largest?: boolean; // pick the largest candidate instead of the first (revenue)
   fallback?: string[]; // used only when no concept in `concepts` has a value
+  /** Added up when no concept above has a value, and only if every part is reported for the period. */
+  sum?: string[];
 }
 
 /** Two revenue totals further apart than this are flagged as ambiguous. */
@@ -48,7 +50,11 @@ export const LINES: LineDef[] = [
   { key: "costOfRevenue", statement: "income", kind: "flow", unit: "USD", additive: true, concepts: ["CostOfGoodsAndServicesSold", "CostOfRevenue", "CostOfGoodsSold", "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization"] },
   { key: "grossProfit", statement: "income", kind: "flow", unit: "USD", additive: true, concepts: ["GrossProfit"] },
   { key: "researchDevelopment", statement: "income", kind: "flow", unit: "USD", additive: true, concepts: ["ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"] },
-  { key: "sga", statement: "income", kind: "flow", unit: "USD", additive: true, concepts: ["SellingGeneralAndAdministrativeExpense"] },
+  // Some filers (Microsoft, Oracle) report selling and marketing apart from general and administrative.
+  {
+    key: "sga", statement: "income", kind: "flow", unit: "USD", additive: true,
+    concepts: ["SellingGeneralAndAdministrativeExpense"], sum: ["SellingAndMarketingExpense", "GeneralAndAdministrativeExpense"],
+  },
   { key: "operatingIncome", statement: "income", kind: "flow", unit: "USD", additive: true, concepts: ["OperatingIncomeLoss"] },
   { key: "interestExpense", statement: "income", kind: "flow", unit: "USD", additive: true, concepts: ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense"] },
   {
@@ -64,12 +70,22 @@ export const LINES: LineDef[] = [
   { key: "receivables", statement: "balance", kind: "instant", unit: "USD", additive: false, concepts: ["AccountsReceivableNetCurrent"] },
   { key: "inventory", statement: "balance", kind: "instant", unit: "USD", additive: false, concepts: ["InventoryNet"] },
   { key: "currentAssets", statement: "balance", kind: "instant", unit: "USD", additive: false, concepts: ["AssetsCurrent"] },
+  // Net of depreciation; some filers tag it together with finance-lease right-of-use assets.
+  {
+    key: "ppe", statement: "balance", kind: "instant", unit: "USD", additive: false,
+    concepts: ["PropertyPlantAndEquipmentNet", "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization"],
+  },
   { key: "totalAssets", statement: "balance", kind: "instant", unit: "USD", additive: false, concepts: ["Assets"] },
   { key: "currentLiabilities", statement: "balance", kind: "instant", unit: "USD", additive: false, concepts: ["LiabilitiesCurrent"] },
   { key: "totalLiabilities", statement: "balance", kind: "instant", unit: "USD", additive: false, concepts: ["Liabilities"] },
   // Debt due within a year: the total when tagged, otherwise its usual largest part.
   { key: "currentDebt", statement: "balance", kind: "instant", unit: "USD", additive: false, concepts: ["DebtCurrent", "LongTermDebtCurrent", "ShortTermBorrowings", "CommercialPaper"] },
-  { key: "longTermDebt", statement: "balance", kind: "instant", unit: "USD", additive: false, concepts: ["LongTermDebtNoncurrent", "LongTermDebt", "LongTermDebtAndCapitalLeaseObligations"] },
+  // Notes payable and loans are how some issuers tag the same noncurrent debt (Oracle, for one).
+  {
+    key: "longTermDebt", statement: "balance", kind: "instant", unit: "USD", additive: false,
+    concepts: ["LongTermDebtNoncurrent", "LongTermDebt", "LongTermDebtAndCapitalLeaseObligations", "LongTermNotesPayable", "LongTermNotesAndLoans"],
+  },
+  { key: "retainedEarnings", statement: "balance", kind: "instant", unit: "USD", additive: false, concepts: ["RetainedEarningsAccumulatedDeficit"] },
   { key: "equity", statement: "balance", kind: "instant", unit: "USD", additive: false, concepts: ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"] },
   { key: "operatingCashFlow", statement: "cashflow", kind: "flow", unit: "USD", additive: true, concepts: ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"] },
   {
@@ -205,7 +221,7 @@ function annualPeriods(gaap: ConceptMap, maxYears: number): Period[] {
 }
 
 /** First concept with a value, or for `largest` lines the largest candidate (see header). */
-export function pickCell(line: Pick<LineDef, "concepts" | "largest" | "fallback">, cellFor: (concept: string) => Cell | null): Cell {
+export function pickCell(line: Pick<LineDef, "concepts" | "largest" | "fallback" | "sum">, cellFor: (concept: string) => Cell | null): Cell {
   const first = (concepts: string[]) => {
     for (const concept of concepts) {
       const c = cellFor(concept);
@@ -213,7 +229,15 @@ export function pickCell(line: Pick<LineDef, "concepts" | "largest" | "fallback"
     }
     return null;
   };
-  if (!line.largest) return first([...line.concepts, ...(line.fallback ?? [])]) ?? { value: null };
+  // The parts' total, from the first part's filing; a missing part leaves the line empty.
+  const summed = (): Cell | null => {
+    if (!line.sum?.length) return null;
+    const parts = line.sum.map(cellFor);
+    if (parts.some((c) => !c || c.value === null)) return null;
+    const { alt: _alt, ...head } = parts[0]!;
+    return { ...head, value: parts.reduce((t, c) => t + c!.value!, 0), concept: line.sum.join(" + "), derived: "formula" };
+  };
+  if (!line.largest) return first([...line.concepts, ...(line.fallback ?? [])]) ?? summed() ?? { value: null };
 
   const cands = line.concepts.map(cellFor).filter((c): c is Cell => c !== null && c.value !== null);
   if (cands.length === 0) return first(line.fallback ?? []) ?? { value: null };

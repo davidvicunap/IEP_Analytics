@@ -3,7 +3,7 @@ import { insertAt, sanitizeList } from "./watchlist";
 
 describe("saved lists", () => {
   it("keeps valid, unique, uppercase tickers and drops anything else", () => {
-    expect(sanitizeList(["aapl", "AAPL", " msft ", 42, null, "BRK.B", "1BAD", "<script>", "TOOLONGTICKER"])).toEqual(["AAPL", "MSFT", "BRK.B"]);
+    expect(sanitizeList(["orcl", "ORCL", " msft ", 42, null, "BRK.B", "1BAD", "<script>", "TOOLONGTICKER"])).toEqual(["ORCL", "MSFT", "BRK.B"]);
     expect(sanitizeList({ not: "a list" })).toEqual([]);
   });
   it("puts a removed symbol back where it was (undo)", () => {

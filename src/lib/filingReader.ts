@@ -220,7 +220,7 @@ export function htmlToBlocks(html: string): Block[] {
   return dropRunningLines(blocks);
 }
 
-/** Page headers and footers ("Apple Inc. | 2026 Form 10-K | 19", "Table of Contents"): short lines repeated on many pages. */
+/** Page headers and footers ("Microsoft Corporation | 2026 Form 10-K | 19", "Table of Contents"): short lines repeated on many pages. */
 export function dropRunningLines(blocks: Block[]): Block[] {
   const key = (t: string) => t.replace(/\d+/g, "#");
   const counts = new Map<string, number>();

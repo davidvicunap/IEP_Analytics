@@ -2,11 +2,13 @@
 
 import { useMemo } from "react";
 import { fill, useI18n } from "@/lib/i18n";
-import { fmtBig, fmtNum } from "@/lib/format";
+import { fmtBig, fmtNum, fmtSignedPct } from "@/lib/format";
 import { KEY_METRICS, cagr, findings, fmtPerShare, metricSeries, type Finding, type KeyMetric } from "@/lib/financialsView";
 import type { StatementSet } from "@/lib/secFinancials";
 import { useFinancials } from "./financialsHooks";
+import ForensicScores from "./ForensicScores";
 import { IssueNote, Skeleton, SourceNote } from "./ui";
+import { Stat, StatList } from "./ui/stat";
 
 type Lang = "es" | "en";
 const SPAN = 5;
@@ -14,7 +16,7 @@ const BARS = 10;
 
 const money = (v: number) => (v < 0 ? `−$${fmtBig(-v)}` : `$${fmtBig(v)}`);
 const pct = (v: number, lang: Lang, digits = 1) => `${fmtNum(v * 100, lang, digits)}%`;
-const signedPct = (v: number, lang: Lang) => `${v >= 0 ? "+" : "−"}${pct(Math.abs(v), lang)}`;
+const signedPct = (v: number, lang: Lang) => fmtSignedPct(v, lang);
 
 /**
  * The financials at a glance, all from the 10-Ks: six figures with their last ten years, then
@@ -41,10 +43,10 @@ export default function FinancialHighlights({ symbol }: { symbol: string }) {
 
   const annual = state.data.annual;
   if (annual.periods.length < 2) return <p className="text-sm text-muted-foreground">{t.fin.hl.noHistory}</p>;
-  return <Highlights annual={annual} fetchedAt={state.fetchedAt} lang={lang} />;
+  return <Highlights symbol={symbol} annual={annual} fetchedAt={state.fetchedAt} lang={lang} />;
 }
 
-function Highlights({ annual, fetchedAt, lang }: { annual: StatementSet; fetchedAt: string; lang: Lang }) {
+function Highlights({ symbol, annual, fetchedAt, lang }: { symbol: string; annual: StatementSet; fetchedAt: string; lang: Lang }) {
   const { t } = useI18n();
   const hl = t.fin.hl;
   const found = useMemo(() => findings(annual, SPAN), [annual]);
@@ -56,12 +58,12 @@ function Highlights({ annual, fetchedAt, lang }: { annual: StatementSet; fetched
     <div className="space-y-10">
       <section aria-labelledby="hl-key">
         <h2 id="hl-key" className="section-title">{hl.keyTitle}</h2>
-        <p className="mt-1 text-[13px] text-muted-foreground">{hl.keyIntro}</p>
-        <div className="mt-4 grid grid-cols-2 gap-x-4 sm:gap-x-10 lg:grid-cols-3">
+        <p className="mt-1 text-ui text-muted-foreground">{hl.keyIntro}</p>
+        <StatList className="mt-4 grid-cols-2 gap-x-4 sm:gap-x-10 lg:grid-cols-3">
           {KEY_METRICS.map((m) => (
             <Metric key={m} metric={m} series={metricSeries(annual, m)} labels={labels} lang={lang} />
           ))}
-        </div>
+        </StatList>
       </section>
 
       {found.length > 0 && (
@@ -69,7 +71,7 @@ function Highlights({ annual, fetchedAt, lang }: { annual: StatementSet; fetched
           <h2 id="hl-says" className="section-title">{hl.saysTitle}</h2>
           <ul className="mt-3 max-w-[68ch] divide-y divide-line border-y border-line">
             {found.map((f) => (
-              <li key={f.kind} className="py-3 text-[15px] leading-relaxed">
+              <li key={f.kind} className="py-3 text-body leading-relaxed">
                 {findingText(f, hl, lang)}
               </li>
             ))}
@@ -78,6 +80,8 @@ function Highlights({ annual, fetchedAt, lang }: { annual: StatementSet; fetched
       )}
 
       <SourceNote source={hl.source} asOf={fetchedAt} how={<p>{fill(hl.method, { n: String(SPAN) })}</p>} />
+
+      <ForensicScores symbol={symbol} />
     </div>
   );
 }
@@ -142,15 +146,9 @@ function Metric({ metric, series, labels, lang }: { metric: KeyMetric; series: (
   const shownLabels = labels.slice(-BARS);
 
   return (
-    <div className="border-t border-line py-4">
-      <h3 className="text-[13px] font-medium text-muted-foreground">{hl.metrics[metric]}</h3>
-      <p className="num mt-1 text-[22px] font-semibold leading-none tracking-[-0.02em] sm:text-[26px]">{latest === null ? "—" : fmt(latest)}</p>
-      <p className="num mt-1.5 text-[12px] text-muted-foreground">
-        {labels[last]}
-        {change && <> · {change}</>}
-      </p>
+    <Stat className="border-t border-line py-4" label={hl.metrics[metric]} value={latest === null ? null : fmt(latest)} meta={labels[last]} change={change}>
       <Bars values={shown} labels={shownLabels} format={fmt} />
-    </div>
+    </Stat>
   );
 }
 
@@ -179,14 +177,14 @@ function Bars({ values, labels, format }: { values: (number | null)[]; labels: s
                 y={v >= 0 ? zero - (v / span) * H : zero}
                 width={bw}
                 height={Math.max(0.75, (Math.abs(v) / span) * H)}
-                fill={v < 0 ? "var(--down)" : "var(--chart-1)"}
+                fill={v < 0 ? "var(--chart-negative)" : "var(--chart-1)"}
                 opacity={i === values.length - 1 ? 1 : 0.4}
               />
             )}
           </g>
         ))}
       </svg>
-      <figcaption className="num mt-1 flex justify-between text-[11px] text-muted-foreground" aria-hidden="true">
+      <figcaption className="num mt-1 flex justify-between text-2xs text-muted-foreground" aria-hidden="true">
         <span>{labels[0]}</span>
         <span>{labels.at(-1)}</span>
       </figcaption>

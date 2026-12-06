@@ -5,6 +5,7 @@ import { getDb, type Db } from "@/db/client";
 import { userPrefs } from "@/db/schema";
 import { isDemo } from "./data";
 import type { PrefKey } from "./prefs";
+import { processSingleton } from "./demoMemory";
 
 export type StoredPrefs = Partial<Record<PrefKey, { value: unknown; updatedAt: string }>>;
 
@@ -44,11 +45,10 @@ export function memoryPrefs(): PrefsStore {
   };
 }
 
-let demo: PrefsStore | null = null;
 
 export function prefsStore(): PrefsStore | null {
   const db = getDb();
   if (db) return postgresPrefs(db);
-  if (isDemo()) return (demo ??= memoryPrefs());
+  if (isDemo()) return processSingleton("prefs", memoryPrefs);
   return null;
 }

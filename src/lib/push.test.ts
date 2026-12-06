@@ -32,10 +32,10 @@ describe("subscriptions from the browser", () => {
 
 describe("notification text", () => {
   it("one per stock, in the device's language, opening that thesis", () => {
-    const [m] = alertMessages([{ symbol: "AAPL", alerts: [stop] }], es, "es");
-    expect(m).toEqual({ title: "AAPL: aviso de tu tesis", body: expect.stringContaining("$150.00"), url: "/stock/AAPL?tab=research", tag: "thesis-AAPL" });
-    const [both] = alertMessages([{ symbol: "AAPL", alerts: [stop, target] }], en, "en");
-    expect(both.title).toBe("AAPL: 2 thesis alerts");
+    const [m] = alertMessages([{ symbol: "ORCL", alerts: [stop] }], es, "es");
+    expect(m).toEqual({ title: "ORCL: aviso de tu tesis", body: expect.stringContaining("$150.00"), url: "/stock/ORCL?tab=research", tag: "thesis-ORCL" });
+    const [both] = alertMessages([{ symbol: "ORCL", alerts: [stop, target] }], en, "en");
+    expect(both.title).toBe("ORCL: 2 thesis alerts");
     expect(both.body.split("\n")).toHaveLength(2);
   });
 
@@ -121,23 +121,23 @@ describe("alerts that fire reach the phone", () => {
   it("records only new firings during a check, then sends one notification per stock", async () => {
     const { alerts, fired } = recordingFires(memoryAlerts());
     const now = new Date("2026-11-21T15:00:00Z");
-    await alerts.apply("ana", "AAPL", [stop], [], now);
+    await alerts.apply("ana", "ORCL", [stop], [], now);
     await alerts.apply("ana", "MSFT", [], ["target:1"], now); // a clear: nothing to send
-    await alerts.apply("ana", "AAPL", [target], [], now);
-    expect([...fired.get("ana")!.keys()]).toEqual(["AAPL"]);
-    expect(fired.get("ana")!.get("AAPL")!.map((s) => s.key)).toEqual(["stop:150", "target:320"]);
-    expect((await alerts.recent("ana", "AAPL", new Date(0))).length).toBe(2); // still recorded
+    await alerts.apply("ana", "ORCL", [target], [], now);
+    expect([...fired.get("ana")!.keys()]).toEqual(["ORCL"]);
+    expect(fired.get("ana")!.get("ORCL")!.map((s) => s.key)).toEqual(["stop:150", "target:320"]);
+    expect((await alerts.recent("ana", "ORCL", new Date(0))).length).toBe(2); // still recorded
 
     const store = memoryPush();
     await store.save("ana", sub(1), "en", now);
     const sent: string[] = [];
     const summary = await notifyFired(fired, { store, sender: async (_s, p) => (sent.push(JSON.parse(p).title), 201), now });
     expect(summary).toEqual({ owners: 1, sent: 1, failed: 0, gone: 0 });
-    expect(sent).toEqual(["AAPL: 2 thesis alerts"]);
+    expect(sent).toEqual(["ORCL: 2 thesis alerts"]);
   });
 
   it("never throws: a broken push store is logged and the check goes on", async () => {
-    const fired = new Map([["ana", new Map([["AAPL", [stop]]])]]);
+    const fired = new Map([["ana", new Map([["ORCL", [stop]]])]]);
     const broken = { ...memoryPush(), list: async () => Promise.reject(new Error("db down")) };
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await notifyFired(fired, { store: broken })).toMatchObject({ failed: 1, sent: 0 });

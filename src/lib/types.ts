@@ -5,7 +5,16 @@ export type DataIssue =
   | "plan_restricted" // not included in the current data plan
   | "rate_limited" // provider quota or rate limit reached
   | "unauthorized" // provider rejected the API key
-  | "upstream"; // provider error, timeout or malformed response
+  | "upstream" // provider error, timeout or malformed response
+  | "not_in_sample" // demo mode: not part of the recorded SEC sample
+  | "demo_prices"; // demo mode: needs real market prices, and the demo's are simulated
+
+/** HTTP status for a failed `Result` (the body is trusted either way; this is for logs and caches). */
+export function issueStatus(issue: DataIssue): number {
+  if (issue === "not_found" || issue === "not_in_sample") return 404;
+  if (issue === "not_configured" || issue === "demo_prices") return 503;
+  return 502;
+}
 
 export type Result<T> = { ok: true; data: T; fetchedAt: string } | { ok: false; error: DataIssue };
 
@@ -77,6 +86,12 @@ export interface Fundamentals {
   dividendYield?: number;
 }
 
+
+/** A stock's stored daily bars (the price store) and whether they are real or simulated. */
+export interface PriceHistory {
+  source: DataSource;
+  days: Candle[];
+}
 
 export interface Candle {
   time: string; // YYYY-MM-DD

@@ -20,7 +20,7 @@ const tenK = (risks: string[]) => `<html><head><title>10-K</title><style>.x{}</s
 <div><span>Forward-looking statements are discussed in Part I, Item 1A of this Form 10-K under the heading Risk Factors.</span></div>
 <div><span style="font-weight:700">Item 1.&#160;&#160;&#160;&#160;Business</span></div>
 ${filler("Business", 6)}
-<table><tr><td>&#8226;</td><td>iPhone &amp; Mac</td></tr><tr><td>&#8226;</td><td>Services</td></tr></table>
+<table><tr><td>&#8226;</td><td>Cloud &amp; license</td></tr><tr><td>&#8226;</td><td>Services</td></tr></table>
 ${footer(4)}${filler("More business", 6)}${footer(5)}
 <table><tr><td><span style="font-weight:700">Item 1A.</span></td><td><span style="font-weight:700">Risk Factors</span></td></tr></table>
 ${filler("Risk intro", 1)}
@@ -32,7 +32,7 @@ ${footer(6)}${footer(7)}
 ${filler("MD&amp;A", 8)}
 <table>
   <tr><td></td><td>2026</td><td></td><td>2025</td></tr>
-  <tr><td>Net sales</td><td>$</td><td>416,161</td><td>$</td><td>391,035</td></tr>
+  <tr><td>Total revenues</td><td>$</td><td>57,399</td><td>$</td><td>52,961</td></tr>
   <tr><td>Change</td><td>6</td><td>%</td><td>(2</td><td>)%</td></tr>
 </table>
 <div><b>Item 8. Financial Statements</b></div>${filler("Statements", 3)}
@@ -56,9 +56,9 @@ describe("filing HTML to blocks", () => {
   });
 
   it("turns layout tables into paragraphs and keeps tables of figures, cleaned", () => {
-    expect(texts).toContain("• iPhone & Mac");
-    const table = blocks.find((b) => b.k === "table" && b.rows.flat().includes("Net sales"));
-    expect(table).toEqual({ k: "table", rows: [["2026", "2025"], ["Net sales", "$416,161", "$391,035"], ["Change", "6%", "(2)%"]] });
+    expect(texts).toContain("• Cloud & license");
+    const table = blocks.find((b) => b.k === "table" && b.rows.flat().includes("Total revenues"));
+    expect(table).toEqual({ k: "table", rows: [["2026", "2025"], ["Total revenues", "$57,399", "$52,961"], ["Change", "6%", "(2)%"]] });
     expect(cleanRow(["", "$", "1,234", "(5", ")", "  "])).toEqual(["$1,234", "(5)"]);
   });
 

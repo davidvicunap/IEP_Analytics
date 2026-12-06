@@ -3,9 +3,10 @@
 // kept in memory for a few hours per server instance: ~5,000 rows are too big for the data
 // cache, and they only change when the weekly SEC job runs.
 import { and, asc, eq, sql } from "drizzle-orm";
-import { getDb, type Db } from "@/db/client";
+import type { Db } from "@/db/client";
 import { companyMetrics, securities } from "@/db/schema";
 import { latestMetricsYear } from "./peers";
+import { secDb } from "./secSample";
 import { cleanInputs } from "./secFrames";
 import { screenRow, type ScreenRow } from "./screener";
 import type { Result } from "./types";
@@ -48,7 +49,12 @@ export async function loadUniverse(db: Db): Promise<Universe | null> {
 
 /** The screener's universe, or why it's unavailable (no database, no SEC data loaded yet). */
 export async function getUniverse(now = Date.now()): Promise<Result<Universe>> {
-  const db = getDb();
+  let db: Db | null;
+  try {
+    db = await secDb();
+  } catch {
+    return { ok: false, error: "upstream" };
+  }
   if (!db) return { ok: false, error: "not_configured" };
   if (!memo || now - memo.at > TTL_MS) {
     const p = loadUniverse(db);

@@ -1,4 +1,4 @@
-import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 /**
  * US-listed securities from the SEC's company_tickers_exchange.json (public data).
@@ -233,6 +233,34 @@ export const splits = pgTable(
   },
   (t) => [primaryKey({ columns: [t.symbol, t.date] })],
 );
+
+/**
+ * The daily price store (lib/dailyPrices.ts): one row per symbol and market day, as the provider
+ * gave it when fetched (split-adjusted to that time; reads apply later splits). Gaps are kept.
+ */
+export const dailyPrices = pgTable(
+  "daily_prices",
+  {
+    symbol: text("symbol").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    open: doublePrecision("open").notNull(),
+    high: doublePrecision("high").notNull(),
+    low: doublePrecision("low").notNull(),
+    close: doublePrecision("close").notNull(),
+    volume: doublePrecision("volume").notNull(),
+    source: text("source").notNull(), // "fmp" (real) or "demo" (never both for one symbol)
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.symbol, t.date] })],
+);
+
+/** Per symbol in the price store: where its days come from and the last market day asked for. */
+export const priceSeries = pgTable("price_series", {
+  symbol: text("symbol").primaryKey(),
+  source: text("source").notNull(),
+  covers: date("covers", { mode: "string" }).notNull(), // the last settled market day the provider was asked for
+  refreshedAt: timestamp("refreshed_at", { withTimezone: true }).notNull(),
+});
 
 /** First-party product events (what people do, never what they hold), for the admin funnel. */
 export const events = pgTable(

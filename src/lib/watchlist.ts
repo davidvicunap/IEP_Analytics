@@ -8,6 +8,7 @@
 // - When storage is unavailable (private mode, blocked cookies) the list lives in memory
 //   for the session and the UI can say so.
 import { useCallback, useSyncExternalStore } from "react";
+import { FOLLOWED_COOKIE, rememberOnPage } from "./hubCookies";
 import { createJsonStore, useJsonStore } from "./localStore";
 
 export { RECENT_LIMIT, WATCHLIST_LIMIT, insertAt, sanitizeList } from "./watchlistShared";
@@ -19,6 +20,14 @@ const parseList = (raw: unknown) => sanitizeList(raw).slice(0, WATCHLIST_LIMIT);
 // The watchlist follows the account (prefsSync); recently viewed stays per device.
 const watchStore = createJsonStore<string[]>("iep.watchlist", parseList, EMPTY, "watchlist");
 const recentStore = createJsonStore<string[]>("iep.recent", sanitizeList, EMPTY);
+
+// Mirrored to a cookie on every change (here, in another tab or from the account), so the
+// home page's server render lists every followed company on the first paint.
+if (typeof window !== "undefined") {
+  const mirror = () => rememberOnPage(FOLLOWED_COOKIE, watchStore.read().join(","));
+  mirror();
+  watchStore.subscribe(mirror);
+}
 
 export function useWatchlist() {
   const list = useJsonStore(watchStore);

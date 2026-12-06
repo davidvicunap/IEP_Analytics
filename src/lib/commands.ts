@@ -1,8 +1,11 @@
 // The command palette's brain: what a typed line means. Pure and instant: the words for pages,
 // stock sections, actions and settings are matched here in both languages (accents optional);
-// only company names go to the search (the SEC list, no FMP quota). "aapl valoración",
+// only company names go to the search (the SEC list, no FMP quota). "msft valoración",
 // "dcf msft", "seguir ko", "oscuro" and, on a stock page, just "insiders" all work.
 import { TICKER } from "./search";
+
+/** The position-size calculator: a stock's (My research) or the one on its own page. */
+const SIZE_WORDS = ["tamano", "size", "sizing", "kelly", "calculadora", "calculator", "dimensionar"] as const;
 
 export const SECTIONS = {
   overview: { words: ["resumen", "overview", "precio", "price"], path: "" },
@@ -17,6 +20,7 @@ export const SECTIONS = {
   news: { words: ["noticias", "news"], path: "?tab=filings&view=news" },
   research: { words: ["analisis", "research", "tesis", "thesis", "notas", "notes"], path: "?tab=research" },
   report: { words: ["10-k", "10k", "informe", "report", "lector", "reader", "leer", "read"], path: "/report" },
+  size: { words: SIZE_WORDS, path: "?tab=research#size" },
 } as const;
 export type SectionId = keyof typeof SECTIONS;
 
@@ -26,6 +30,7 @@ export const PAGES = {
   research: { words: ["analisis", "research", "tesis", "theses", "cuaderno", "notebook"], href: "/" },
   methodology: { words: ["metodologia", "methodology", "como", "how", "calculamos"], href: "/methodology" },
   canvas: { words: ["canvas", "lienzo", "mesa", "workspace", "trading", "ventanas", "windows"], href: "/canvas" },
+  size: { words: SIZE_WORDS, href: "/size" },
 } as const;
 export type PageId = keyof typeof PAGES;
 
@@ -38,6 +43,9 @@ export const SETTINGS = {
 } as const;
 export type SettingId = keyof typeof SETTINGS;
 
+/** The list of keyboard shortcuts. */
+export const SHORTCUT_WORDS = ["atajos", "shortcuts", "teclado", "keyboard", "teclas", "keys", "ayuda", "help", "?"] as const;
+
 const ACTIONS = {
   follow: ["seguir", "follow", "anadir", "add", "guardar", "save"],
   unfollow: ["dejar", "unfollow", "quitar", "remove", "eliminar"],
@@ -48,7 +56,8 @@ export type Command =
   | { type: "stock"; symbol: string; name?: string; section: SectionId }
   | { type: "follow"; symbol: string; name?: string; on: boolean }
   | { type: "page"; page: PageId }
-  | { type: "setting"; setting: SettingId };
+  | { type: "setting"; setting: SettingId }
+  | { type: "shortcuts" };
 
 export const MAX_ITEMS = 8;
 
@@ -151,6 +160,7 @@ export function commandsFor(q: string, ctx: Context): Command[] {
     if (ctx.symbol) for (const s of ["valuation", "research", "statements", "insiders"] as const) push({ type: "stock", symbol: ctx.symbol, section: s });
     for (const s of ctx.recent.slice(0, 4)) push({ type: "stock", symbol: s, section: "overview" });
     for (const p of ["canvas", "screener", "research"] as const) push({ type: "page", page: p });
+    push({ type: "shortcuts" });
     return out;
   }
 
@@ -164,6 +174,7 @@ export function commandsFor(q: string, ctx: Context): Command[] {
   const others: { c: Command; exact: boolean }[] = [
     ...(Object.keys(PAGES) as PageId[]).filter((p) => covers(PAGES[p].words)).map((p) => ({ c: { type: "page", page: p } as Command, exact: whole(PAGES[p].words) })),
     ...(Object.keys(SETTINGS) as SettingId[]).filter((k) => covers(SETTINGS[k].words)).map((k) => ({ c: { type: "setting", setting: k } as Command, exact: whole(SETTINGS[k].words) })),
+    ...(covers(SHORTCUT_WORDS) ? [{ c: { type: "shortcuts" } as Command, exact: whole(SHORTCUT_WORDS) }] : []),
   ];
   const found = ctx.results.some((r) => r.symbol === rest.toUpperCase());
   if (!found) for (const o of others) if (o.exact) push(o.c);
@@ -173,7 +184,7 @@ export function commandsFor(q: string, ctx: Context): Command[] {
     const symbols: { symbol: string; name?: string }[] = [];
     const typed = rest.toUpperCase();
     const known = [...ctx.following, ...ctx.recent];
-    // A typed ticker opens at once, unless the search found companies and it isn't one of them ("apple").
+    // A typed ticker opens at once, unless the search found companies and it isn't one of them ("coca").
     const isTicker = TICKER.test(typed) && !rest.includes(" ") && (ctx.results.length === 0 || found);
     if (isTicker) symbols.push({ symbol: typed, name: ctx.results.find((r) => r.symbol === typed)?.name });
     for (const r of ctx.results) symbols.push(r);

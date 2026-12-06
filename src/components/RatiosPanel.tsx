@@ -1,13 +1,13 @@
 "use client";
 
-import { useContext } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtNum } from "@/lib/format";
 import type { RatioGroup, RatioKey } from "@/lib/ratios";
 import type { RatioRow, RatiosPayload } from "@/lib/ratiosData";
 import type { Level } from "@/lib/scoring";
 import { useResource } from "@/lib/useResource";
-import { InWindow, IssueNote, LevelBadge, Panel, SourceNote } from "./ui";
+import { IssueNote, LevelBadge, Panel, SourceNote } from "./ui";
+import { DataTable, RowHeader, Td, Th, Tr } from "./ui/table";
 
 const GROUPS: RatioGroup[] = ["profitability", "returns", "health", "growth"];
 type Lang = "es" | "en";
@@ -65,7 +65,7 @@ export default function RatiosPanel({ symbol }: { symbol: string }) {
           ) : (
             <span className="text-muted-foreground">{t.ratios.noSic}</span>
           )}
-          {typeLabel && <span className="ml-2 rounded-md bg-panel-2 text-muted-foreground px-1.5 py-0.5 text-[11px] font-medium">{typeLabel}</span>}
+          {typeLabel && <span className="ml-2 rounded-md bg-panel-2 text-muted-foreground px-1.5 py-0.5 text-2xs font-medium">{typeLabel}</span>}
         </p>
         {d.period && <p className="text-xs text-muted-foreground">{d.period.label}</p>}
       </div>
@@ -107,84 +107,77 @@ function RatiosTable({ payload: d, lang }: { payload: RatiosPayload; lang: Lang 
   const { t } = useI18n();
   const R = t.ratios;
   const C = R.cols;
-  const cell = "border-t border-line px-3 py-2.5 align-top";
-  // The pinned column takes the surface it sits on: the page, or a canvas window.
-  const inWindow = useContext(InWindow);
-  const sticky = `sticky left-0 z-10 ${inWindow ? "bg-panel" : "bg-bg"}`;
   return (
-    <div className="relative -mx-4 overflow-x-auto sm:mx-0" tabIndex={0} role="region" aria-label={R.title}>
-      <table className="num w-max min-w-full border-separate border-spacing-0 text-[13px]">
-        <caption className="sr-only">{R.title}</caption>
-        <thead>
-          <tr className="text-xs text-muted-foreground">
-            <th scope="col" className={`${sticky} pb-2 pl-4 pr-3 text-left font-normal sm:pl-0`}>{C.metric}</th>
-            <th scope="col" className="px-3 pb-2 text-right font-normal">{C.value}</th>
-            <th scope="col" className="px-3 pb-2 text-right font-normal">{C.industry}</th>
-            <th scope="col" className="px-3 pb-2 text-left font-normal">{C.standing}</th>
-            <th scope="col" className="pb-2 pl-3 pr-4 text-left font-normal sm:pr-0">{C.history}</th>
-          </tr>
-        </thead>
-        {GROUPS.map((g) => {
-          const rows = d.ratios.filter((r) => r.group === g && r.applicable);
-          if (rows.length === 0) return null;
-          return (
-            <tbody key={g}>
-              <tr>
-                <th scope="colgroup" colSpan={5} className={`${sticky} border-t border-line-strong pb-1.5 pl-4 pt-4 text-left text-[13px] font-semibold sm:pl-0`}>
-                  {R.groups[g]}
-                </th>
-              </tr>
-              {rows.map((r) => {
-                // No standing on a figure the SEC data itself disagrees about.
-                const ambiguous = r.note === "revenueAmbiguous";
-                const level = r.value === null || ambiguous ? null : ratioLevel(r);
-                return (
-                  <tr key={r.key} data-ratio={r.key}>
-                    <th scope="row" className={`${sticky} ${cell} pl-4 text-left font-sans font-normal sm:pl-0`}>
-                      {/* Narrow on phones so the company's figure shows beside it; the rest scrolls. */}
-                      <div className="max-w-[9.5rem] sm:max-w-none">
-                        <span className="font-medium">{R.names[r.key]}</span>
-                        {r.note && <span className="block max-w-[28ch] text-xs text-warn">{R.notes[r.note]}</span>}
-                        <History r={r} lang={lang} />
-                      </div>
-                    </th>
-                    <td className={`${cell} text-right font-semibold ${r.value !== null && r.value < 0 ? "text-down" : ""}`}>
-                      {r.value === null ? <span className="font-normal text-muted-foreground" title={R.noValue}>—</span> : fmtRatio(r.key, r.value, lang)}
-                    </td>
-                    <td className={`${cell} text-right`}>{r.sector && !ambiguous ? fmtRatio(r.key, r.sector.median, lang) : "—"}</td>
-                    <td className={cell}>
-                      {r.value !== null && r.sector && !ambiguous ? (
-                        <>
-                          <span className="flex items-center gap-2 whitespace-nowrap">
-                            {fill(R.higherThan, { p: r.sector.percentile })}
-                            {level && <LevelBadge level={level} />}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {fill(R.ofCompanies, { n: r.sector.n, sic: `${r.sector.sicPrefix}${"x".repeat(4 - r.sector.sicPrefix.length)}` })}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="block max-w-[26ch] text-xs text-muted-foreground">{r.value === null ? R.noValue : d.sic ? R.noSector : R.noSic}</span>
-                      )}
-                    </td>
-                    <td className={`${cell} pr-4 sm:pr-0`}>
-                      {r.value !== null && r.own ? (
-                        <>
-                          <span className="block whitespace-nowrap">{fill(R.ownMedian, { m: fmtRatio(r.key, r.own.median, lang) })}</span>
-                          <span className="block text-xs text-muted-foreground">{fill(R.ownHigher, { p: r.own.percentile })}</span>
-                        </>
-                      ) : (
-                        <span className="block max-w-[24ch] text-xs text-muted-foreground">{r.value === null ? "—" : R.shortHistory}</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          );
-        })}
-      </table>
-    </div>
+    <DataTable label={R.title} bleed="page" fit>
+      <thead>
+        <tr>
+          <Th pin>{C.metric}</Th>
+          <Th num>{C.value}</Th>
+          <Th num>{C.industry}</Th>
+          <Th>{C.standing}</Th>
+          <Th>{C.history}</Th>
+        </tr>
+      </thead>
+      {GROUPS.map((g) => {
+        const rows = d.ratios.filter((r) => r.group === g && r.applicable);
+        if (rows.length === 0) return null;
+        return (
+          <tbody key={g}>
+            <Tr rule="strong">
+              <Th scope="colgroup" colSpan={5} pin className="pt-4 pb-1.5 font-semibold">
+                {R.groups[g]}
+              </Th>
+            </Tr>
+            {rows.map((r) => {
+              // No standing on a figure the SEC data itself disagrees about.
+              const ambiguous = r.note === "revenueAmbiguous";
+              const level = r.value === null || ambiguous ? null : ratioLevel(r);
+              return (
+                <tr key={r.key} data-ratio={r.key}>
+                  <RowHeader pin className="font-normal">
+                    {/* Narrow on phones so the company's figure shows beside it; the rest scrolls. */}
+                    <div className="max-w-[9.5rem] sm:max-w-none">
+                      <span className="font-medium">{R.names[r.key]}</span>
+                      {r.note && <span className="block max-w-[28ch] text-xs text-warn">{R.notes[r.note]}</span>}
+                      <History r={r} lang={lang} />
+                    </div>
+                  </RowHeader>
+                  <Td num className={`font-semibold ${r.value !== null && r.value < 0 ? "text-down" : ""}`}>
+                    {r.value === null ? <span className="font-normal text-muted-foreground" title={R.noValue}>—</span> : fmtRatio(r.key, r.value, lang)}
+                  </Td>
+                  <Td num>{r.sector && !ambiguous ? fmtRatio(r.key, r.sector.median, lang) : "—"}</Td>
+                  <Td>
+                    {r.value !== null && r.sector && !ambiguous ? (
+                      <>
+                        <span className="flex items-center gap-2 whitespace-nowrap">
+                          {fill(R.higherThan, { p: r.sector.percentile })}
+                          {level && <LevelBadge level={level} />}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {fill(R.ofCompanies, { n: r.sector.n, sic: `${r.sector.sicPrefix}${"x".repeat(4 - r.sector.sicPrefix.length)}` })}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="block max-w-[26ch] text-xs text-muted-foreground">{r.value === null ? R.noValue : d.sic ? R.noSector : R.noSic}</span>
+                    )}
+                  </Td>
+                  <Td>
+                    {r.value !== null && r.own ? (
+                      <>
+                        <span className="block whitespace-nowrap">{fill(R.ownMedian, { m: fmtRatio(r.key, r.own.median, lang) })}</span>
+                        <span className="block text-xs text-muted-foreground">{fill(R.ownHigher, { p: r.own.percentile })}</span>
+                      </>
+                    ) : (
+                      <span className="block max-w-[24ch] text-xs text-muted-foreground">{r.value === null ? "—" : R.shortHistory}</span>
+                    )}
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        );
+      })}
+    </DataTable>
   );
 }
 

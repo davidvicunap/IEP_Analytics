@@ -27,6 +27,9 @@ export function NumberField({
   suffix,
   srLabel = false,
   placeholder,
+  signed = false,
+  invalid: outOfRange = false,
+  describedBy,
   className = "",
 }: {
   label: string;
@@ -37,6 +40,12 @@ export function NumberField({
   suffix?: string;
   srLabel?: boolean; // label only for screen readers (inside tables)
   placeholder?: string;
+  /** Values can be negative: the phone shows a keyboard with a minus (the decimal pad on iOS has none). */
+  signed?: boolean;
+  /** A value the caller can't use (out of range, say); a field that doesn't parse is marked anyway. */
+  invalid?: boolean;
+  /** The id of the message that explains what's wrong. */
+  describedBy?: string;
   className?: string;
 }) {
   const id = useId();
@@ -49,21 +58,22 @@ export function NumberField({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only external changes matter here
   }, [value]);
-  const invalid = text.trim() !== "" && parseNumber(text) === null;
+  const invalid = outOfRange || (text.trim() !== "" && parseNumber(text) === null);
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <label htmlFor={id} className={srLabel ? "sr-only" : "text-[11px] text-muted-foreground leading-tight"}>
+      <label htmlFor={id} className={srLabel ? "sr-only" : "text-2xs text-muted-foreground leading-tight"}>
         {label}
       </label>
       <div className="relative">
         <input
           id={id}
           type="text"
-          inputMode="decimal"
+          inputMode={signed ? "text" : "decimal"}
           autoComplete="off"
           value={text}
           placeholder={placeholder}
           aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? describedBy : undefined}
           onChange={(e) => {
             setText(e.target.value);
             const n = parseNumber(e.target.value);

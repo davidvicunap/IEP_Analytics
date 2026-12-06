@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Filing } from "./filingsShared";
-import { createLimiter } from "./snapshotClient";
-import { pickFilings, settled, type SnapshotPayload } from "./snapshotShared";
+import { settleRows, type SnapState } from "./snapshotClient";
+import { batchSettled, batchSymbols, chunk, MAX_SNAPSHOT_BATCH, pickFilings, settled, snapshotsUrl, type SnapshotPayload } from "./snapshotShared";
 
 const f = (form: string, filed: string, items: string[] = []): Filing => ({ accn: `${form}-${filed}`, form, filed, reportDate: null, primaryDocument: "d.htm", description: "", items, inlineXbrl: false });
 
@@ -33,31 +33,49 @@ describe("hub row summary", () => {
   });
 });
 
-describe("request limiter", () => {
-  it("runs at most n tasks at once, in order", async () => {
-    const run = createLimiter(2);
-    let active = 0;
-    let peak = 0;
-    const started: number[] = [];
-    const task = (i: number) => async () => {
-      started.push(i);
-      active++;
-      peak = Math.max(peak, active);
-      await new Promise((r) => setTimeout(r, 5));
-      active--;
-      return i;
-    };
-    const results = await Promise.all([1, 2, 3, 4, 5].map((i) => run(task(i))));
-    expect(results).toEqual([1, 2, 3, 4, 5]);
-    expect(started).toEqual([1, 2, 3, 4, 5]);
-    expect(peak).toBe(2);
+describe("several rows in one request", () => {
+  const payload = (symbol: string, filingsOk = true): SnapshotPayload => ({
+    symbol,
+    cik: 1,
+    filings: filingsOk ? { ok: true, data: { report: null, recent: [], nextResults: null } } : { ok: false, error: "upstream" },
+  });
+  const norm = (s: string) => (/^[a-z.\-]{1,10}$/i.test(s.trim()) ? s.trim().toUpperCase() : null);
+
+  it("reads the symbols once each, and refuses an empty, invalid or oversized list", () => {
+    expect(batchSymbols("msft, KO,MSFT", norm)).toEqual(["MSFT", "KO"]);
+    expect(batchSymbols("", norm)).toBeNull();
+    expect(batchSymbols(null, norm)).toBeNull();
+    expect(batchSymbols("MSFT,<b>", norm)).toBeNull();
+    expect(batchSymbols(Array.from({ length: MAX_SNAPSHOT_BATCH }, () => "KO").join(","), norm)).toEqual(["KO"]);
+    expect(batchSymbols(Array.from({ length: MAX_SNAPSHOT_BATCH + 1 }, () => "KO").join(","), norm)).toBeNull();
   });
 
-  it("keeps going after a task fails", async () => {
-    const run = createLimiter(1);
-    const a = run(() => Promise.reject(new Error("x")));
-    const b = run(() => Promise.resolve(2));
-    await expect(a).rejects.toThrow("x");
-    await expect(b).resolves.toBe(2);
+  it("the same list is the same address, whatever its order", () => {
+    expect(snapshotsUrl(["NVDA", "KO", "BRK.B"])).toBe("/api/sec/snapshots?s=BRK.B,KO,NVDA");
+    expect(snapshotsUrl(["KO", "NVDA"])).toBe(snapshotsUrl(["NVDA", "KO"]));
+  });
+
+  it("splits long lists", () => {
+    expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(chunk([], 2)).toEqual([]);
+  });
+
+  it("the CDN keeps a batch only when every row answered with its filings", () => {
+    const at = "2026-12-04T15:00:00Z";
+    expect(batchSettled({ items: { MSFT: { ok: true, data: payload("MSFT"), fetchedAt: at } } })).toBe(true);
+    expect(batchSettled({ items: { MSFT: { ok: true, data: payload("MSFT"), fetchedAt: at }, KO: { ok: false, error: "not_found" } } })).toBe(false);
+    expect(batchSettled({ items: { MSFT: { ok: true, data: payload("MSFT", false), fetchedAt: at } } })).toBe(false);
+  });
+
+  it("each row takes its own answer; a failed request fails the rows it carried, and answered rows stay", () => {
+    const at = "2026-12-04T15:00:00Z";
+    const prev: Record<string, SnapState> = { ORCL: { status: "ok", data: payload("ORCL"), fetchedAt: at }, MSFT: { status: "loading" }, KO: { status: "loading" }, NVDA: { status: "loading" } };
+    const r = { ok: true as const, fetchedAt: at, data: { items: { MSFT: { ok: true as const, data: payload("MSFT"), fetchedAt: at }, KO: { ok: false as const, error: "not_found" as const } } } };
+    const next = settleRows(prev, ["MSFT", "KO", "NVDA"], r);
+    expect(next.ORCL).toBe(prev.ORCL);
+    expect(next.MSFT).toEqual({ status: "ok", data: payload("MSFT"), fetchedAt: at });
+    expect(next.KO).toEqual({ status: "error", issue: "not_found" });
+    expect(next.NVDA).toEqual({ status: "error", issue: "upstream" }); // left out of the answer
+    expect(settleRows(prev, ["ORCL", "MSFT"], { ok: false, error: "rate_limited" })).toEqual({ ...prev, MSFT: { status: "error", issue: "rate_limited" } });
   });
 });

@@ -1,34 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtDate, fmtNum, fmtPrice } from "@/lib/format";
 import type { CanvasDoc } from "@/lib/canvas";
-import { companyRows, nextEvent, type NextEvent } from "@/lib/companies";
+import { symbolsOf, useCanvasesByDate } from "@/lib/canvasClient";
+import { nextEvent, type NextEvent } from "@/lib/companies";
 import { fmtMoney } from "@/lib/money";
-import { holdingLight, holdingReasons, totals, type Light, type Reason } from "@/lib/portfolio";
+import { holdingLight, holdingReasons, type Light, type Reason } from "@/lib/portfolio";
 import { upside } from "@/lib/research";
-import { useNotes, useTheses } from "@/lib/researchClient";
-import { useSnapshots } from "@/lib/snapshotClient";
-import { useSymbolInfo } from "@/lib/symbolsClient";
+import { useTheses } from "@/lib/researchClient";
+import { sparkSummary } from "@/lib/sparklines";
+import { useSparklines, type SparkState } from "@/lib/sparklinesClient";
 import { isWatched } from "@/lib/thesis";
-import { book, positions, type Position } from "@/lib/trades";
-import { useTrades } from "@/lib/tradesClient";
-import { useQuotes } from "@/lib/useQuotes";
-import { useHydrated, useWatchlist } from "@/lib/watchlist";
+import type { Position } from "@/lib/trades";
+import { Sparkline } from "../chart/Sparkline";
 import { CanvasIcon } from "../icons";
 import SyncNote from "../SyncNote";
 import { signedPct } from "../research/ResearchPanel";
 import { StatusBadge } from "../research/Thesis";
 import FairValueEdit from "./FairValueEdit";
+import PortfolioSummary from "./PortfolioSummary";
+import { useHubCompanies } from "./useHubCompanies";
 import { Change, IssueNote, Provenance, Skeleton, StatusMessage } from "../ui";
 
 type Lang = "es" | "en";
-const localToday = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 const signedUsd = (v: number, lang: Lang) => `${v > 0 ? "+" : ""}${fmtMoney(v, "USD", lang)}`;
 const REASON_TONE: Record<Light, string> = { red: "text-down", amber: "text-warn", green: "text-muted-foreground", gray: "text-muted-foreground" };
 
@@ -37,32 +34,24 @@ const REASON_TONE: Record<Light, string> = { red: "text-down", amber: "text-warn
  * Today's price next to your fair value, what you own and what it's worth, the next thing to
  * know (an alert, a new filing, results soon) and a way into its canvas.
  */
-export default function Companies({ canvasFor }: { canvasFor: (symbol: string) => CanvasDoc | null }) {
+export default function Companies({ initialFollowed = null }: { initialFollowed?: string[] | null }) {
   const { t, lang } = useI18n();
   const R = t.research;
   const H = t.hub;
-  const notesRes = useNotes();
-  const notes = notesRes.state.status === "ok" ? notesRes.state.data : notesRes.state.status === "loading" ? (notesRes.state.previous?.data ?? null) : null;
-  const tradesRes = useTrades();
-  const trades = tradesRes.state.status === "ok" ? tradesRes.state.data : tradesRes.state.status === "loading" ? (tradesRes.state.previous?.data ?? null) : null;
-  const info = useSymbolInfo(useMemo(() => [...new Set((trades ?? []).map((x) => x.symbol))], [trades]));
-  const open = useMemo(() => positions(book(trades ?? [], info.splits).open), [trades, info.splits]);
-  const held = open.map((p) => p.symbol);
-
-  const followed = useWatchlist().list;
-  const hydrated = useHydrated();
-  // Notebooks first (in their order), then stocks held without one, then those only followed.
-  const rows = useMemo(() => companyRows({ notes: (notes ?? []).map((n) => n.symbol), held, followed }), [notes, held, followed]);
-  const symbols = useMemo(() => rows.map((r) => r.symbol), [rows]);
-  const ready = !!notes && (!!trades || tradesRes.state.status === "error") && hydrated;
-  const q = useQuotes(symbols, { enabled: ready && symbols.length > 0 });
+  const { notesRes, notes, tradesRes, trades, info, ledger, open, hydrated, followed, rows, symbols, ready, q, snaps, today } = useHubCompanies(initialFollowed);
+  // Canvases live in this browser: none on the server render and hydration.
+  const canvases = useCanvasesByDate();
+  const canvasFor = (symbol: string): CanvasDoc | null => (hydrated ? (canvases.find((c) => symbolsOf(c).includes(symbol)) ?? null) : null);
   const price = (s: string) => q.items.find((i) => i.symbol === s)?.quote?.price ?? null;
   const theses = useTheses();
   const statusOf = (s: string) => (theses.state.status === "ok" ? theses.state.data.items.find((i) => i.symbol === s)?.status : undefined);
   const unseenAlerts = (s: string) => (theses.state.status === "ok" ? (theses.state.data.items.find((i) => i.symbol === s)?.alerts.filter((a) => !a.dismissedAt).length ?? 0) : 0);
-  const snaps = useSnapshots(symbols);
-  const quoteOf = (s: string) => q.items.find((i) => i.symbol === s)?.quote ?? null;
-  const [today] = useState(localToday);
+  const sparks = useSparklines(symbols, ready);
+  const quoteOf = useCallback((s: string) => q.items.find((i) => i.symbol === s)?.quote ?? null, [q.items]);
+  const industryOf = (s: string) => {
+    const snap = snaps.state[s];
+    return !snap || snap.status === "loading" ? undefined : snap.status === "ok" ? (snap.data.industry ?? null) : null;
+  };
 
   if (notesRes.state.status === "error") return <IssueNote issue={notesRes.state.issue} onRetry={notesRes.retry} className="mt-3" />;
   if (!ready)
@@ -78,10 +67,10 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
       <div className="mt-3 max-w-[64ch]">
         <p className="text-sm text-muted-foreground">{R.pageEmpty}</p>
         <h3 className="mt-5 text-sm font-semibold">{H.howTitle}</h3>
-        <ol className="mt-3 space-y-3 text-[15px] leading-relaxed">
+        <ol className="mt-3 space-y-3 text-body leading-relaxed">
           {H.how.map((step, i) => (
             <li key={i} className="flex items-start gap-3">
-              <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-info-bg text-[13px] font-semibold text-info ring-1 ring-sky-200 dark:ring-sky-800" aria-hidden="true">
+              <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-info-bg text-ui font-semibold text-info ring-1 ring-sky-200 dark:ring-sky-800" aria-hidden="true">
                 {i + 1}
               </span>
               <span className="pt-0.5">{step}</span>
@@ -107,36 +96,42 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
       today,
     });
   };
-  const sum = totals(open.map((p) => ({ position: p, price: price(p.symbol) })));
-  const pricedCost = sum.cost - open.filter((p) => price(p.symbol) === null).reduce((s, p) => s + p.cost, 0);
   const asOf = q.items.map((i) => i.fetchedAt).filter((x): x is string => !!x).sort().at(-1);
-  const missing = q.loading ? 0 : q.items.filter((i) => !i.quote && i.error).length;
+  // Columns with nothing to show are left out: the gap with no fair value set, the 3-month line when none could be drawn.
+  const showGap = rows.some(({ symbol: s }) => upside(notes!.find((n) => n.symbol === s)?.fairValue ?? null, price(s)) !== null);
+  const showSpark = !symbols.every((s) => sparks.state[s]?.status === "error");
+  const sparkThrough = symbols
+    .map((s) => sparks.state[s])
+    .map((st) => (st?.status === "ok" ? st.data.points.at(-1)?.time : undefined))
+    .filter((x): x is string => !!x)
+    .sort()
+    .at(-1);
+  const missing = q.loading ? 0 : q.items.filter((i) => symbols.includes(i.symbol) && !i.quote && i.error).length;
 
   return (
     <>
       {open.length > 0 && (
-        <p className="num mt-2 text-sm" data-testid="holdings-total">
-          {q.loading ? (
-            <span className="text-muted-foreground">{t.ux.loading}</span>
-          ) : (
-            <>
-              {fill(open.length === 1 ? H.heldOne : H.held, { n: open.length, v: fmtMoney(sum.value, "USD", lang) })}{" "}
-              <span className={sum.gain > 0 ? "text-up" : sum.gain < 0 ? "text-down" : "text-muted-foreground"}>
-                {signedUsd(sum.gain, lang)} ({pricedCost > 0 ? signedPct(sum.gain / pricedCost, lang) : "—"})
-              </span>
-              {sum.unpriced > 0 && <span className="text-muted-foreground"> · {fill(t.portfolio.unpriced, { n: sum.unpriced })}</span>}
-            </>
-          )}
-        </p>
+        <PortfolioSummary
+          lots={ledger.open}
+          trades={trades ?? []}
+          oversold={ledger.oversold.length > 0}
+          quoteOf={quoteOf}
+          industryOf={industryOf}
+          loading={q.loading}
+          source={q.source}
+          asOf={asOf}
+          today={today}
+        />
       )}
       {tradesRes.state.status === "error" && <IssueNote issue={tradesRes.state.issue} onRetry={tradesRes.retry} className="mt-2" />}
       {/* Column names once, above the list; each value also carries its name for screen readers. */}
       <div className="mt-3 hidden items-end gap-2 pb-2 text-xs text-muted-foreground sm:flex" aria-hidden="true">
         <span className="flex-1" />
         <span className="num flex gap-4 pr-2 text-right">
+          {showSpark && <span className="w-16">{H.spark.col}</span>}
           <span className="w-24">{R.cols.fair}</span>
           <span className="w-24">{R.cols.price}</span>
-          <span className="w-16">{R.cols.gap}</span>
+          {showGap && <span className="w-16">{R.cols.gap}</span>}
         </span>
         <span className="w-9" />
       </div>
@@ -163,6 +158,7 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
                     <Link
                       href={n || pos ? `/stock/${encodeURIComponent(s)}?tab=research` : `/stock/${encodeURIComponent(s)}`}
                       prefetch={false}
+                      data-nav-item
                       className="font-semibold after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary"
                     >
                       {s}
@@ -175,7 +171,7 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
                     {n?.thesis || (pos ? R.noThesis : (quote?.name ?? (n ? R.noThesis : H.noThesisYet)))}
                   </span>
                   {/* Phones: your fair value sits under the name, with how far the price is from it. */}
-                  <span className="num mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground sm:hidden">
+                  <span className="num mt-1 flex flex-wrap items-center gap-x-1.5 text-ui text-muted-foreground sm:hidden">
                     {n?.fairValue != null && <span>{R.cols.fair}</span>}
                     <FairValueEdit symbol={s} note={n} price={p} layout="line" after={gap !== null && <span>· {signedPct(gap, lang)}</span>} />
                   </span>
@@ -183,19 +179,27 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
                   {next && <NextLine event={next} lang={lang} />}
                 </span>
                 <span className="num flex shrink-0 gap-4 text-right text-sm">
+                  {showSpark && (
+                    <span className="hidden w-16 justify-end pt-0.5 sm:flex" data-testid={`spark-${s}`}>
+                      <SparkCell symbol={s} state={sparks.state[s]} lang={lang} />
+                    </span>
+                  )}
                   <span className="hidden w-24 justify-end sm:flex">
                     <span className="sr-only">{R.cols.fair}: </span>
                     <FairValueEdit symbol={s} note={n} price={p} layout="cell" />
                   </span>
                   <span className="w-24">
                     <span className="sr-only">{R.cols.price}: </span>
-                    {p === null ? <span className="text-muted-foreground">—</span> : <span className="font-medium">{fmtPrice(p, lang)}</span>}
-                    {quote && <span className="block"><Change pct={quote.changePercent} className="text-xs" /></span>}
+                    {p === null ? <span className="text-muted-foreground">—</span> : <span className="font-medium" data-quote>{fmtPrice(p, lang)}</span>}
+                    {/* The day's change line is kept empty until the quote arrives, so rows don't grow. */}
+                    <span className="block min-h-4 text-xs">{quote && <Change pct={quote.changePercent} className="text-xs" />}</span>
                   </span>
-                  <span className="hidden w-16 sm:block">
-                    <span className="sr-only">{R.cols.gap}: </span>
-                    {gap === null ? <span className="text-muted-foreground">—</span> : signedPct(gap, lang)}
-                  </span>
+                  {showGap && (
+                    <span className="hidden w-16 sm:block">
+                      <span className="sr-only">{R.cols.gap}: </span>
+                      {gap === null ? <span className="text-muted-foreground">—</span> : signedPct(gap, lang)}
+                    </span>
+                  )}
                 </span>
               </div>
               {/* Into its canvas. With a mouse it shows on the row you're on; on touch it's always there. */}
@@ -226,12 +230,39 @@ export default function Companies({ canvasFor }: { canvasFor: (symbol: string) =
       )}
       <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         {q.source && <Provenance source={q.source} asOf={asOf} stale={q.items.some((i) => i.stale)} />}
+        {sparkThrough && <p className="hidden text-xs text-muted-foreground sm:block">{fill(H.spark.through, { d: fmtDate(sparkThrough, lang) })}</p>}
         {/* The followed list is saved to your account: say where it is right now. */}
         {followed.length > 0 && <SyncNote className="text-xs" />}
       </div>
       {open.length === 0 && <p className="mt-3 max-w-[64ch] text-xs text-muted-foreground">{H.addHolding}</p>}
     </>
   );
+}
+
+/** A row's 3-month line, a dash with its reason when there's none, a placeholder of its size while it loads. */
+function SparkCell({ symbol, state, lang }: { symbol: string; state: SparkState | undefined; lang: Lang }) {
+  const { t } = useI18n();
+  const S = t.hub.spark;
+  if (!state || state.status === "loading") return <span className="block h-5 w-16 animate-pulse rounded-md bg-muted motion-reduce:animate-none" aria-hidden="true" />;
+  const sum = state.status === "ok" ? sparkSummary(state.data.points) : null;
+  if (state.status === "error" || !sum) {
+    const why = state.status === "error" && state.issue === "not_stored" ? S.notStored : S.failed;
+    return (
+      <span className="text-muted-foreground" title={why}>
+        <span aria-hidden="true">—</span>
+        <span className="sr-only">{why}</span>
+      </span>
+    );
+  }
+  const label = fill(S.label, {
+    s: symbol,
+    a: fmtPrice(sum.first.close, lang),
+    d1: fmtDate(sum.first.time, lang),
+    b: fmtPrice(sum.last.close, lang),
+    d2: fmtDate(sum.last.time, lang),
+    p: signedPct(sum.change, lang),
+  });
+  return <Sparkline points={state.data.points} label={label} className="block" />;
 }
 
 /** The next thing to know about a stock you don't hold: an alert, a new filing, results soon. */
@@ -251,7 +282,7 @@ function NextLine({ event: e, lang }: { event: NextEvent; lang: Lang }) {
             ? N.resultsTomorrow
             : fill(N.results, { d: fmtDate(e.date, lang), n: e.days });
   return (
-    <span className={`mt-1 block text-[13px] ${e.kind === "alert" ? "text-warn" : "text-muted-foreground"}`} data-next={e.kind}>
+    <span className={`mt-1 block text-ui ${e.kind === "alert" ? "text-warn" : "text-muted-foreground"}`} data-next={e.kind}>
       {text}
     </span>
   );
@@ -265,7 +296,7 @@ function Holding({ p, price, reasons, lang }: { p: Position; price: number | nul
   const top = reasons[0];
   const light = holdingLight(reasons);
   return (
-    <span className="mt-1 block text-[13px]" data-testid={`holding-${p.symbol}`}>
+    <span className="mt-1 block text-ui" data-testid={`holding-${p.symbol}`}>
       <span className="num block text-muted-foreground">
         {fill(P.position, { n: fmtNum(p.shares, lang, 6), w: p.shares === 1 ? P.shareWord.one : P.shareWord.many, c: fmtMoney(p.avgPrice, "USD", lang) })}
         {price !== null && (

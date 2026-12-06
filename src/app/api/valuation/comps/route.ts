@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { normalizeSymbol } from "@/lib/data";
 import { getComps, MAX_PEERS } from "@/lib/compsData";
+import { issueStatus } from "@/lib/types";
 
 export const maxDuration = 30;
 
 /**
- * Comps for a ticker: ?symbol=AAPL&peers=MSFT,DELL (no `peers` = suggested from its SIC group).
+ * Comps for a ticker: ?symbol=MSFT&peers=ORCL,GOOGL (no `peers` = suggested from its SIC group).
  * Uses licensed market caps, so it stays behind the beta gate.
  */
 export async function GET(req: Request) {
@@ -22,6 +23,6 @@ export async function GET(req: Request) {
           .filter((s): s is string => s !== null)
           .slice(0, MAX_PEERS);
   const result = await getComps(symbol, peers);
-  const status = result.ok ? 200 : result.error === "not_found" ? 404 : result.error === "not_configured" ? 503 : 502;
+  const status = result.ok ? 200 : issueStatus(result.error);
   return NextResponse.json(result, { status, headers: { "Cache-Control": "private, no-store" } });
 }

@@ -25,12 +25,12 @@ describe("search requests", () => {
     const c = new SearchController(fetcher);
     c.setQuery("app");
     vi.advanceTimersByTime(200);
-    calls[0].resolve(json([{ symbol: "AAPL", name: "Apple" }]));
+    calls[0].resolve(json([{ symbol: "ORCL", name: "Oracle" }]));
     await flush();
     expect(c.state).toMatchObject({ term: "app", status: "success" });
     c.setQuery("micro");
     expect(c.state).toEqual({ term: "micro", status: "loading", results: [], error: null });
-    // Enter now must not open Apple: the visible results belong to "micro" (none yet).
+    // Enter now must not open Oracle: the visible results belong to "micro" (none yet).
     expect(c.pick(0, "micro")).toBeNull();
   });
 
@@ -118,6 +118,6 @@ describe("search requests", () => {
     expect(c.resolveEnter("meta", -1)).toBe("META"); // exact ticker beats the first row
     expect(c.resolveEnter("meta", 0)).toBe("METV"); // the highlighted row wins
     expect(c.resolveEnter("brk.b", -1)).toBe("BRK.B"); // typed ticker not searched yet
-    expect(c.resolveEnter("apple inc", -1)).toBeNull();
+    expect(c.resolveEnter("oracle inc", -1)).toBeNull();
   });
 });

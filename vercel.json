@@ -29,6 +29,10 @@
     {
       "path": "/api/cron/theses",
       "schedule": "23 21 * * 1-5"
+    },
+    {
+      "path": "/api/cron/prices",
+      "schedule": "37 23 * * 1-5"
     }
   ]
 }

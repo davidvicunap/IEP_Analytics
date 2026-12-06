@@ -6,8 +6,13 @@ import type { CoreDict } from "@/lib/i18n/es";
 import { fmtAsOf, fmtDate, fmtNum, fmtPrice } from "@/lib/format";
 import type { ResearchNote } from "@/lib/research";
 import { dismissAlert, saveNote, useThesis, type SaveIssue } from "@/lib/researchClient";
-import { alertText, pctText, splitRatioText } from "@/lib/thesisText";
-import { CHECK_LIMIT, RESULTS_DAYS, isWatched, previewPlan, thesisReturn, type CheckBody, type CheckType, type Direction, type Outcome, type StoredAlert, type ThesisStatus } from "@/lib/thesis";
+import { alertText, kpiPeriodText, kpiValueText, pctText, splitRatioText } from "@/lib/thesisText";
+import { CHECK_LIMIT, RESULTS_DAYS, isWatched, previewPlan, thesisReturn, type CheckBody, type CheckType, type Direction, type KpiGapNote, type Outcome, type StoredAlert, type ThesisStatus } from "@/lib/thesis";
+import { KPI_DIGITS, KPI_KEEP, KPI_KEYS, KPI_UNIT, kpiBroken, validKpiLevel, type KpiKey } from "@/lib/kpis";
+import { kpisUrl } from "@/lib/apiUrls";
+import { useResource } from "@/lib/useResource";
+import { filingIndexUrl } from "@/lib/filingsShared";
+import type { KpisPayload } from "@/app/api/sec/kpis/[symbol]/route";
 import { VERDICT_KEYS, type VerdictKey } from "@/lib/verdict";
 import { AlertIcon, CheckIcon, ClockIcon, CloseIcon, PlusIcon } from "../icons";
 import { NumberField } from "../valuation/fields";
@@ -46,7 +51,14 @@ export function describeCheck(c: DraftCheck, T: T, lang: Lang): string {
       return T.describe.report;
     case "results":
       return fill(T.describe.results, { n: c.days });
+    case "kpi":
+      return fill(T.describe.kpi[c.keep], { m: T.kpi.names[c.metric], l: kpiValueText(c.metric, c.value, lang) });
   }
+}
+
+/** "Can't check gross margin for the 12 months to Q1 FY2027: no gross profit…" */
+export function gapText(g: KpiGapNote, T: T): string {
+  return fill(T.kpi.gap, { m: T.kpi.names[g.metric], p: kpiPeriodText(g.basis, g.label, T), why: T.kpi.gaps[g.gap] });
 }
 
 /** The top of "My research": what the thesis says today, its alerts, and closing or reopening it. */
@@ -106,6 +118,11 @@ export function ThesisSummary({ symbol, note, price }: { symbol: string; note: R
               {fill(T.unchecked, { list: [...new Set(view.unchecked.map((k) => T.uncheckedNames[k]))].join(", ") })}
             </StatusMessage>
           )}
+          {(view.gaps ?? []).map((g) => (
+            <StatusMessage key={g.id} tone="warn" className="mt-3">
+              {gapText(g, T)}
+            </StatusMessage>
+          ))}
           <p className="mt-3 text-xs text-muted-foreground">
             {state.status === "ok" && fill(T.checked, { t: fmtAsOf(state.fetchedAt, lang) })}
             {view.priceAt && ` · ${fill(T.priceAt, { t: fmtAsOf(view.priceAt, lang) })}`}
@@ -139,6 +156,14 @@ function AlertList({ symbol, alerts, T, lang }: { symbol: string; alerts: Stored
               <span className="min-w-0 flex-1 py-1">
                 <span className="sr-only">{T.tones[a.tone]}: </span>
                 <span className="num">{text}</span>
+                {a.kind === "kpi" && a.data.cik && a.data.accn && (
+                  <>
+                    {" "}
+                    <a href={filingIndexUrl(a.data.cik, a.data.accn)} target="_blank" rel="noopener noreferrer" className="link text-xs">
+                      {T.kpi.filingLink}
+                    </a>
+                  </>
+                )}
                 <span className="text-xs text-muted-foreground"> · {fill(T.since, { d: fmtAsOf(a.firedAt, lang) })}</span>
                 {seen && <span className="text-xs text-muted-foreground"> · {T.seen}</span>}
               </span>
@@ -223,7 +248,7 @@ export interface WatchValue {
 }
 
 /** "What to watch": the direction the user expects, a review date and their own conditions. */
-export function WatchEditor({ value, onChange }: { value: WatchValue; onChange: (v: WatchValue) => void }) {
+export function WatchEditor({ symbol, value, onChange }: { symbol: string; value: WatchValue; onChange: (v: WatchValue) => void }) {
   const { t, lang } = useI18n();
   const T = t.thesis;
   const [adding, setAdding] = useState(false);
@@ -254,6 +279,7 @@ export function WatchEditor({ value, onChange }: { value: WatchValue; onChange: 
       )}
       {adding ? (
         <AddCheck
+          symbol={symbol}
           onAdd={(c) => {
             set({ checks: [...value.checks, c] });
             setAdding(false);
@@ -275,10 +301,10 @@ export function WatchEditor({ value, onChange }: { value: WatchValue; onChange: 
 const SELECT = "h-11 sm:h-9 w-full rounded-lg border border-input bg-card px-3 text-sm";
 
 /** A small form for one new condition; nothing is saved until the notebook is. */
-function AddCheck({ onAdd, onCancel }: { onAdd: (c: DraftCheck) => void; onCancel: () => void }) {
+function AddCheck({ symbol, onAdd, onCancel }: { symbol: string; onAdd: (c: DraftCheck) => void; onCancel: () => void }) {
   const { t } = useI18n();
   const T = t.thesis;
-  const ids = { type: useId(), op: useId(), area: useId(), min: useId(), days: useId() };
+  const ids = { type: useId(), op: useId(), area: useId(), min: useId(), days: useId(), metric: useId(), keep: useId() };
   const [type, setType] = useState<CheckType>("price");
   const [op, setOp] = useState<"below" | "above">("below");
   const [level, setLevel] = useState<number | null>(null);
@@ -286,6 +312,9 @@ function AddCheck({ onAdd, onCancel }: { onAdd: (c: DraftCheck) => void; onCance
   const [area, setArea] = useState<VerdictKey>("growth");
   const [min, setMin] = useState<"good" | "mid">("mid");
   const [days, setDays] = useState<number>(7);
+  const [metric, setMetric] = useState<KpiKey>("revenueGrowth");
+  const [keep, setKeep] = useState<"above" | "below">(KPI_KEEP.revenueGrowth);
+  const [kpiLevel, setKpiLevel] = useState<number | null>(null);
 
   const draft: DraftCheck | null =
     type === "price"
@@ -300,7 +329,11 @@ function AddCheck({ onAdd, onCancel }: { onAdd: (c: DraftCheck) => void; onCance
           ? { type, area, min }
           : type === "results"
             ? { type, days }
-            : { type: "report" };
+            : type === "kpi"
+              ? kpiLevel !== null && validKpiLevel(metric, kpiLevel)
+                ? { type, metric, keep, value: Math.round(kpiLevel * 100) / 100 }
+                : null
+              : { type: "report" };
 
   return (
     <div className="mt-4 space-y-3 rounded-lg border border-line p-4">
@@ -309,7 +342,7 @@ function AddCheck({ onAdd, onCancel }: { onAdd: (c: DraftCheck) => void; onCance
           {T.type}
         </label>
         <select id={ids.type} value={type} onChange={(e) => setType(e.target.value as CheckType)} className={SELECT}>
-          {(["price", "move", "verdict", "report", "results"] as const).map((k) => (
+          {(["price", "move", "verdict", "report", "results", "kpi"] as const).map((k) => (
             <option key={k} value={k}>
               {T.types[k]}
             </option>
@@ -370,6 +403,44 @@ function AddCheck({ onAdd, onCancel }: { onAdd: (c: DraftCheck) => void; onCance
           </select>
         </div>
       )}
+      {type === "kpi" && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label htmlFor={ids.metric} className="control-label mb-1.5 block">
+                {T.kpi.metric}
+              </label>
+              <select
+                id={ids.metric}
+                value={metric}
+                onChange={(e) => {
+                  const m = e.target.value as KpiKey;
+                  setMetric(m);
+                  setKeep(KPI_KEEP[m]);
+                }}
+                className={SELECT}
+              >
+                {KPI_KEYS.map((k) => (
+                  <option key={k} value={k}>
+                    {T.kpi.names[k]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={ids.keep} className="control-label mb-1.5 block">
+                {T.kpi.keep}
+              </label>
+              <select id={ids.keep} value={keep} onChange={(e) => setKeep(e.target.value as "above" | "below")} className={SELECT}>
+                <option value="above">{T.kpi.keeps.above}</option>
+                <option value="below">{T.kpi.keeps.below}</option>
+              </select>
+            </div>
+            <NumberField label={T.kpi.level} value={kpiLevel} onChange={setKpiLevel} suffix={KPI_UNIT[metric] === "pct" ? "%" : "×"} digits={KPI_DIGITS[KPI_UNIT[metric]]} signed />
+          </div>
+          <KpiNow symbol={symbol} metric={metric} keep={keep} level={kpiLevel} />
+        </>
+      )}
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={!draft} onClick={() => draft && onAdd(draft)} className={buttonClass("secondary", true)}>
           <PlusIcon size={15} />
@@ -379,6 +450,43 @@ function AddCheck({ onAdd, onCancel }: { onAdd: (c: DraftCheck) => void; onCance
           {T.cancel}
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The figure as the latest report has it, so a line is set against the real value, and whether
+ * that line would already count as crossed.
+ */
+function KpiNow({ symbol, metric, keep, level }: { symbol: string; metric: KpiKey; keep: "above" | "below"; level: number | null }) {
+  const { t, lang } = useI18n();
+  const T = t.thesis;
+  const { state, retry } = useResource<KpisPayload>(kpisUrl(symbol), { shared: true });
+  if (state.status === "error") return <IssueNote issue={state.issue} onRetry={retry} />;
+  if (state.status !== "ok") {
+    return (
+      <p role="status" className="text-xs text-muted-foreground">
+        {T.kpi.loading}
+      </p>
+    );
+  }
+  const k = state.data.snapshot;
+  const r = k?.values[metric];
+  const filed = k?.filing?.form && k.filing.filed ? fill(T.kpi.nowFrom, { f: k.filing.form, d: fmtDate(k.filing.filed, lang) }) : null;
+  return (
+    <div className="space-y-1 text-xs text-muted-foreground">
+      {!k || !r ? null : r.value === null ? (
+        <p>{fill(T.kpi.gapNow, { why: T.kpi.gaps[r.gap] })}</p>
+      ) : (
+        <p className="num">
+          <span className="font-medium text-fg">{fill(T.kpi.now, { r: kpiValueText(metric, r.value, lang), p: kpiPeriodText(k.basis, k.label, T) })}</span>
+          {filed && ` · ${filed}`}
+        </p>
+      )}
+      {k && r?.value !== null && r?.value !== undefined && level !== null && validKpiLevel(metric, level) && kpiBroken(r.value, keep, level) && (
+        <p className="text-warn">{fill(T.alerts.kpi[keep], { m: T.kpi.names[metric], r: kpiValueText(metric, r.value, lang), p: kpiPeriodText(k.basis, k.label, T), l: kpiValueText(metric, level, lang) })}</p>
+      )}
+      <p>{T.kpi.hint}</p>
     </div>
   );
 }

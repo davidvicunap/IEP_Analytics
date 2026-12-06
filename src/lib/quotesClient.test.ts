@@ -38,9 +38,9 @@ describe("quotes client", () => {
   it("keeps per-symbol failures and the last good value", async () => {
     let fail = false;
     const c = new QuotesClient(async (url) => ok(symbolsOf(url), fail ? ["MSFT"] : []));
-    await c.fetch(["AAPL", "MSFT"], new AbortController().signal);
+    await c.fetch(["ORCL", "MSFT"], new AbortController().signal);
     fail = true;
-    const out = await c.fetch(["AAPL", "MSFT"], new AbortController().signal);
+    const out = await c.fetch(["ORCL", "MSFT"], new AbortController().signal);
     expect(out.slots.get("MSFT")?.error).toBe("rate_limited"); // the latest attempt failed…
     expect(c.cache.get("MSFT")?.quote?.price).toBe(10); // …but the last good value stays
   });
@@ -48,17 +48,17 @@ describe("quotes client", () => {
   it("reports an expired beta session and honours Retry-After", async () => {
     let now = 1_000_000;
     const expired = new QuotesClient(async () => new Response("{}", { status: 401 }), () => now);
-    expect((await expired.fetch(["AAPL"], new AbortController().signal)).issue).toBe("beta_expired");
+    expect((await expired.fetch(["ORCL"], new AbortController().signal)).issue).toBe("beta_expired");
 
     let calls = 0;
     const limited = new QuotesClient(async () => {
       calls++;
       return new Response("{}", { status: 429, headers: { "Retry-After": "30" } });
     }, () => now);
-    const first = await limited.fetch(["AAPL"], new AbortController().signal);
+    const first = await limited.fetch(["ORCL"], new AbortController().signal);
     expect(first).toMatchObject({ issue: "rate_limited", retryAfterMs: 30_000 });
     now += 10_000;
-    const second = await limited.fetch(["AAPL"], new AbortController().signal);
+    const second = await limited.fetch(["ORCL"], new AbortController().signal);
     expect(second.issue).toBe("rate_limited");
     expect(calls).toBe(1); // no request until the wait is over
   });
@@ -70,10 +70,10 @@ describe("quotes client", () => {
       if (signal.aborted) throw new DOMException("aborted", "AbortError");
       return ok(symbolsOf(url));
     });
-    const p = c.fetch(["AAPL"], ctrl.signal);
+    const p = c.fetch(["ORCL"], ctrl.signal);
     ctrl.abort();
     await expect(p).rejects.toThrow();
-    expect(c.cache.has("AAPL")).toBe(false);
+    expect(c.cache.has("ORCL")).toBe(false);
   });
 
   it("shares identical requests, and one caller cancelling doesn't fail the other", async () => {
@@ -85,22 +85,22 @@ describe("quotes client", () => {
       return ok(symbolsOf(url));
     });
     const a = new AbortController();
-    const pa = c.fetch(["AAPL"], a.signal);
-    const pb = c.fetch(["AAPL"], new AbortController().signal);
+    const pa = c.fetch(["ORCL"], a.signal);
+    const pb = c.fetch(["ORCL"], new AbortController().signal);
     a.abort();
     await expect(pa).rejects.toThrow();
     const b = await pb;
-    expect(b.slots.get("AAPL")?.quote?.symbol).toBe("AAPL");
+    expect(b.slots.get("ORCL")?.quote?.symbol).toBe("ORCL");
     expect(calls).toBe(2); // shared at first, re-asked once the owner cancelled
   });
 
   it("serves primed (server-rendered) quotes without asking again while fresh", () => {
     let now = 0;
     const c = new QuotesClient(async () => ok([]), () => now);
-    c.prime([{ symbol: "AAPL", quote: quote("AAPL") }], "FMP");
-    expect(c.staleSymbols(["AAPL", "MSFT"], 60_000)).toEqual(["MSFT"]);
+    c.prime([{ symbol: "ORCL", quote: quote("ORCL") }], "FMP");
+    expect(c.staleSymbols(["ORCL", "MSFT"], 60_000)).toEqual(["MSFT"]);
     now = 61_000;
-    expect(c.staleSymbols(["AAPL"], 60_000)).toEqual(["AAPL"]);
+    expect(c.staleSymbols(["ORCL"], 60_000)).toEqual(["ORCL"]);
   });
 
   it("reads Retry-After as seconds or a date", () => {

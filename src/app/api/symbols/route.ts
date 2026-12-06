@@ -4,7 +4,7 @@ import { getSymbolInfo } from "@/lib/symbolsData";
 
 const MAX = 100;
 
-/** `?s=AAPL,FB`: for each ticker, whether it still trades (or its new ticker) and its detected splits. */
+/** `?s=MSFT,FB`: for each ticker, whether it still trades (or its new ticker) and its detected splits. */
 export async function GET(request: Request) {
   const headers = { "Cache-Control": "private, no-store" };
   const raw = new URL(request.url).searchParams.get("s") ?? "";

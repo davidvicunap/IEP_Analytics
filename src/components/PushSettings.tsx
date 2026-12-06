@@ -2,29 +2,37 @@
 
 // Alerts on this phone or browser: turn on (with the iPhone and blocked-permission cases said
 // plainly), send a test, turn off. `variant="prompt"` is the one-line offer shown after a plan is
-// saved: it only appears when this device could turn alerts on and hasn't.
+// saved: it only appears when this device could turn alerts on and hasn't. `variant="hub"` is the
+// home page's: the setup panel until this device gets alerts, then one line that opens the
+// settings in a sheet (`knownOn`: the server saw this browser's "alerts on" cookie, so the line's
+// place is kept while the browser is asked).
 import { useEffect, useState } from "react";
+import { PUSH_ON_COOKIE, rememberOnPage } from "@/lib/hubCookies";
 import { useI18n } from "@/lib/i18n";
 import { disablePush, enablePush, readPushStatus, resyncPush, sendTestPush, type PushIssue, type PushStatus } from "@/lib/pushClient";
 import { track } from "@/lib/track";
+import { CloseIcon } from "./icons";
 import { IssueNote, Panel, Skeleton, StatusMessage, buttonClass } from "./ui";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "./ui/sheet";
 
 type Busy = null | "enable" | "disable" | "test";
 type Note = null | { kind: "issue"; issue: PushIssue; retry: () => void } | { kind: "sent"; devices: number; sent: number };
 
-export default function PushSettings({ variant = "panel" }: { variant?: "panel" | "prompt" }) {
+export default function PushSettings({ variant = "panel", knownOn = false }: { variant?: "panel" | "prompt" | "hub"; knownOn?: boolean }) {
   const { t, lang } = useI18n();
   const P = t.push;
   const [status, setStatus] = useState<PushStatus | "checking">("checking");
   const [busy, setBusy] = useState<Busy>(null);
   const [note, setNote] = useState<Note>(null);
   const [enabledHere, setEnabledHere] = useState(false);
+  const [sheet, setSheet] = useState(false);
 
   useEffect(() => {
     let live = true;
     readPushStatus().then((s) => {
       if (!live) return;
       setStatus(s);
+      rememberOnPage(PUSH_ON_COOKIE, s === "on" ? "1" : null);
       // The account may have dropped this device (or its language changed): save it again.
       if (s === "on") resyncPush(lang);
     });
@@ -41,6 +49,7 @@ export default function PushSettings({ variant = "panel" }: { variant?: "panel" 
     if (r.ok) {
       setStatus("on");
       setEnabledHere(true);
+      rememberOnPage(PUSH_ON_COOKIE, "1");
       track("alerts_push_on");
     } else if (r.issue === "denied") setStatus("denied");
     else if (r.issue !== "dismissed") setNote({ kind: "issue", issue: r.issue, retry: enable });
@@ -50,8 +59,10 @@ export default function PushSettings({ variant = "panel" }: { variant?: "panel" 
     setNote(null);
     const r = await disablePush();
     setBusy(null);
-    if (r.ok) setStatus("off");
-    else setNote({ kind: "issue", issue: r.issue, retry: disable });
+    if (r.ok) {
+      setStatus("off");
+      rememberOnPage(PUSH_ON_COOKIE, null);
+    } else setNote({ kind: "issue", issue: r.issue, retry: disable });
   };
   const test = async () => {
     setBusy("test");
@@ -95,13 +106,7 @@ export default function PushSettings({ variant = "panel" }: { variant?: "panel" 
     );
   }
 
-  return (
-    <Panel title={P.channelsTitle} description={P.intro} id="push">
-      <div className="space-y-6">
-        <section aria-labelledby="alerts-device">
-          <h3 id="alerts-device" className="mb-2 text-sm font-semibold">
-            {P.deviceTitle}
-          </h3>
+  const device = (
           <div className="space-y-3" data-testid="push-settings">
             {status === "checking" ? (
               <Skeleton className="h-11 w-64" />
@@ -134,6 +139,42 @@ export default function PushSettings({ variant = "panel" }: { variant?: "panel" 
             {note?.kind === "issue" && issueView(note)}
             <p className="text-xs text-muted-foreground">{P.when}</p>
           </div>
+  );
+
+  // The home page once this device gets alerts (and not just now: then the test button stays in view).
+  // An open sheet stays put whatever is done in it; once closed, alerts turned off bring the setup panel back.
+  const short = variant === "hub" && (sheet || (!enabledHere && (status === "on" || (status === "checking" && knownOn))));
+  if (short)
+    return (
+      <section aria-label={P.channelsTitle} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4" data-testid="push-short">
+        {status === "checking" ? <Skeleton className="h-4 w-56" /> : <p className="text-sm text-muted-foreground">{status === "on" ? P.onShort : P.offShort}</p>}
+        <button type="button" onClick={() => setSheet(true)} disabled={status === "checking"} className={buttonClass("secondary", true)}>
+          {P.settings}
+        </button>
+        <Sheet open={sheet} onOpenChange={setSheet}>
+          <SheetContent side="right" className="gap-0 overflow-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+            <div className="flex items-start justify-between gap-3">
+              <SheetTitle className="pt-2.5 text-base font-semibold">{P.channelsTitle}</SheetTitle>
+              <button type="button" onClick={() => setSheet(false)} className="-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted" aria-label={P.close}>
+                <CloseIcon size={18} />
+              </button>
+            </div>
+            <SheetDescription className="mt-1 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">{P.intro}</SheetDescription>
+            <h3 className="mt-6 mb-2 text-sm font-semibold">{P.deviceTitle}</h3>
+            {device}
+          </SheetContent>
+        </Sheet>
+      </section>
+    );
+
+  return (
+    <Panel title={P.channelsTitle} description={P.intro} id="push">
+      <div className="space-y-6">
+        <section aria-labelledby="alerts-device">
+          <h3 id="alerts-device" className="mb-2 text-sm font-semibold">
+            {P.deviceTitle}
+          </h3>
+          {device}
         </section>
       </div>
     </Panel>

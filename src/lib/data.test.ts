@@ -34,7 +34,7 @@ describe("demo mode", () => {
     vi.stubEnv("FMP_API_KEY", "");
     vi.stubEnv("NODE_ENV", "development");
     expect(isDemo()).toBe(true);
-    const r = await getQuote("AAPL");
+    const r = await getQuote("ORCL");
     expect(r.ok).toBe(true);
 
     vi.stubEnv("FMP_API_KEY", "real-key");
@@ -52,8 +52,8 @@ describe("demo mode", () => {
 describe("getQuotes", () => {
   it("keeps request order and reports why a symbol is missing", async () => {
     vi.stubEnv("FMP_API_KEY", "real-key");
-    const entries = await getQuotes(["spy", "QQQ", "1BAD", "SPY", "AAPL"]);
-    expect(entries.map((e) => e.symbol)).toEqual(["SPY", "QQQ", "AAPL"]);
+    const entries = await getQuotes(["spy", "QQQ", "1BAD", "SPY", "ORCL"]);
+    expect(entries.map((e) => e.symbol)).toEqual(["SPY", "QQQ", "ORCL"]);
     expect(entries[0].quote?.price).toBe(100);
     expect(entries[1]).toEqual({ symbol: "QQQ", error: "plan_restricted" });
   });
@@ -63,10 +63,10 @@ describe("searchSymbols", () => {
   it("answers from the local securities table without calling FMP", async () => {
     vi.stubEnv("FMP_API_KEY", "real-key");
     dbMock.db = {};
-    dbMock.search.mockResolvedValueOnce([{ symbol: "AAPL", name: "Apple Inc.", exchange: "NASDAQ" }]);
+    dbMock.search.mockResolvedValueOnce([{ symbol: "ORCL", name: "Oracle Corporation", exchange: "NASDAQ" }]);
     const spy = vi.spyOn(fmp, "fmpSearch");
-    const r = await searchSymbols("apple");
-    expect(r.ok && r.data[0].symbol).toBe("AAPL");
+    const r = await searchSymbols("oracle");
+    expect(r.ok && r.data[0].symbol).toBe("ORCL");
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -76,7 +76,7 @@ describe("searchSymbols", () => {
     const spy = vi.spyOn(fmp, "fmpSearch").mockResolvedValue({ ok: true, data: [], fetchedAt: "x" });
     vi.spyOn(console, "error").mockImplementation(() => {});
     dbMock.search.mockRejectedValueOnce(new Error("db down"));
-    await searchSymbols("apple");
+    await searchSymbols("oracle");
     dbMock.search.mockResolvedValueOnce([]);
     await searchSymbols("zzzz");
     expect(spy).toHaveBeenCalledTimes(2);

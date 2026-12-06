@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getStockPage, getStockSections, normalizeSymbol } from "@/lib/data";
 import StockView from "@/components/StockView";
 import DataUnavailable from "@/components/DataUnavailable";
+import { SeedProvider } from "@/lib/seed";
+import { stockSeeds } from "@/lib/stockSeed";
 
 type Props = { params: Promise<{ ticker: string }> };
 
@@ -23,15 +25,15 @@ export default async function StockPage({ params }: Props) {
   if (page.kind === "not_found") notFound();
   if (page.kind === "unavailable") return <DataUnavailable issue={page.issue} symbol={symbol} />;
 
-  // Everything else starts now and streams in: each section of the page waits only for
-  // its own data (see StockView's Suspense boundaries).
+  // The header's earnings line is read with the page (cached, capped) so it's in the first
+  // paint; read only once the company is known, so a mistyped ticker costs no provider call.
+  // Everything else starts now and streams in: each section of the page waits only for its
+  // own data (see StockView's Suspense boundaries).
+  const sections = getStockSections(symbol);
+  const seeds = await stockSeeds(symbol);
   return (
-    <StockView
-      identity={page.identity}
-      quote={page.quote}
-      quoteFetchedAt={page.fetchedAt}
-      priceIssue={page.priceIssue}
-      sections={getStockSections(symbol)}
-    />
+    <SeedProvider seeds={seeds}>
+      <StockView identity={page.identity} quote={page.quote} quoteFetchedAt={page.fetchedAt} priceIssue={page.priceIssue} sections={sections} />
+    </SeedProvider>
   );
 }

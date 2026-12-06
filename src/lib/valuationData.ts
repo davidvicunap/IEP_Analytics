@@ -3,10 +3,11 @@
 // its own: a missing price history never hides today's multiples, and so on. Peers live in
 // the Comps view (compsData.ts).
 import { getDb } from "@/db/client";
-import { getQuote, isDemo } from "./data";
+import { getDailyHistory, getQuote, isDemo } from "./data";
 import { cagr, makerDefaults, type MakerAssumptions, type MakerBase, type MakerData } from "./dcfModel";
+import { scenarioHistory, type ScenarioHistory } from "./dcfScenarios";
 import { getFinancials } from "./financials";
-import { fmpEquityRiskPremium, fmpHistory, fmpTreasury10y, type Rate } from "./fmp";
+import { fmpEquityRiskPremium, fmpTreasury10y, type Rate } from "./fmp";
 import { ensureSic } from "./peers";
 import { businessType, type BusinessType } from "./ratios";
 import type { StatementSet } from "./secFinancials";
@@ -48,6 +49,8 @@ export interface ValuationPayload {
     rf: Rate | null;
     erp: Rate | null;
     ratesIssue: DataIssue | null;
+    /** The last five fiscal years' slowest and fastest growth and margins, for the bear and bull defaults (SEC 10-Ks). */
+    scenarioHistory?: ScenarioHistory | null;
   };
 }
 
@@ -65,7 +68,8 @@ export function revenueCagr5(annual: StatementSet): number | null {
 
 export async function getValuation(symbol: string): Promise<Result<ValuationPayload>> {
   const db = getDb();
-  if (!db || isDemo()) return { ok: false, error: "not_configured" }; // never mix simulated prices with real filings
+  if (isDemo()) return { ok: false, error: "demo_prices" }; // never mix simulated prices with real filings
+  if (!db) return { ok: false, error: "not_configured" };
 
   const quote = await getQuote(symbol);
   if (!quote.ok) return quote;
@@ -91,8 +95,8 @@ export async function getValuation(symbol: string): Promise<Result<ValuationPayl
 
     // Own history: month-end market cap from split-adjusted closes × SEC share counts.
     const [prices, market, rf, erp] = await Promise.all([
-      fmpHistory(symbol),
-      fmpHistory("SPY"), // market proxy for beta
+      getDailyHistory(symbol),
+      getDailyHistory("SPY"), // market proxy for beta
       fmpTreasury10y(),
       fmpEquityRiskPremium(),
     ]);
@@ -161,7 +165,7 @@ export async function getValuation(symbol: string): Promise<Result<ValuationPayl
           beta: beta?.value ?? null,
         };
         const { assumptions, conventions } = makerDefaults(data, base);
-        maker = { ...maker, base, data, defaults: assumptions, conventions };
+        maker = { ...maker, base, data, defaults: assumptions, conventions, scenarioHistory: scenarioHistory(annual) };
       }
     }
 

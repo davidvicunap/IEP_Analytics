@@ -65,10 +65,10 @@ describe("listings from the SEC list", () => {
     { symbol: "FB", cik: 1326801, active: false, rank: 7 },
     { symbol: "META", cik: 1326801, active: true, rank: 7 },
     { symbol: "OLD", cik: 99, active: false, rank: null },
-    { symbol: "AAPL", cik: 320193, active: true, rank: 1 },
+    { symbol: "ORCL", cik: 1341439, active: true, rank: 1 },
   ];
   it("active, renamed to the company's current ticker, delisted, or unknown", () => {
-    expect(listingOf("AAPL", rows)).toEqual({ status: "active" });
+    expect(listingOf("ORCL", rows)).toEqual({ status: "active" });
     expect(listingOf("FB", rows)).toEqual({ status: "renamed", to: "META" });
     expect(listingOf("OLD", rows)).toEqual({ status: "delisted" });
     expect(listingOf("ZZZ", rows)).toEqual({ status: "unknown" });

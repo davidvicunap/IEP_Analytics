@@ -1,6 +1,7 @@
 // Support and resistance zones from daily prices. Descriptive, not a forecast: a zone is a price
 // area where the stock turned around several times before (swing highs and lows grouped
 // together), plus the reference levels many traders watch (52-week range, 50/200-day averages).
+import { atr as averageTrueRange, valueOr } from "./quant";
 
 export interface Bar {
   time: string;
@@ -40,15 +41,9 @@ export const SWING_WINDOW = 5; // a swing high is the highest high of the 5 sess
 export const MIN_TOUCHES = 2;
 export const MAX_EACH = 3;
 
-/** Average true range over the last `n` sessions. */
+/** Average true range over the last `n` sessions (the quant module's; null without n + 1 bars). */
 export function atr(bars: Bar[], n = 14): number | null {
-  if (bars.length < n + 1) return null;
-  let sum = 0;
-  for (let i = bars.length - n; i < bars.length; i++) {
-    const prev = bars[i - 1].close;
-    sum += Math.max(bars[i].high - bars[i].low, Math.abs(bars[i].high - prev), Math.abs(bars[i].low - prev));
-  }
-  return sum / n;
+  return valueOr(averageTrueRange(bars, n));
 }
 
 function swings(bars: Bar[], w: number): { price: number; date: string }[] {

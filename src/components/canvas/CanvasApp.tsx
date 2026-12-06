@@ -17,6 +17,7 @@ import {
   TEMPLATES,
   addWidget,
   bounds,
+  chartEngine,
   duplicateWidget,
   fitView,
   focusWidget,
@@ -57,7 +58,7 @@ export default function CanvasApp() {
   const params = useSearchParams();
   const router = useRouter();
   const id = params.get("c");
-  // ?s=AAPL (from a stock page or a thesis): the latest canvas showing it, else a new one for it.
+  // ?s=MSFT (from a stock page or a thesis): the latest canvas showing it, else a new one for it.
   const raw = params.get("s")?.trim().toUpperCase() ?? "";
   const asked = TICKER.test(raw) ? raw : null;
   const showing = asked && !id ? [...canvases].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).find((c) => c.widgets.some((w) => w.symbol === asked)) : undefined;
@@ -101,11 +102,14 @@ function Start({ existing, onCreated, onBack, initialSymbol }: { existing: Canva
   const { t } = useI18n();
   const C = t.canvas;
   const { list } = useWatchlist();
-  const [symbol, setSymbol] = useState<string>(initialSymbol ?? list[0] ?? "AAPL");
+  // No default ticker: the company you came from, else the first you follow, else you pick one.
+  const [symbol, setSymbol] = useState<string | null>(initialSymbol ?? list[0] ?? null);
   const [template, setTemplate] = useState<Template>("full");
   const full = existing.length >= MAX_CANVASES;
+  const needsSymbol = template !== "blank" && !symbol;
   const create = () => {
-    const name = template === "blank" ? fill(C.blankName, { n: existing.length + 1 }) : fill(C.defaultName, { s: symbol, t: C.templates[template].name });
+    if (needsSymbol) return;
+    const name = template === "blank" || !symbol ? fill(C.blankName, { n: existing.length + 1 }) : fill(C.defaultName, { s: symbol, t: C.templates[template].name });
     const doc = newCanvas({ id: newId("c"), name, template, symbol, ids: () => newId("w") }, nowIso());
     saveCanvas(doc);
     onCreated(doc);
@@ -115,8 +119,8 @@ function Start({ existing, onCreated, onBack, initialSymbol }: { existing: Canva
       {/* The same page frame and title as every other page: left-aligned, the content kept narrow. */}
       <div className="mx-auto max-w-7xl px-4 pb-12 pt-6 sm:px-6 sm:pt-10">
         <div className="max-w-4xl">
-          <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.02em] sm:text-[36px]">{C.title}</h1>
-          <p className="mt-2 max-w-[68ch] text-[15px] leading-relaxed text-muted-foreground">{C.intro}</p>
+          <h1 className="page-title">{C.title}</h1>
+          <p className="mt-2 max-w-[68ch] text-body leading-relaxed text-muted-foreground">{C.intro}</p>
 
           <section aria-labelledby="canvas-start" className="mt-10 space-y-6">
             <h2 id="canvas-start" className="section-title">
@@ -125,9 +129,7 @@ function Start({ existing, onCreated, onBack, initialSymbol }: { existing: Canva
             <div>
               <p className="control-label mb-1.5">{C.symbol}</p>
               <div className="flex flex-wrap items-center gap-3">
-                <span className="num inline-flex h-11 items-center rounded-lg border border-line-strong bg-panel px-3 text-sm font-semibold" data-testid="start-symbol">
-                  {symbol}
-                </span>
+                <SymbolChip symbol={symbol} testId="start-symbol" className="bg-panel" />
                 <div className="w-full max-w-xs">
                   <TickerSearch label={C.symbol} onSelect={setSymbol} />
                 </div>
@@ -145,13 +147,14 @@ function Start({ existing, onCreated, onBack, initialSymbol }: { existing: Canva
                 >
                   <TemplateThumb template={k} />
                   <span className="mt-3 block text-sm font-semibold">{C.templates[k].name}</span>
-                  <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{C.templates[k].desc}</span>
+                  <span className="mt-0.5 block text-ui leading-snug text-muted-foreground">{C.templates[k].desc}</span>
                 </button>
               ))}
             </div>
             {full && <StatusMessage tone="warn">{fill(C.tooMany, { n: MAX_CANVASES })}</StatusMessage>}
+            {needsSymbol && <p className="text-sm text-muted-foreground">{C.pickFirst}</p>}
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={full} onClick={create} className={buttonClass("primary")}>
+              <button type="button" disabled={full || needsSymbol} onClick={create} className={buttonClass("primary")}>
                 {C.create}
               </button>
               {onBack && (
@@ -172,7 +175,7 @@ function Start({ existing, onCreated, onBack, initialSymbol }: { existing: Canva
 function TemplateThumb({ template }: { template: Template }) {
   const rects = useMemo(() => {
     let i = 0;
-    return newCanvas({ id: "t", name: "t", template, symbol: "AAPL", ids: () => `t-${i++}` }, "1970-01-01T00:00:00.000Z").widgets;
+    return newCanvas({ id: "t", name: "t", template, symbol: "SPY", ids: () => `t-${i++}` }, "1970-01-01T00:00:00.000Z").widgets; // layout only; the symbol isn't shown
   }, [template]);
   const b = bounds(rects);
   if (!b) return <div className="h-20 rounded-md border border-dashed border-line-strong" aria-hidden="true" />;
@@ -197,6 +200,10 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
   const C = t.canvas;
   const [doc, setDoc] = useState(stored);
   const docRef = useRef(doc);
+  // The company an empty canvas's templates use: picked here, else the first you follow. No default ticker.
+  const { list: followed } = useWatchlist();
+  const [picked, setPicked] = useState<string | null>(null);
+  const emptySymbol = picked ?? followed[0] ?? null;
   const [view, setViewState] = useState(stored.view);
   const viewRef = useRef(view);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -331,6 +338,7 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
       symbol: (id, s) => edit((d, now) => setWidgetSymbol(d, id, s, now)),
       link: (id, l) => edit((d, now) => setWidgetLink(d, id, l, now)),
       interval: (id, i) => edit((d, now) => updateWidget(d, id, { interval: i }, now)),
+      engine: (id, e) => edit((d, now) => updateWidget(d, id, { engine: e }, now)),
       view: (id, v) => edit((d, now) => updateWidget(d, id, { view: v }, now)),
       text: (id, text) => edit((d, now) => updateWidget(d, id, { text }, now)),
       open: (id, kind) => {
@@ -377,7 +385,8 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
   };
 
   const applyTemplate = (template: Template) => {
-    const symbol = docRef.current.widgets.find((w) => w.symbol)?.symbol ?? "AAPL";
+    const symbol = docRef.current.widgets.find((w) => w.symbol)?.symbol ?? emptySymbol;
+    if (!symbol) return;
     const fresh = newCanvas({ id: doc.id, name: doc.name, template, symbol, ids: () => newId("w") }, nowIso());
     edit((d) => ({ ...d, widgets: fresh.widgets, updatedAt: fresh.updatedAt }));
     fitOnOpen.add(doc.id);
@@ -409,7 +418,7 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
     for (const w of doc.widgets) if (w.link && !g[w.link]) g[w.link] = w.symbol;
     return g;
   }, [doc.widgets]);
-  const defaultSymbol = focusedWidget?.symbol ?? groups[1] ?? doc.widgets.find((w) => w.symbol)?.symbol ?? "AAPL";
+  const defaultSymbol = focusedWidget?.symbol ?? groups[1] ?? doc.widgets.find((w) => w.symbol)?.symbol ?? emptySymbol;
   const defaultLink: LinkGroup = focusedWidget ? focusedWidget.link : groups[1] ? 1 : 0;
 
   return (
@@ -419,7 +428,7 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
         <CanvasSwitcher doc={doc} all={all} select={(id) => select(id)} startNew={startNew} rename={rename} duplicate={duplicateCanvas} remove={remove} />
         <AddWindow open={adding} setOpen={setAdding} symbol={defaultSymbol} link={defaultLink} groups={groups} full={doc.widgets.length >= MAX_WIDGETS} onAdd={add} />
         {/* The indicators every chart window opens with, the same list as on the stock page. */}
-        {doc.widgets.some((w) => w.kind === "chart") && <ChartStudiesMenu align="left" />}
+        {doc.widgets.some((w) => w.kind === "chart" && chartEngine(w) === "tv") && <ChartStudiesMenu align="left" />}
         <div className="ml-auto flex items-center gap-0.5">
           <button type="button" aria-label={C.zoomOut} title={C.zoomOut} onClick={() => zoomBy(1 / 1.2)} className={iconBtn}>
             <MinusIcon size={16} />
@@ -430,7 +439,7 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
           <button type="button" aria-label={C.zoomIn} title={C.zoomIn} onClick={() => zoomBy(1.2)} className={iconBtn}>
             <PlusIcon size={16} />
           </button>
-          <button type="button" onClick={fit} className="inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-[13px] text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
+          <button type="button" onClick={fit} className="inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-ui text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
             <FitIcon size={16} />
             <span className="hidden sm:inline">{C.fit}</span>
             <span className="sr-only sm:hidden">{C.fit}</span>
@@ -457,10 +466,18 @@ function Workspace({ stored, all, select, startNew }: { stored: CanvasDoc; all: 
           <div className="absolute left-4 top-4 z-10 max-w-sm rounded-xl border border-line bg-panel p-4 sm:left-6 sm:top-6">
             <p className="font-medium">{C.empty}</p>
             <p className="mt-1 text-sm text-muted-foreground">{C.emptyHint}</p>
+            <p className="control-label mb-1.5 mt-4">{C.symbol}</p>
+            <div className="flex items-center gap-2">
+              <SymbolChip symbol={emptySymbol} testId="empty-symbol" className="shrink-0 sm:h-9" />
+              <div className="min-w-0 flex-1">
+                <TickerSearch label={C.symbol} onSelect={setPicked} />
+              </div>
+            </div>
             <p className="control-label mb-1.5 mt-4">{C.useTemplate}</p>
+            {!emptySymbol && <p className="mb-2 text-sm text-muted-foreground">{C.pickFirst}</p>}
             <div className="flex flex-wrap gap-2">
               {TEMPLATES.filter((k) => k !== "blank").map((k) => (
-                <button key={k} type="button" onClick={() => applyTemplate(k)} className={buttonClass("secondary", true)}>
+                <button key={k} type="button" disabled={!emptySymbol} onClick={() => applyTemplate(k)} className={buttonClass("secondary", true)}>
                   {C.templates[k].name}
                 </button>
               ))}
@@ -581,6 +598,19 @@ function CanvasSwitcher({
   );
 }
 
+/** The chosen company, or a muted "none yet" until one is picked. */
+function SymbolChip({ symbol, testId, className = "" }: { symbol: string | null; testId: string; className?: string }) {
+  const { t } = useI18n();
+  return (
+    <span
+      className={`num inline-flex h-11 items-center rounded-lg border border-line-strong px-3 text-sm ${symbol ? "font-semibold" : "text-muted-foreground"} ${className}`}
+      data-testid={testId}
+    >
+      {symbol ?? t.canvas.noSymbol}
+    </span>
+  );
+}
+
 function AddWindow({
   open,
   setOpen,
@@ -592,7 +622,7 @@ function AddWindow({
 }: {
   open: boolean;
   setOpen: (v: boolean) => void;
-  symbol: string;
+  symbol: string | null;
   link: LinkGroup;
   groups: Record<number, string | null>;
   full: boolean;
@@ -600,7 +630,7 @@ function AddWindow({
 }) {
   const { t } = useI18n();
   const C = t.canvas;
-  const [symbol, setSymbol] = useState(initialSymbol);
+  const [symbol, setSymbol] = useState<string | null>(initialSymbol);
   const [link, setLink] = useState<LinkGroup>(initialLink);
   useEffect(() => {
     if (open) {
@@ -632,9 +662,7 @@ function AddWindow({
           <div>
             <p className="control-label mb-1.5">{C.addSymbol}</p>
             <div className="flex items-center gap-2">
-              <span className="num inline-flex h-11 shrink-0 items-center rounded-lg border border-line-strong px-3 text-sm font-semibold sm:h-9" data-testid="add-symbol">
-                {symbol}
-              </span>
+              <SymbolChip symbol={symbol} testId="add-symbol" className="shrink-0 sm:h-9" />
               <div className="min-w-0 flex-1">
                 <TickerSearch label={C.addSymbol} onSelect={pickSymbol} />
               </div>
@@ -660,6 +688,7 @@ function AddWindow({
           </div>
         </div>
         {full && <StatusMessage tone="warn" className="mt-4">{fill(C.full, { n: MAX_WIDGETS })}</StatusMessage>}
+        {!full && !symbol && <p className="mt-4 text-sm text-muted-foreground">{C.pickFirst}</p>}
         <div className="mt-4 space-y-4">
           {KIND_GROUPS.map((g) => (
             <section key={g.key} aria-label={C.groups[g.key]}>
@@ -669,8 +698,8 @@ function AddWindow({
                   <button
                     key={k}
                     type="button"
-                    disabled={full}
-                    onClick={() => onAdd(k, symbol, link)}
+                    disabled={full || !symbol}
+                    onClick={() => symbol && onAdd(k, symbol, link)}
                     className="flex min-h-11 flex-col items-start rounded-md px-2.5 py-2 text-left hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <span className="text-sm font-medium">{C.kinds[k].name}</span>
@@ -694,7 +723,7 @@ function Shortcuts() {
   const close = useCallback(() => setOpen(false), []);
   return (
     <div className="relative">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex h-11 items-center rounded-md px-2 text-[13px] text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex h-11 items-center rounded-md px-2 text-ui text-muted-foreground hover:bg-panel-2 hover:text-fg sm:h-8">
         {C.shortcuts}
       </button>
       <Popover open={open} onClose={close} label={C.shortcuts} className="right-0 w-[min(22rem,calc(100vw-1.5rem))] p-4">

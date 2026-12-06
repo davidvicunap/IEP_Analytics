@@ -29,9 +29,9 @@ describe("alerts for what you own", () => {
   });
 
   it("after the close, what couldn't be checked is said in one message", () => {
-    const [m] = uncheckedMessage([{ symbol: "AAPL", kinds: ["stop", "price"] }, { symbol: "MSFT", kinds: ["report", "results"] }], es);
+    const [m] = uncheckedMessage([{ symbol: "ORCL", kinds: ["stop", "price"] }, { symbol: "MSFT", kinds: ["report", "results"] }], es);
     expect(m.title).toBe(es.push.msgUncheckedTitle);
-    expect(m.body).toContain("AAPL: stop, precio · MSFT: informes, resultados");
+    expect(m.body).toContain("ORCL: stop, precio · MSFT: informes, resultados");
     expect(uncheckedMessage([], es)).toEqual([]);
   });
 });

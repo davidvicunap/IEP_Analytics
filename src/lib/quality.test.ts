@@ -7,7 +7,7 @@ const years = (from: number, n: number) =>
   Array.from({ length: n }, (_, i) => ({ end: `${from + i}-09-30`, label: `FY${from + i}` }));
 
 describe("stock splits in per-share figures", () => {
-  // AAPL as filed: FY2015–FY2017 come from pre-2020 filings (old basis), FY2018 on are restated
+  // ORCL as filed: FY2015–FY2017 come from pre-2020 filings (old basis), FY2018 on are restated
   // for the 4-for-1 split of August 2020. The 7-for-1 split of 2014 was already restated.
   const set: StatementSet = {
     periods: years(2014, 7),

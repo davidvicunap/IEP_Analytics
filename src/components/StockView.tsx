@@ -8,8 +8,9 @@ import { DeepI18n, fill, useI18n } from "@/lib/i18n";
 import { fmtAsOf, fmtBig, fmtDate, fmtNum, fmtPrice, rangePosition } from "@/lib/format";
 import type { StockIdentity, StockSections } from "@/lib/data";
 import type { DataIssue, DataSource, Profile, Quote, Result } from "@/lib/types";
+import { TAB_EVENT } from "@/lib/shortcuts";
 import { useRecent } from "@/lib/watchlist";
-import HighlightsCard from "./HighlightsCard";
+import HighlightsCard, { HighlightsCardSkeleton } from "./HighlightsCard";
 import ExplainPanel from "./ExplainPanel";
 import QuarterCard from "./QuarterCard";
 import { FairValueLine, ResearchCard, ThesisButton } from "./research/FairValue";
@@ -19,7 +20,7 @@ import { Change, IssueNote, Panel, Provenance, Segmented, Skeleton, StatusMessag
 
 // Tabs other than the overview load their code on first visit (then stay mounted).
 const tabLoading = () => <Skeleton className="h-96" />;
-const StockChart = dynamic(() => import("./StockChart"), { loading: () => <Skeleton className="h-[min(64vh,600px)] min-h-[400px]" /> });
+const StockChart = dynamic(() => import("./StockChart"), { loading: () => <Skeleton className="h-[min(60vh,540px)] min-h-[400px]" /> });
 const RatiosPanel = dynamic(() => import("./RatiosPanel"), { loading: tabLoading });
 const ValuationPanel = dynamic(() => import("./ValuationPanel"), { loading: tabLoading });
 const FinancialStatements = dynamic(() => import("./FinancialStatements"), { loading: tabLoading });
@@ -35,8 +36,8 @@ type BusinessView = "highlights" | "income" | "balance" | "cashflow";
 type FilingsView = "filings" | "insiders" | "news";
 const BUSINESS_VIEWS: BusinessView[] = ["highlights", "income", "balance", "cashflow"];
 const FILINGS_VIEWS: FilingsView[] = ["filings", "insiders", "news"];
-type ValuationView = "comps" | "history";
-const VALUATION_VIEWS: ValuationView[] = ["comps", "history"];
+type ValuationView = "comps" | "history" | "dcf";
+const VALUATION_VIEWS: ValuationView[] = ["comps", "history", "dcf"];
 
 /** Links from before the tabs were merged keep working (bookmarks, shared links, journeys). */
 const LEGACY: Record<string, { tab: Tab; view?: string }> = {
@@ -187,6 +188,19 @@ export default function StockView({
     tabRefs.current[n]?.focus();
   };
 
+  // 1–5 anywhere on the page (Shortcuts): that tab, with the focus on it so its name is read out.
+  useEffect(() => {
+    const onTab = (e: Event) => {
+      const i = (e as CustomEvent<number>).detail;
+      if (!TABS[i]) return;
+      e.preventDefault();
+      choose(TABS[i]);
+      tabRefs.current[i]?.focus({ preventScroll: true });
+    };
+    window.addEventListener(TAB_EVENT, onTab);
+    return () => window.removeEventListener(TAB_EVENT, onTab);
+  });
+
   const panel = (k: Tab, node: React.ReactNode) =>
     visited.has(k) || tab === k ? (
       <div key={k} role="tabpanel" id={`panel-${k}`} aria-labelledby={`tab-${k}`} hidden={tab !== k} tabIndex={0} className="outline-none">
@@ -212,6 +226,7 @@ export default function StockView({
             id={`tab-${k}`}
             aria-selected={tab === k}
             aria-controls={`panel-${k}`}
+            aria-keyshortcuts={String(i + 1)}
             tabIndex={tab === k ? 0 : -1}
             onClick={() => choose(k)}
             onKeyDown={(e) => onTabKey(e, i)}
@@ -301,7 +316,7 @@ function PinnedQuote({ symbol, quote, shown }: { symbol: string; quote: Quote | 
         {quote && (
           <>
             <span className="num font-medium">{fmtPrice(quote.price, lang)}</span>
-            <Change pct={quote.changePercent} className="text-[13px]" />
+            <Change pct={quote.changePercent} className="text-ui" />
           </>
         )}
       </span>
@@ -371,9 +386,9 @@ function StockHeader({
       {quote ? (
         <>
           <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p className="figure text-[34px] sm:text-[40px]">{fmtPrice(quote.price, lang)}</p>
+            <p className="figure text-display sm:text-figure" data-quote>{fmtPrice(quote.price, lang)}</p>
             <p className="flex items-center gap-2">
-              <Change value={quote.change} pct={quote.changePercent} className="text-[15px] font-semibold" />
+              <Change value={quote.change} pct={quote.changePercent} className="text-body font-semibold" />
               <span className="text-xs text-muted-foreground">{t.ux.vsPrevClose}</span>
             </p>
           </div>
@@ -395,7 +410,7 @@ function StockHeader({
       ) : (
         <div className="mt-3 rounded-lg bg-panel-2 px-3 py-2.5 text-sm" data-price-basis="none">
           <p className="font-medium">{t.stock.priceMissing}</p>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
+          <p className="mt-0.5 text-ui text-muted-foreground">
             {priceIssue && `${t.stock.priceWhy[priceIssue]} `}
             {t.stock.priceMissingHint}{" "}
             <button type="button" className="link" onClick={() => {
@@ -417,7 +432,7 @@ function StockHeader({
 /** The company's mark when the provider has no logo: its first letter on a quiet tile. */
 function Initial({ symbol }: { symbol: string }) {
   return (
-    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-[15px] font-semibold text-muted-foreground" aria-hidden="true">
+    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-line bg-panel-2 text-body font-semibold text-muted-foreground" aria-hidden="true">
       {symbol[0]}
     </span>
   );
@@ -518,7 +533,7 @@ function Overview({
       </div>
       <div className="max-lg:contents lg:space-y-4 min-w-0">
         <div className="order-1">
-          <Section fallback={<Skeleton className="h-32" />}>
+          <Section fallback={<HighlightsCardSkeleton />}>
             <DeepI18n>
               <HighlightsCard symbol={identity.symbol} onOpen={() => goTo("business", "highlights")} />
             </DeepI18n>
@@ -547,7 +562,7 @@ function About({ profile }: { profile: Promise<Result<Profile>> }) {
   const d = p.data;
   return (
     <Panel bare title={t.stock.about}>
-      {d.description && <p className="max-w-[72ch] text-[15px] leading-7 line-clamp-4">{d.description}</p>}
+      {d.description && <p className="max-w-[72ch] text-body leading-7 line-clamp-4">{d.description}</p>}
       <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
         {d.industry && (
           <div className="flex gap-1.5">

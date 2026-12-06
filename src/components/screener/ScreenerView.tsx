@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { fill, useI18n } from "@/lib/i18n";
-import { fmtAsOf, fmtBig, fmtNum } from "@/lib/format";
+import { fmtAsOf, fmtBig, fmtNum, titleCase } from "@/lib/format";
 import { shown } from "@/lib/resource";
 import {
   DIVISIONS,
@@ -29,6 +29,7 @@ import { useSavedScreens } from "@/lib/screens";
 import SyncNote from "../SyncNote";
 import { ChevronDownIcon, CloseIcon } from "../icons";
 import { IssueNote, Panel, Segmented, Skeleton, buttonClass } from "../ui";
+import { DataTable, SortTh, Td, Th, Tr } from "../ui/table";
 import { NumberField } from "../valuation/fields";
 
 type Lang = "es" | "en";
@@ -38,7 +39,6 @@ function fmtRatio(k: ScreenRatio, v: number | null, lang: Lang) {
   if (v === null) return "—";
   return isPercent(k) ? `${v < 0 ? "−" : ""}${fmtNum(Math.abs(v) * 100, lang, 1)}%` : `${fmtNum(v, lang, 2)}x`;
 }
-const titleCase = (s: string | null) => (s ? s.toLowerCase().replace(/(^|[\s&/-])([a-z])/g, (_, p, c) => p + c.toUpperCase()) : "");
 /** SEC names come in capitals for many companies ("COCA COLA CO"); those read better in title case. */
 const companyName = (s: string) => (/[a-z]/.test(s) ? s : titleCase(s));
 
@@ -82,8 +82,8 @@ export default function ScreenerView() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] leading-tight">{S.title}</h1>
-        <p className="mt-1 text-[15px] text-muted-foreground max-w-2xl">
+        <h1 className="page-title">{S.title}</h1>
+        <p className="mt-1 text-body text-muted-foreground max-w-2xl">
           {data ? fill(S.intro, { n: fmtNum(data.total, lang, 0), year: data.year }) : S.disclaimer}
         </p>
       </div>
@@ -98,7 +98,7 @@ export default function ScreenerView() {
                 type="button"
                 aria-pressed={activePreset === p}
                 onClick={() => setScreen((s) => ({ ...EMPTY_SCREEN, ...PRESETS[p], size: s.size, division: s.division, industry: s.industry }))}
-                className={`h-11 sm:h-8 px-3.5 rounded-full text-[13px] font-medium border transition-colors ${activePreset === p ? "bg-fg text-bg border-fg" : "border-line text-muted-foreground hover:text-fg hover:border-line-strong"}`}
+                className={`h-11 sm:h-8 px-3.5 rounded-full text-ui font-medium border transition-colors ${activePreset === p ? "bg-fg text-bg border-fg" : "border-line text-muted-foreground hover:text-fg hover:border-line-strong"}`}
               >
                 {S.presetNames[p]}
               </button>
@@ -205,58 +205,48 @@ function Results({ rows, screen, sortBy, lang }: { rows: ScreenRow[]; screen: Sc
     for (const k of ["revenueGrowth", "operatingMargin", "fcfMargin", "roic", "debtToEquity"] as ScreenRatio[]) picked.add(k);
     return [...picked].slice(0, 6);
   }, [screen.bounds, screen.sort]);
-  const header = (k: SortKey, label: string, align: "left" | "right" = "right") => {
-    const active = screen.sort === k;
-    return (
-      <th scope="col" aria-sort={active ? (screen.dir === "asc" ? "ascending" : "descending") : "none"} className={`py-2 px-2 font-normal ${align === "left" ? "text-left" : "text-right"}`}>
-        <button type="button" onClick={() => sortBy(k)} className={`inline-flex min-h-11 sm:min-h-9 items-center gap-1 whitespace-nowrap hover:text-fg ${active ? "text-fg font-medium" : ""}`} aria-label={fill(S.sortBy, { c: label })}>
-          {label}
-          {active && <span aria-hidden="true">{screen.dir === "asc" ? "↑" : "↓"}</span>}
-        </button>
-      </th>
-    );
-  };
+  const header = (k: SortKey, label: string, num = true) => (
+    <SortTh label={label} sortLabel={fill(S.sortBy, { c: label })} active={screen.sort === k} dir={screen.dir} onSort={() => sortBy(k)} num={num} pin={!num} />
+  );
   return (
-    <div className="relative -mx-4 overflow-x-auto sm:mx-0" tabIndex={0} role="region" aria-label={S.title}>
-      <table className="num w-full min-w-[640px] text-sm">
-        <thead>
-          <tr className="text-xs text-muted-foreground border-b border-line">
-            {header("symbol", S.cols.company, "left")}
-            <th scope="col" className="hidden py-2 px-2 text-left font-normal lg:table-cell">
-              {S.cols.industry}
-            </th>
-            {header("revenue", S.cols.revenue)}
-            {cols.map((k) => (
-              <Fragment key={k}>{header(k, S.short[k])}</Fragment>
-            ))}
-            {header("rank", S.cols.rank)}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.symbol} className="border-b border-line hover:bg-panel-2/60">
-              {/* One line per company: ticker, then its name (and, from lg, its industry in its own column). */}
-              <td className="sticky left-0 bg-panel py-1 pl-4 pr-2 sm:pl-2 max-w-[13rem] lg:max-w-[18rem]">
-                <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} className="group flex min-h-11 min-w-0 items-center sm:min-h-8">
-                  <span className="flex min-w-0 items-baseline gap-2">
-                    <span className="shrink-0 font-semibold group-hover:underline">{r.symbol}</span>
-                    <span className="truncate font-sans text-[13px] text-muted-foreground">{companyName(r.name)}</span>
-                  </span>
-                </Link>
-              </td>
-              <td className="hidden max-w-[16rem] truncate py-1 px-2 font-sans text-[13px] text-muted-foreground lg:table-cell">{titleCase(r.industry) || "—"}</td>
-              <td className="py-1 px-2 text-right">{r.revenue === null ? "—" : `$${fmtBig(r.revenue)}`}</td>
-              {cols.map((k) => (
-                <td key={k} className={`py-1 px-2 text-right ${screen.bounds[k] !== undefined ? "font-medium" : ""}`}>
-                  {fmtRatio(k, r.ratios[k], lang)}
-                </td>
-              ))}
-              <td className="py-1 px-2 pr-4 sm:pr-2 text-right text-muted-foreground">{r.rank === null ? "—" : r.rank + 1}</td>
-            </tr>
+    <DataTable label={S.title} density="compact" minWidth="640px">
+      <thead>
+        <tr>
+          {header("symbol", S.cols.company, false)}
+          <Th className="hidden lg:table-cell">{S.cols.industry}</Th>
+          {header("revenue", S.cols.revenue)}
+          {cols.map((k) => (
+            <Fragment key={k}>{header(k, S.short[k])}</Fragment>
           ))}
-        </tbody>
-      </table>
-    </div>
+          {header("rank", S.cols.rank)}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <Tr key={r.symbol} hover>
+            {/* One line per company: ticker, then its name (and, from lg, its industry in its own column). */}
+            <Td pin className="max-w-[13rem] py-0 lg:max-w-[18rem]">
+              <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} data-nav-item className="group flex min-h-11 min-w-0 items-center sm:min-h-8">
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="shrink-0 font-semibold group-hover:underline">{r.symbol}</span>
+                  <span className="truncate text-muted-foreground">{companyName(r.name)}</span>
+                </span>
+              </Link>
+            </Td>
+            <Td className="hidden max-w-[16rem] truncate text-muted-foreground lg:table-cell">{titleCase(r.industry) || "—"}</Td>
+            <Td num>{r.revenue === null ? "—" : `$${fmtBig(r.revenue)}`}</Td>
+            {cols.map((k) => (
+              <Td key={k} num className={screen.bounds[k] !== undefined ? "font-medium" : ""}>
+                {fmtRatio(k, r.ratios[k], lang)}
+              </Td>
+            ))}
+            <Td num className="text-muted-foreground">
+              {r.rank === null ? "—" : r.rank + 1}
+            </Td>
+          </Tr>
+        ))}
+      </tbody>
+    </DataTable>
   );
 }
 
@@ -334,7 +324,7 @@ function SavedScreens({ query, onOpen }: { query: string; onOpen: (q: string) =>
       {list.length > 0 && (
         <ul className="flex flex-wrap items-center gap-1.5" aria-label={S.saved}>
           {list.map((s) => (
-            <li key={s.name} className="inline-flex items-center rounded-lg bg-panel-2 text-[13px]">
+            <li key={s.name} className="inline-flex items-center rounded-lg bg-panel-2 text-ui">
               <button type="button" onClick={() => onOpen(s.query)} className="h-11 sm:h-9 pl-3 pr-1 font-medium">
                 {s.name}
               </button>

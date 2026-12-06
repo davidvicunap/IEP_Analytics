@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { memo, useRef, useState } from "react";
 import { fill, useI18n } from "@/lib/i18n";
-import { GRID, INTERVALS, LINKS, MIN_SIZE, snap, type Interval, type Link as LinkGroup, type Rect, type ValuationView, type Widget, type WidgetKind } from "@/lib/canvas";
+import { chartEngine, GRID, INTERVALS, LINKS, MIN_SIZE, snap, type ChartEngine, type Interval, type Link as LinkGroup, type Rect, type ValuationView, type Widget, type WidgetKind } from "@/lib/canvas";
 import TickerSearch from "../TickerSearch";
 import { CloseIcon, CopyIcon, ExternalIcon, MaximizeIcon, MoreIcon, RestoreIcon } from "../icons";
 import { InWindow, Skeleton } from "../ui";
@@ -28,6 +28,7 @@ export interface WindowActions {
   symbol(id: string, s: string): void;
   link(id: string, l: LinkGroup): void;
   interval(id: string, i: Interval): void;
+  engine(id: string, e: ChartEngine): void;
   view(id: string, v: ValuationView): void;
   text(id: string, text: string): void;
   open(id: string, kind: WidgetKind): void;
@@ -172,7 +173,7 @@ function CanvasWindow({
             aria-label={symbolLabel ? `${C.changeSymbol}: ${symbolLabel}` : C.chooseCompany}
             aria-expanded={menu === "symbol"}
             onClick={() => setMenu(menu === "symbol" ? null : "symbol")}
-            className={`inline-flex h-11 items-center rounded-md px-2 text-[13px] hover:bg-panel-2 sm:h-7 ${symbolLabel ? "num font-semibold" : "text-muted-foreground underline decoration-dotted underline-offset-4"}`}
+            className={`inline-flex h-11 items-center rounded-md px-2 text-ui hover:bg-panel-2 sm:h-7 ${symbolLabel ? "num font-semibold" : "text-muted-foreground underline decoration-dotted underline-offset-4"}`}
           >
             {symbolLabel ?? C.chooseCompany}
           </button>
@@ -193,7 +194,7 @@ function CanvasWindow({
           aria-label={`${kindName}. ${C.move}`}
           onKeyDown={onKey}
           onFocus={() => actions.focus(w.id)}
-          className="h-11 min-w-0 flex-1 cursor-grab truncate px-1.5 text-left text-[13px] text-muted-foreground active:cursor-grabbing sm:h-7"
+          className="h-11 min-w-0 flex-1 cursor-grab truncate px-1.5 text-left text-ui text-muted-foreground active:cursor-grabbing sm:h-7"
         >
           {kindName}
         </button>
@@ -247,10 +248,10 @@ function CanvasWindow({
           <CloseIcon size={16} />
         </button>
       </div>
-      <div className={`relative min-h-0 flex-1 ${EDGE_TO_EDGE.includes(w.kind) ? "overflow-hidden p-1.5" : "overflow-auto p-4"}`}>
+      <div className={`relative min-h-0 flex-1 ${EDGE_TO_EDGE.includes(w.kind) && !(w.kind === "chart" && chartEngine(w) === "ours") ? "overflow-hidden p-1.5" : "overflow-auto p-4"}`}>
         <InWindow.Provider value={true}>
           {mounted ? (
-            <WidgetBody widget={w} onView={(v) => actions.view(w.id, v)} onText={(text) => actions.text(w.id, text)} onOpen={(k) => actions.open(w.id, k)} />
+            <WidgetBody widget={w} onEngine={(e) => actions.engine(w.id, e)} onView={(v) => actions.view(w.id, v)} onText={(text) => actions.text(w.id, text)} onOpen={(k) => actions.open(w.id, k)} />
           ) : (
             <div className="space-y-3" aria-hidden="true">
               <Skeleton className="h-5 w-1/3" />
@@ -286,7 +287,7 @@ export function LinkSwatch({ link }: { link: LinkGroup }) {
   return (
     <span className="inline-flex items-center gap-1" aria-hidden="true">
       <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: LINK_COLOR[link] }} />
-      <span className="num text-[11px] font-semibold text-fg">{link}</span>
+      <span className="num text-2xs font-semibold text-fg">{link}</span>
     </span>
   );
 }

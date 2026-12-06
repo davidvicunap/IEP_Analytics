@@ -8,6 +8,7 @@ import type { ReaderPayload, ReportRef } from "./filingReaderShared";
 import { filingDocUrl, getFilings } from "./filings";
 import { secText } from "./sec";
 import type { DataIssue, Result } from "./types";
+import { usingSample } from "./secSample";
 
 const ANNUAL = /^10-K$/; // amendments (10-K/A) usually hold only Part III, so they're left out
 const MAX_REPORTS = 8;
@@ -78,6 +79,7 @@ const cachedSection = unstable_cache(
 );
 
 export async function getReport(symbol: string, accn: string | null, section: SectionKey): Promise<Result<ReaderPayload>> {
+  if (usingSample()) return { ok: false, error: "not_in_sample" }; // report documents aren't recorded
   if (!getDb()) return { ok: false, error: "not_configured" };
   const filings = await getFilings(symbol);
   if (!filings.ok) return filings;

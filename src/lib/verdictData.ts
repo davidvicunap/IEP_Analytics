@@ -1,14 +1,14 @@
 // Server-side: the inputs of "At a glance". Business figures come from SEC filings (quality
 // tests, ratios against the industry); valuation uses the quote and the same daily price
 // history as the chart (both already cached for the page), so this adds no FMP calls.
-import { getQuote, isDemo } from "./data";
+import { getDailyHistory, getQuote, isDemo } from "./data";
 import { getFinancials } from "./financials";
-import { fmpHistory } from "./fmp";
 import { getQuality } from "./qualityData";
 import { getRatios } from "./ratiosData";
 import type { DataIssue, Result } from "./types";
 import { MULTIPLES, analyzeHistory, multipleHistory, multiplesFor, sharesConsistency, ttmAt, ttmSeries, type HistoryAnalysis, type MultipleKey } from "./valuation";
 import { buildVerdict, valuationKey, type VerdictKey, type VerdictPoint } from "./verdict";
+import { secFetchedAt } from "./secSample";
 
 const SHARES_TOLERANCE = 0.1; // same rule as the Valuation tab
 
@@ -33,7 +33,7 @@ interface ValuationPart {
 
 async function valuation(symbol: string): Promise<ValuationPart> {
   const none = (issue: DataIssue | null, priceAt: string | null = null): ValuationPart => ({ analyses: new Map(), priceAt, issue });
-  if (isDemo()) return none("not_configured"); // never mix simulated prices with real filings
+  if (isDemo()) return none("demo_prices"); // never mix simulated prices with real filings
   const [quote, fin] = await Promise.all([getQuote(symbol), getFinancials(symbol)]);
   if (!quote.ok) return none(quote.error);
   if (!fin.ok) return none(fin.error);
@@ -43,7 +43,7 @@ async function valuation(symbol: string): Promise<ValuationPart> {
   // Share classes or a stale count: the history would be wrong, so no valuation line (not an error).
   const ratio = sharesConsistency(fin.data.shares, marketCap, price);
   if (ratio === null || Math.abs(ratio - 1) > SHARES_TOLERANCE) return none(null, priceAt);
-  const prices = await fmpHistory(symbol);
+  const prices = await getDailyHistory(symbol);
   if (!prices.ok) return none(prices.error, priceAt);
   const series = ttmSeries(fin.data.quarterly);
   const now = multiplesFor(marketCap, ttmAt(series, new Date().toISOString().slice(0, 10)));
@@ -78,7 +78,7 @@ export async function getVerdict(symbol: string): Promise<Result<VerdictPayload>
   if (val.issue) issues.valuation = val.issue;
   return {
     ok: true,
-    fetchedAt: new Date().toISOString(),
+    fetchedAt: secFetchedAt(), // the sample's recording time in demo mode
     data: {
       symbol,
       points,

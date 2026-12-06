@@ -8,6 +8,8 @@ import { seriesStats, type HistoryAnalysis, type MultipleKey } from "@/lib/valua
 import type { MultipleRow, ValuationPayload } from "@/lib/valuationData";
 import type { DataIssue } from "@/lib/types";
 import { Explain, IssueNote, Panel } from "../ui";
+import { DataTable, RowHeader, Td, Th, Tr } from "../ui/table";
+import { ChartFrame } from "../ui/chart";
 
 const MultipleChart = dynamic(() => import("./MultipleChart"), {
   ssr: false,
@@ -34,7 +36,7 @@ const VERDICT_STYLE: Record<Verdict, string> = {
 function VerdictBadge({ verdict }: { verdict: Verdict }) {
   const { t } = useI18n();
   return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${VERDICT_STYLE[verdict]}`}>
+    <span className={`inline-flex rounded-full px-2 py-0.5 text-2xs font-semibold ${VERDICT_STYLE[verdict]}`}>
       {t.valuation.history.verdictShort[verdict]}
     </span>
   );
@@ -84,7 +86,7 @@ export default function HistoryView({ v }: { v: ValuationPayload }) {
                 type="button"
                 aria-pressed={m.key === key}
                 onClick={() => select(m.key)}
-                className={`h-9 px-3 rounded-md text-[13px] font-medium border ${
+                className={`h-9 px-3 rounded-md text-ui font-medium border ${
                   m.key === key ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted-foreground hover:text-fg hover:bg-panel-2"
                 }`}
               >
@@ -99,7 +101,7 @@ export default function HistoryView({ v }: { v: ValuationPayload }) {
 
       {rows.length > 0 && <SummaryTable rows={rows} v={v} lang={lang} selected={key} onSelect={(k) => select(k, true)} />}
 
-      <div className="space-y-1 text-[11px] text-muted-foreground">
+      <div className="space-y-1 text-2xs text-muted-foreground">
         {skipped.length > 0 && <p>{fill(t.valuation.notApplicable, { list: skipped.map((m) => h.short[m.key]).join(", ") })}</p>}
         <p>{h.method}</p>
       </div>
@@ -141,13 +143,21 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
         </span>
         {a && <VerdictBadge verdict={a.verdict} />}
       </div>
-      <p className="text-[11px] text-muted-foreground">= {t.valuation.formulas[key]}</p>
+      <p className="text-2xs text-muted-foreground">= {t.valuation.formulas[key]}</p>
       {row.note && <p className="mt-1 text-xs text-warn">{t.valuation.notes[row.note]}</p>}
 
       <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="min-w-0">
           {showChart ? (
-            <>
+            <ChartFrame
+              legend={[
+                { label: h.short[key], mark: "line", color: "var(--chart-1)" },
+                { label: h.median, mark: "line", color: "var(--chart-reference)" },
+                { label: `${h.plus} / ${h.minus}`, mark: "dash", color: "var(--chart-band)" },
+              ]}
+              table={<MonthlyData k={key} points={points} lang={lang} />}
+              tableLabel={h.dataTable}
+            >
               <MultipleChart
                 points={points}
                 median={stats.median}
@@ -164,22 +174,7 @@ function MultipleDetail({ row, v, lang }: { row: MultipleRow; v: ValuationPayloa
                   sd: fmtMultiple(key, stats.sd, lang),
                 })}
               />
-              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground" aria-hidden="true">
-                <li className="inline-flex items-center gap-1.5">
-                  <span className="h-0.5 w-4 rounded bg-chart-1" />
-                  {h.short[key]}
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <span className="h-0.5 w-4 rounded bg-info" />
-                  {h.median}
-                </li>
-                <li className="inline-flex items-center gap-1.5">
-                  <span className="w-4 border-t border-dashed border-warn" />
-                  {h.plus} / {h.minus}
-                </li>
-              </ul>
-              <MonthlyData k={key} points={points} lang={lang} />
-            </>
+            </ChartFrame>
           ) : (
             <p className="rounded-lg bg-panel-2 p-4 text-sm text-muted-foreground">{h.noHistory}</p>
           )}
@@ -255,28 +250,22 @@ function MonthlyData({ k, points, lang }: { k: MultipleKey; points: { date: stri
   const { t } = useI18n();
   const h = t.valuation.history;
   return (
-    <details className="mt-2 text-xs">
-      <summary className="cursor-pointer select-none link min-h-8 inline-flex items-center">{h.dataTable}</summary>
-      <div className="relative mt-1 max-h-64 overflow-y-auto rounded-lg border border-line" tabIndex={0} role="region" aria-label={h.dataTable}>
-        <table className="num w-full">
-          <caption className="sr-only">{t.valuation.names[k]}</caption>
-          <thead className="sticky top-0 bg-panel">
-            <tr className="text-muted-foreground">
-              <th scope="col" className="px-3 py-1.5 text-left font-normal">{h.date}</th>
-              <th scope="col" className="px-3 py-1.5 text-right font-normal">{h.short[k]}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...points].reverse().map((p) => (
-              <tr key={p.date} className="border-t border-line">
-                <td className="px-3 py-1">{fmtDate(p.date, lang)}</td>
-                <td className="px-3 py-1 text-right">{fmtMultiple(k, p.value, lang)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </details>
+    <DataTable label={t.valuation.names[k]} bleed="none" density="compact" maxHeight="16rem">
+      <thead>
+        <tr>
+          <Th>{h.date}</Th>
+          <Th num>{h.short[k]}</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {[...points].reverse().map((p) => (
+          <tr key={p.date}>
+            <Td>{fmtDate(p.date, lang)}</Td>
+            <Td num>{fmtMultiple(k, p.value, lang)}</Td>
+          </tr>
+        ))}
+      </tbody>
+    </DataTable>
   );
 }
 
@@ -314,57 +303,55 @@ function SummaryTable({
           })}
         </p>
       )}
-      <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={h.tableTitle}>
-        <table className="w-full min-w-[640px] text-sm">
-          <thead>
-            <tr className="text-xs text-muted-foreground">
-              <th scope="col" className="py-2 pr-3 text-left font-normal">{c.multiple}</th>
-              <th scope="col" className="py-2 px-3 text-right font-normal">{c.now}</th>
-              <th scope="col" className="py-2 px-3 text-right font-normal">{c.median}</th>
-              <th scope="col" className="py-2 px-3 text-right font-normal">{c.pctl}</th>
-              <th scope="col" className="py-2 px-3 text-right font-normal">{c.z}</th>
-              <th scope="col" className="py-2 px-3 text-right font-normal">{c.atMedian}</th>
-              <th scope="col" className="py-2 pl-3 text-left font-normal">{c.verdict}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((m) => {
-              const a = m.own;
-              const diff = a?.priceAtMedian != null ? a.priceAtMedian / v.price - 1 : null;
-              return (
-                <tr key={m.key} className={`border-t border-line ${m.key === selected ? "bg-panel-2" : ""}`}>
-                  <th scope="row" className="py-2 pr-3 text-left font-medium">
-                    <button
-                      type="button"
-                      onClick={() => onSelect(m.key)}
-                      aria-current={m.key === selected ? "true" : undefined}
-                      className="min-h-8 link"
-                    >
-                      {h.short[m.key]}
-                    </button>
-                  </th>
-                  <td className="num py-2 px-3 text-right">{fmtMultiple(m.key, m.value, lang)}</td>
-                  <td className="num py-2 px-3 text-right">{a ? fmtMultiple(m.key, a.median, lang) : "—"}</td>
-                  <td className="num py-2 px-3 text-right">{a ? a.percentile : "—"}</td>
-                  <td className="num py-2 px-3 text-right">{a ? signed(a.z, lang) : "—"}</td>
-                  <td className="num py-2 px-3 text-right">
-                    {a?.priceAtMedian != null && diff !== null ? (
-                      <>
-                        {fmtPrice(a.priceAtMedian, lang)} <span className="text-xs text-muted-foreground">({signed(diff * 100, lang, 0)}%)</span>
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="py-2 pl-3">
-                    {a ? <VerdictBadge verdict={a.verdict} /> : <span className="text-xs text-muted-foreground">{m.note ? t.valuation.notes[m.note] : "—"}</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable label={h.tableTitle} minWidth="40rem">
+        <thead>
+          <tr>
+            <Th>{c.multiple}</Th>
+            <Th num>{c.now}</Th>
+            <Th num>{c.median}</Th>
+            <Th num>{c.pctl}</Th>
+            <Th num>{c.z}</Th>
+            <Th num>{c.atMedian}</Th>
+            <Th>{c.verdict}</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((m) => {
+            const a = m.own;
+            const diff = a?.priceAtMedian != null ? a.priceAtMedian / v.price - 1 : null;
+            return (
+              <Tr key={m.key} mark={m.key === selected}>
+                <RowHeader>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(m.key)}
+                    aria-current={m.key === selected ? "true" : undefined}
+                    className="min-h-8 link"
+                  >
+                    {h.short[m.key]}
+                  </button>
+                </RowHeader>
+                <Td num>{fmtMultiple(m.key, m.value, lang)}</Td>
+                <Td num>{a ? fmtMultiple(m.key, a.median, lang) : "—"}</Td>
+                <Td num>{a ? a.percentile : "—"}</Td>
+                <Td num>{a ? signed(a.z, lang) : "—"}</Td>
+                <Td num>
+                  {a?.priceAtMedian != null && diff !== null ? (
+                    <>
+                      {fmtPrice(a.priceAtMedian, lang)} <span className="text-xs text-muted-foreground">({signed(diff * 100, lang, 0)}%)</span>
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </Td>
+                <Td>
+                  {a ? <VerdictBadge verdict={a.verdict} /> : <span className="text-xs text-muted-foreground">{m.note ? t.valuation.notes[m.note] : "—"}</span>}
+                </Td>
+              </Tr>
+            );
+          })}
+        </tbody>
+      </DataTable>
     </Panel>
   );
 }

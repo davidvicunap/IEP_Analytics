@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { filingDocUrl, filingIndexUrl, formGroup, parseFilings, xbrlViewerUrl } from "./filings";
 
 const recent = {
-  accessionNumber: ["0000320193-26-000026", "0001140361-26-042149", "0000320193-26-000025", "bad"],
+  accessionNumber: ["0001341439-26-000026", "0001140361-26-042149", "0001341439-26-000025", "bad"],
   form: ["10-K", "4", "8-K", ""],
   filingDate: ["2026-11-03", "2026-11-05", "2026-11-02", "2026-01-01"],
   reportDate: ["2026-09-26", "2026-11-03", "2026-11-02", ""],
-  primaryDocument: ["aapl-20260926.htm", "xslF345X06/form4.xml", "aapl-20261030.htm", ""],
+  primaryDocument: ["orcl-20260926.htm", "xslF345X06/form4.xml", "orcl-20261030.htm", ""],
   primaryDocDescription: ["10-K", "PRIMARY DOCUMENT", "8-K", ""],
   items: ["", "", "2.02,9.01", ""],
   isInlineXBRL: [1, 0, 1, 0],
@@ -25,9 +25,9 @@ describe("filings", () => {
   });
   it("builds document, index and XBRL viewer links", () => {
     const k = list[1];
-    expect(filingDocUrl(320193, k)).toBe("https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm");
-    expect(filingIndexUrl(320193, k.accn)).toBe("https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm");
-    expect(xbrlViewerUrl(320193, k)).toBe("https://www.sec.gov/ix?doc=/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm");
-    expect(filingDocUrl(320193, { accn: "0000320193-26-000001", primaryDocument: "" })).toContain("-index.htm");
+    expect(filingDocUrl(1341439, k)).toBe("https://www.sec.gov/Archives/edgar/data/1341439/000134143926000026/orcl-20260926.htm");
+    expect(filingIndexUrl(1341439, k.accn)).toBe("https://www.sec.gov/Archives/edgar/data/1341439/000134143926000026/0001341439-26-000026-index.htm");
+    expect(xbrlViewerUrl(1341439, k)).toBe("https://www.sec.gov/ix?doc=/Archives/edgar/data/1341439/000134143926000026/orcl-20260926.htm");
+    expect(filingDocUrl(1341439, { accn: "0001341439-26-000001", primaryDocument: "" })).toContain("-index.htm");
   });
 });

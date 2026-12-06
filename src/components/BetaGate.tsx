@@ -79,11 +79,11 @@ export default function BetaGate({ next }: { next: string }) {
                 IEP <span className="font-normal text-muted-foreground">Investment Edge Platform</span>
               </span>
             </div>
-            <p className="mt-8 inline-flex h-6 items-center rounded-full border border-border-strong px-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            <p className="mt-8 inline-flex h-6 items-center rounded-full border border-border-strong px-2.5 font-mono text-2xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
               {t.beta.title}
             </p>
-            <h1 className="mt-3 text-[2rem] leading-[1.1] sm:text-[2.75rem]">{t.beta.tagline}</h1>
-            <p className="mt-4 max-w-[52ch] text-[15px] leading-relaxed text-muted-foreground">{t.beta.text}</p>
+            <h1 className="mt-3 text-display-sm sm:text-hero">{t.beta.tagline}</h1>
+            <p className="mt-4 max-w-[52ch] text-body leading-relaxed text-muted-foreground">{t.beta.text}</p>
           </div>
           <div className="w-full rounded-xl border border-border bg-card p-6 sm:p-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center">
             <form onSubmit={submit} className="space-y-3" noValidate>
@@ -130,7 +130,7 @@ export default function BetaGate({ next }: { next: string }) {
           </div>
           <ul aria-label={t.beta.pointsLabel} className="max-w-[34rem] space-y-4">
             {points.map(({ Icon, text, tone }) => (
-              <li key={text} className="flex items-start gap-3 text-[15px] leading-relaxed">
+              <li key={text} className="flex items-start gap-3 text-body leading-relaxed">
                 <span className={`grid size-8 shrink-0 place-items-center rounded-full ${tone}`} aria-hidden="true">
                   <Icon size={16} />
                 </span>

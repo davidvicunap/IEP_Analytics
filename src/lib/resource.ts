@@ -51,7 +51,7 @@ export function isRetryable(issue: ViewIssue): boolean {
   return issue === "upstream" || issue === "rate_limited";
 }
 
-const DATA_ISSUES = new Set<DataIssue>(["not_configured", "not_found", "plan_restricted", "rate_limited", "unauthorized", "upstream"]);
+const DATA_ISSUES = new Set<DataIssue>(["not_configured", "not_found", "plan_restricted", "rate_limited", "unauthorized", "upstream", "not_in_sample", "demo_prices"]);
 
 /**
  * Reads any response from our API as a ViewResult:
@@ -103,6 +103,10 @@ export function createSharedLoader(fetcher?: Fetcher) {
     },
     forget(url: string) {
       inflight.delete(url);
+    },
+    /** Starts from an answer the page already has (the server's seed); a request in flight wins. */
+    prime<T>(url: string, result: ViewResult<T>) {
+      if (result.ok && !inflight.has(url)) inflight.set(url, Promise.resolve(result as ViewResult<unknown>));
     },
   };
 }

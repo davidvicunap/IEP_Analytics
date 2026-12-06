@@ -3,27 +3,23 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useI18n } from "@/lib/i18n";
+import { fmtDate } from "@/lib/format";
+import { fill, useI18n } from "@/lib/i18n";
+import { isTypingTarget } from "@/lib/shortcuts";
 import CommandPalette from "./CommandPalette";
 import { ExploreMenu } from "./ExploreMenu";
+import Shortcuts from "./Shortcuts";
 import TickerSearch from "./TickerSearch";
 import { CloseIcon, LogoMark, SearchIcon } from "./icons";
 import { LangToggle, ThemeToggle } from "./Toggles";
 import { Kbd, KbdGroup } from "./ui/kbd";
 
-/** True when the event comes from a place where typing "/" or "k" means text. */
-export function isTypingTarget(e: KeyboardEvent): boolean {
-  if (e.isComposing || e.keyCode === 229) return true; // IME composition
-  const el = e.target as HTMLElement | null;
-  if (!el) return false;
-  const tag = el.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable || !!el.closest?.("[contenteditable]:not([contenteditable=false])");
-}
 
 const iconBtn = "grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:text-fg hover:bg-panel-2";
 
-export default function Header({ demo }: { demo: boolean }) {
-  const { t } = useI18n();
+/** `sampleAt`: when the demo's SEC sample was recorded (demo mode serves it instead of the SEC). */
+export default function Header({ demo, sampleAt = null }: { demo: boolean; sampleAt?: string | null }) {
+  const { t, lang } = useI18n();
   const path = usePathname();
   const onHome = path === "/";
   const [open, setOpen] = useState(false); // narrow-screen search panel
@@ -84,7 +80,7 @@ export default function Header({ demo }: { demo: boolean }) {
   return (
     <header ref={headerRef} className="sticky top-0 z-30 bg-bg border-b border-line pt-[env(safe-area-inset-top)]">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center gap-2 sm:gap-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]">
-        <Link href="/" className="flex items-center gap-2 shrink-0 min-h-11 text-[15px] font-semibold tracking-[-0.01em]" aria-label="Investment Edge Platform (IEP)">
+        <Link href="/" className="flex items-center gap-2 shrink-0 min-h-11 text-body font-semibold tracking-[-0.01em]" aria-label="Investment Edge Platform (IEP)">
           <LogoMark size={26} />
           {/* The short name always; the full one where there's room. */}
           <span className="hidden sm:inline">
@@ -99,13 +95,13 @@ export default function Header({ demo }: { demo: boolean }) {
           )}
         </div>
         <nav aria-label={t.ux.mainNav} className="hidden md:flex items-center gap-1 text-sm">
-          <NavLink href="/" active={onHome || path.startsWith("/research")}>
+          <NavLink href="/" active={onHome || path.startsWith("/research")} keys="g h">
             {t.nav.home}
           </NavLink>
-          <NavLink href="/canvas" active={path.startsWith("/canvas")}>
+          <NavLink href="/canvas" active={path.startsWith("/canvas")} keys="g c">
             {t.nav.canvas}
           </NavLink>
-          <NavLink href="/screener" active={path.startsWith("/screener")}>
+          <NavLink href="/screener" active={path.startsWith("/screener")} keys="g s">
             {t.nav.screener}
           </NavLink>
           <ExploreMenu />
@@ -127,7 +123,7 @@ export default function Header({ demo }: { demo: boolean }) {
           <button
             type="button"
             onClick={() => setPalette(true)}
-            className="mr-1 hidden h-9 items-center gap-2 rounded-lg border border-border px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:inline-flex"
+            className="mr-1 hidden h-9 items-center gap-2 rounded-lg border border-border px-2.5 text-ui text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:inline-flex"
             aria-keyshortcuts="Control+K Meta+K"
           >
             {t.palette.open}
@@ -146,23 +142,25 @@ export default function Header({ demo }: { demo: boolean }) {
         </div>
       )}
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      <Shortcuts mac={mac} />
       {demo && (
         <p role="note" className="flex items-center justify-center gap-2 border-t border-line bg-warn-bg px-4 py-1.5 text-xs text-fg">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn" aria-hidden="true" />
-          <span className="sm:hidden">{t.app.demoShort}</span>
-          <span className="hidden sm:inline">{t.app.demo}</span>
+          <span className="sm:hidden">{sampleAt ? t.app.demoSampleShort : t.app.demoShort}</span>
+          <span className="hidden sm:inline">{sampleAt ? fill(t.app.demoSample, { d: fmtDate(sampleAt.slice(0, 10), lang) }) : t.app.demo}</span>
         </p>
       )}
     </header>
   );
 }
 
-function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+function NavLink({ href, active, keys, children }: { href: string; active: boolean; keys: string; children: React.ReactNode }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex items-center h-9 px-3 rounded-md text-[14px] transition-colors ${
+      aria-keyshortcuts={keys}
+      className={`inline-flex items-center h-9 px-3 rounded-md text-sm transition-colors ${
         active ? "bg-panel-2 text-fg font-medium" : "text-muted-foreground hover:text-fg"
       }`}
     >

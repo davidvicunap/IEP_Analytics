@@ -29,7 +29,7 @@ export default function PriceImplies({ v }: { v: ValuationPayload }) {
     <Panel title={P.title} id="price-implies">
       {implied.g !== null ? (
         <div className="space-y-1.5 text-sm">
-          <p className="text-[15px]">
+          <p className="text-body">
             {fill(P.text, { price: fmtPrice(base.price, lang), n })}{" "}
             <strong className="num font-semibold">{fill(P.growth, { g: pct(implied.g, lang) })}</strong>
           </p>

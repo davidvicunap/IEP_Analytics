@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { normalizeSymbol } from "@/lib/data";
 import { getSnapshot } from "@/lib/snapshot";
 import { settled } from "@/lib/snapshotShared";
+import { issueStatus } from "@/lib/types";
 
 export const maxDuration = 30;
 
@@ -10,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ symbol:
   const symbol = normalizeSymbol((await params).symbol);
   if (!symbol) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   const result = await getSnapshot(symbol);
-  const status = result.ok ? 200 : result.error === "not_found" ? 404 : result.error === "not_configured" ? 503 : 502;
+  const status = result.ok ? 200 : issueStatus(result.error);
   // A failed filings read is asked for again next time; an answer is shared through the CDN.
   const cacheable = result.ok && settled(result.data);
   return NextResponse.json(result, {

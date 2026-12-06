@@ -7,8 +7,9 @@ import { useEffect } from "react";
 import type { Trade, TradeInput } from "./trades";
 import { sharedLoader, toViewResult, type ViewIssue } from "./resource";
 import { useResource } from "./useResource";
+import { TRADES_URL } from "./apiUrls";
 
-export const TRADES_URL = "/api/trades";
+export { TRADES_URL };
 
 const listeners = new Set<() => void>();
 function changed() {

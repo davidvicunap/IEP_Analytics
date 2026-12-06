@@ -24,7 +24,7 @@ vi.mock("./redis", () => ({ getRedis: () => fakeRedis }));
 import { PAUSE_SECONDS, QUOTE_TTL, REMEMBER, isMarketOpen, quoteTtl, rememberKey } from "./fmpGuard";
 import { fmpProfile, fmpQuote } from "./fmp";
 
-const quoteRow = [{ symbol: "AAPL", name: "Apple Inc.", price: 230, changePercentage: 1 }];
+const quoteRow = [{ symbol: "ORCL", name: "Oracle Corporation", price: 230, changePercentage: 1 }];
 const respond = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
 
 beforeEach(() => {
@@ -78,13 +78,13 @@ describe("guarded FMP calls", () => {
     vi.stubGlobal("fetch", fetch);
     await fmpProfile("MSFT");
     vi.stubGlobal("fetch", vi.fn(respond(200, quoteRow)));
-    expect((await fmpQuote("AAPL")).ok).toBe(true);
+    expect((await fmpQuote("ORCL")).ok).toBe(true);
   });
 
   it("pauses calls after 'limit reached' instead of being refused one by one", async () => {
     const fetch = vi.fn(respond(429, { "Error Message": "Limit Reach" }));
     vi.stubGlobal("fetch", fetch);
-    expect(await fmpQuote("AAPL")).toEqual({ ok: false, error: "rate_limited" });
+    expect(await fmpQuote("ORCL")).toEqual({ ok: false, error: "rate_limited" });
     expect(fakeRedis.set).toHaveBeenCalledWith("iep:fmp:paused", "1", { ex: PAUSE_SECONDS });
     expect(await fmpProfile("MSFT")).toEqual({ ok: false, error: "rate_limited" });
     expect(fetch).toHaveBeenCalledTimes(1); // the second symbol never reached FMP
@@ -93,8 +93,8 @@ describe("guarded FMP calls", () => {
   it("retries transient failures on the next view", async () => {
     const fetch = vi.fn().mockImplementationOnce(respond(500, "oops")).mockImplementation(respond(200, quoteRow));
     vi.stubGlobal("fetch", fetch);
-    expect(await fmpQuote("AAPL")).toEqual({ ok: false, error: "upstream" });
-    expect((await fmpQuote("AAPL")).ok).toBe(true);
+    expect(await fmpQuote("ORCL")).toEqual({ ok: false, error: "upstream" });
+    expect((await fmpQuote("ORCL")).ok).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

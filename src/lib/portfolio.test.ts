@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { byUrgency, holdingLight, holdingReasons, totals, type HoldingInput } from "./portfolio";
 
 const base: HoldingInput = {
-  position: { symbol: "AAPL", shares: 10, cost: 2000, avgPrice: 200, since: "2026-01-02", stop: null },
+  position: { symbol: "ORCL", shares: 10, cost: 2000, avgPrice: 200, since: "2026-01-02", stop: null },
   price: 230,
   stop: 210,
   thesis: "onTrack",

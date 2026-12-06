@@ -1,6 +1,9 @@
 // SEC EDGAR client. SEC data is public; the SEC asks every client to identify itself
 // with a User-Agent that includes contact details, and to stay under 10 requests/second.
 import type { NewSecurity } from "@/db/schema";
+import { secEndpoint } from "./errorReports";
+import { recordProviderFailure } from "./errorStore";
+import { SampleMiss, sampleJson, usingSample } from "./secSample";
 
 export const SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json";
 
@@ -40,11 +43,7 @@ export function parseCompanyTickers(json: unknown): Omit<NewSecurity, "updatedAt
 }
 
 export async function fetchCompanyTickers(): Promise<Omit<NewSecurity, "updatedAt">[]> {
-  const res = await fetch(SEC_TICKERS_URL, {
-    headers: { "User-Agent": secUserAgent(), Accept: "application/json" },
-    cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
-  });
+  const res = await secFetch(SEC_TICKERS_URL, "application/json", 20_000);
   if (!res.ok) throw new Error(`sec: HTTP ${res.status}`);
   return parseCompanyTickers(await res.json());
 }
@@ -62,6 +61,25 @@ async function secSlot(): Promise<void> {
   if (at > now) await new Promise((r) => setTimeout(r, at - now));
 }
 
+/** A failed SEC request, counted for /stats by the kind of file asked for (never the company). */
+export async function secFailed(url: string, status: number | null): Promise<void> {
+  const kind = status === 404 ? "not_found" : status === 429 ? "rate_limited" : "upstream";
+  await recordProviderFailure("sec", secEndpoint(url), kind);
+}
+
+/** One request to the SEC, identified as it asks; a failed answer or no answer is counted. */
+export async function secFetch(url: string, accept: string, timeoutMs: number): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { "User-Agent": secUserAgent(), Accept: accept }, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+  } catch (e) {
+    await secFailed(url, null);
+    throw e;
+  }
+  if (!res.ok) await secFailed(url, res.status);
+  return res;
+}
+
 export class SecHttpError extends Error {
   constructor(readonly status: number, url: string) {
     super(`sec: HTTP ${status} for ${url}`);
@@ -70,23 +88,18 @@ export class SecHttpError extends Error {
 
 /** Raw text (Form 4 XML) with the same pacing and identification as JSON requests. */
 export async function secText(url: string, timeoutMs = 15_000): Promise<string> {
+  if (usingSample()) throw new SampleMiss(url);
   await secSlot();
-  const res = await fetch(url, {
-    headers: { "User-Agent": secUserAgent(), Accept: "application/xml,text/xml,*/*" },
-    cache: "no-store",
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const res = await secFetch(url, "application/xml,text/xml,*/*", timeoutMs);
   if (!res.ok) throw new SecHttpError(res.status, url);
   return res.text();
 }
 
+/** JSON from the SEC; in demo mode, the recorded sample's answer (never the network). */
 export async function secJson(url: string, timeoutMs = 20_000): Promise<unknown> {
+  if (usingSample()) return sampleJson(url);
   await secSlot();
-  const res = await fetch(url, {
-    headers: { "User-Agent": secUserAgent(), Accept: "application/json" },
-    cache: "no-store",
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const res = await secFetch(url, "application/json", timeoutMs);
   if (!res.ok) throw new SecHttpError(res.status, url);
   return res.json();
 }

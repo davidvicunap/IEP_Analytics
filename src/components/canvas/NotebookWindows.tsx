@@ -11,6 +11,7 @@ import { saveNote, useNote, useTheses } from "@/lib/researchClient";
 import { useQuotes } from "@/lib/useQuotes";
 import DatedNotes from "../research/DatedNotes";
 import { Badge, IssueNote, Provenance, Skeleton, StatusMessage, buttonClass, toast } from "../ui";
+import { Stat, StatList } from "../ui/stat";
 
 const Loading = () => (
   <div className="space-y-3" aria-busy="true">
@@ -54,23 +55,29 @@ export function PlanWindow({ symbol }: { symbol: string }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
           {status && <Badge tone={tone}>{t.thesis.status[status]}</Badge>}
-          {note.thesis.trim() && <p className="max-w-[68ch] text-[15px] leading-relaxed">{note.thesis}</p>}
+          {note.thesis.trim() && <p className="max-w-[68ch] text-body leading-relaxed">{note.thesis}</p>}
         </div>
         <button type="button" onClick={() => setEditing(true)} className={buttonClass("secondary", true, "shrink-0")}>
           {C.planEditHere}
         </button>
       </div>
-      <dl className="num grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+      <StatList className="grid-cols-2 gap-x-6 gap-y-3">
         {levels.map(([label, v]) => (
-          <div key={label}>
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="font-medium">
-              {v === null ? "—" : fmtPrice(v, lang)}
-              {v !== null && gap(v) && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{fill(C.planDistance, { p: gap(v)! })}</span>}
-            </dd>
-          </div>
+          <Stat
+            key={label}
+            size="sm"
+            label={label}
+            value={
+              v === null ? null : (
+                <>
+                  {fmtPrice(v, lang)}
+                  {gap(v) && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{fill(C.planDistance, { p: gap(v)! })}</span>}
+                </>
+              )
+            }
+          />
         ))}
-      </dl>
+      </StatList>
       {note.reviewBy && (
         <p className="num text-xs text-muted-foreground">
           {C.planReview} {fmtDate(note.reviewBy, lang)}

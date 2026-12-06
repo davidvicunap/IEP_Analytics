@@ -107,7 +107,7 @@ describe("multiples", () => {
 });
 
 describe("multiple history", () => {
-  // AAPL-like check: on 2023-12-29 the close was $192.53, 15,552,752,000 shares (cover page
+  // ORCL-like check: on 2023-12-29 the close was $192.53, 15,552,752,000 shares (cover page
   // as of 2023-10-20) and FY2023 net income $96,995M (10-K filed 2023-11-03) → P/E ≈ 30.9.
   const shares: SharesHistory = { points: [{ end: "2023-10-20", value: 15_552_752_000, filed: "2023-11-03" }], splits: [], reliableFrom: null };
   const ttm = [{ end: "2023-09-30", filed: "2023-11-03", label: "Q4 FY2023", netIncome: 96_995_000_000, revenue: 383_285_000_000, equity: 62_146_000_000 }];

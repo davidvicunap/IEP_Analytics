@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { normalizeSymbol } from "@/lib/data";
 import { SECTION_KEYS, type SectionKey } from "@/lib/filingReader";
 import { getReport } from "@/lib/filingReaderData";
+import { issueStatus } from "@/lib/types";
 
 export const maxDuration = 60;
 
@@ -15,7 +16,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ symbol: 
     return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   }
   const result = await getReport(symbol, accn, s as SectionKey);
-  const status = result.ok ? 200 : result.error === "not_found" ? 404 : result.error === "not_configured" ? 503 : 502;
+  const status = result.ok ? 200 : issueStatus(result.error);
   // A specific filing never changes; "the latest" does when a new 10-K arrives.
   const cache = !result.ok || result.data.risksNote === "priorUnavailable" ? "no-store" : accn ? "public, s-maxage=86400, stale-while-revalidate=604800" : "public, s-maxage=3600, stale-while-revalidate=86400";
   return NextResponse.json(result, { status, headers: { "Cache-Control": cache } });

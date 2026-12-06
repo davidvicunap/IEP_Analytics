@@ -217,7 +217,7 @@ export default function TickerSearch({
               >
                 <span className="font-semibold text-fg w-16 shrink-0">{r.symbol}</span>
                 <span className="min-w-0 flex-1 truncate text-sm">{r.name}</span>
-                {r.exchange && <span className="text-[10px] text-muted-foreground shrink-0">{r.exchange}</span>}
+                {r.exchange && <span className="text-2xs text-muted-foreground shrink-0">{r.exchange}</span>}
               </li>
             ))}
           </ul>

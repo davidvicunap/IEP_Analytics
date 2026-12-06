@@ -4,6 +4,7 @@ import { fill, useI18n } from "@/lib/i18n";
 import { fmtDate, fmtPrice } from "@/lib/format";
 import { daysUntil } from "@/lib/earnings";
 import type { EarningsPayload } from "@/lib/earningsData";
+import { earningsUrl } from "@/lib/apiUrls";
 import { useResource } from "@/lib/useResource";
 import { CalendarIcon } from "./icons";
 
@@ -11,7 +12,7 @@ import { CalendarIcon } from "./icons";
 export default function NextEarnings({ symbol }: { symbol: string }) {
   const { t, lang } = useI18n();
   const E = t.stock.earnings;
-  const { state } = useResource<EarningsPayload>(`/api/earnings/${encodeURIComponent(symbol)}`, { shared: true });
+  const { state } = useResource<EarningsPayload>(earningsUrl(symbol), { shared: true });
   // Secondary information: while loading or when no source answers, the line isn't shown.
   if (state.status !== "ok" || state.data.next.kind === "unknown") return null;
   const n = state.data.next;

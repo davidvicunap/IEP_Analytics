@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { quotesClient, type QuoteSlot, type RequestIssue } from "./quotesClient";
+import { useQuoteSeed, type QuoteSeed } from "./seed";
 import type { DataIssue, DataSource, Quote } from "./types";
 
 export const REFRESH_MS = 60_000;
@@ -25,8 +26,10 @@ export interface QuotesState {
   refresh: () => void;
 }
 
-function view(symbol: string, latest: QuoteSlot | undefined): QuoteView {
-  const cached = quotesClient.cache.get(symbol);
+function view(symbol: string, latest: QuoteSlot | undefined, seed?: QuoteSeed | null): QuoteView {
+  // Server render and hydration read the page's seed; the browser's cache holds it from then on.
+  const seeded = seed?.entries.find((e) => e.symbol === symbol);
+  const cached = quotesClient.cache.get(symbol) ?? (seeded && { quote: seeded.quote, error: seeded.error, fetchedAt: seeded.fetchedAt });
   const quote = cached?.quote;
   const error = latest?.error ?? (quote ? undefined : cached?.error);
   // Stale: the latest refresh failed, or the server sent its last stored price (basis).
@@ -35,21 +38,22 @@ function view(symbol: string, latest: QuoteSlot | undefined): QuoteView {
 
 /**
  * Quotes for `symbols`, refreshed every minute while the page is visible and online.
- * - Values already in the shared cache (e.g. rendered by the server) show at once and are
- *   only requested again when older than a minute.
+ * - Values already in the shared cache, or read by the server with the page (a quote seed),
+ *   show at once and are only requested again when older than a minute.
  * - Each change of symbol set or refresh cancels the previous request, and only the latest
  *   one may update state, so an old list can't overwrite the current one.
  * - Last good values stay on screen when a refresh fails; they are marked stale.
  */
 export function useQuotes(symbols: string[], { enabled = true }: { enabled?: boolean } = {}): QuotesState {
   const key = symbols.join(",");
-  const [items, setItems] = useState<QuoteView[]>(() => symbols.map((s) => view(s, undefined)));
-  const [loading, setLoading] = useState(() => symbols.some((s) => !quotesClient.cache.get(s)));
+  const seed = useQuoteSeed();
+  const [items, setItems] = useState<QuoteView[]>(() => symbols.map((s) => view(s, undefined, seed)));
+  const [loading, setLoading] = useState(() => symbols.some((s) => !quotesClient.cache.get(s) && !seed?.entries.some((e) => e.symbol === s)));
   const [refreshing, setRefreshing] = useState(false);
   const [issue, setIssue] = useState<RequestIssue | null>(null);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
-  const [source, setSource] = useState<DataSource | null>(null);
+  const [source, setSource] = useState<DataSource | null>(seed?.source ?? null);
   const ctrlRef = useRef<AbortController | null>(null);
   const latest = useRef(new Map<string, QuoteSlot>());
   const runRef = useRef<(force: boolean) => void>(() => {});
@@ -103,6 +107,13 @@ export function useQuotes(symbols: string[], { enabled = true }: { enabled?: boo
     [key, enabled],
   );
   runRef.current = run;
+
+  // The seed joins the browser's cache once (before the first run below), so it isn't asked for again within the minute.
+  const seedRef = useRef(seed);
+  useEffect(() => {
+    if (seedRef.current) quotesClient.prime(seedRef.current.entries, seedRef.current.source);
+    seedRef.current = null;
+  }, []);
 
   useEffect(() => {
     run(false);

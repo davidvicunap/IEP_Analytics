@@ -7,7 +7,7 @@ import type { Db } from "@/db/client";
 import { memoryTrades, postgresTrades, type TradeStore } from "./tradeStore";
 import type { Trade } from "./trades";
 
-const trade = (id: string, date: string, extra: Partial<Trade> = {}): Trade => ({ id, symbol: "AAPL", side: "buy", date, shares: 2.5, price: 230.12, fees: 1, stop: 210, note: "first", createdAt: `${date}T15:00:00.000Z`, ...extra });
+const trade = (id: string, date: string, extra: Partial<Trade> = {}): Trade => ({ id, symbol: "ORCL", side: "buy", date, shares: 2.5, price: 230.12, fees: 1, stop: 210, note: "first", createdAt: `${date}T15:00:00.000Z`, ...extra });
 
 let pg: Db;
 beforeAll(async () => {

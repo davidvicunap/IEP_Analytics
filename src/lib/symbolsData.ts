@@ -8,6 +8,7 @@ import { isDemo } from "./data";
 import { listingOf, type Listing, type SecurityRow } from "./listings";
 import type { Split } from "./splits";
 import { demoSplitSeed, memorySplits, postgresSplits, type SplitStore } from "./splitStore";
+import { processSingleton } from "./demoMemory";
 
 export interface SymbolInfo {
   symbol: string;
@@ -15,11 +16,10 @@ export interface SymbolInfo {
   splits: Split[];
 }
 
-let demo: SplitStore | null = null;
 export function splitStore(): SplitStore | null {
   const db = getDb();
   if (db) return postgresSplits(db);
-  if (isDemo()) return (demo ??= memorySplits(demoSplitSeed()));
+  if (isDemo()) return processSingleton("splits", () => memorySplits(demoSplitSeed()));
   return null;
 }
 

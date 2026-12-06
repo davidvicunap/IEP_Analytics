@@ -16,7 +16,8 @@ import { saveNote, type SaveIssue } from "@/lib/researchClient";
 import { riskStore, useRisk } from "@/lib/riskClient";
 import { track } from "@/lib/track";
 import type { Direction } from "@/lib/thesis";
-import type { Candle } from "@/lib/types";
+import type { PriceHistory } from "@/lib/types";
+import { earningsUrl } from "@/lib/apiUrls";
 import { useResource } from "@/lib/useResource";
 import type { EarningsPayload } from "@/lib/earningsData";
 import type { VerdictPoint } from "@/lib/verdict";
@@ -27,6 +28,7 @@ import { Explain, IssueNote, Panel, Segmented, Skeleton, StatusMessage, buttonCl
 import { NumberField } from "../valuation/fields";
 import MoneySettings from "./MoneySettings";
 import { PlanPreview } from "./Thesis";
+import { Stat, StatList } from "../ui/stat";
 
 type Lang = "es" | "en";
 type Dict = ReturnType<typeof useI18n>["t"];
@@ -340,8 +342,8 @@ function LevelPickers({ symbol, draft, set }: { symbol: string; draft: Draft; se
   const { t, lang } = useI18n();
   const P = t.plan;
   const R = t.research;
-  const { state, retry } = useResource<Candle[]>(`/api/history/${encodeURIComponent(symbol)}`, { shared: true });
-  const candles = state.status === "ok" ? state.data : null;
+  const { state, retry } = useResource<PriceHistory>(`/api/history/${encodeURIComponent(symbol)}`, { shared: true });
+  const candles = state.status === "ok" ? state.data.days : null;
   const levels = useMemo(() => (candles?.length ? keyLevels(candles) : null), [candles]);
   const entry = draft.entry ?? 0;
   const stops = useMemo(() => stopOptions(levels, entry, draft.direction), [levels, entry, draft.direction]);
@@ -420,7 +422,7 @@ function ReviewPicker({ symbol, value, onChange }: { symbol: string; value: stri
   const P = t.plan;
   const T = t.thesis;
   const id = useId();
-  const { state } = useResource<EarningsPayload>(`/api/earnings/${encodeURIComponent(symbol)}`, { shared: true });
+  const { state } = useResource<EarningsPayload>(earningsUrl(symbol), { shared: true });
   const next = state.status === "ok" && state.data.next.kind !== "unknown" ? state.data.next.date : null;
   const [today] = useState(localToday);
   const options = reviewOptions(today, next);
@@ -543,14 +545,11 @@ function Summary({ draft }: { draft: Draft }) {
     [T.reviewBy, draft.reviewBy ? fmtDate(draft.reviewBy, lang) : "—"],
   ];
   return (
-    <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2" data-testid="plan-summary">
+    <StatList className="gap-x-6 gap-y-3 sm:grid-cols-2" data-testid="plan-summary">
       {rows.map(([k, v, wide]) => (
-        <div key={k} className={wide ? "sm:col-span-2" : ""}>
-          <dt className="text-xs text-muted-foreground">{k}</dt>
-          <dd className="num mt-0.5 break-words">{v}</dd>
-        </div>
+        <Stat key={k} size="sm" label={k} value={v} className={wide ? "sm:col-span-2" : undefined} />
       ))}
-    </dl>
+    </StatList>
   );
 }
 

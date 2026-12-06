@@ -38,15 +38,19 @@ const assert = (cond, msg) => {
 };
 
 const browser = await chromium.launch();
-async function page({ width = 1280, height = 900, lang = "es", theme = "light", watchlist = [], touch = false, planMode = "form" } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: lang === "es" ? "es-US" : "en-US" });
-  await ctx.addCookies([{ name: "lang", value: lang, url: base }]);
+let users = 0;
+/** A demo user of its own: an empty notebook and no trades, whatever earlier journeys saved. */
+const newUser = () => `j${Date.now().toString(36)}-${++users}`;
+// secSample: let SEC, valuation and score requests reach the demo server (its recorded SEC sample) instead of the "not configured" stub.
+async function page({ width = 1280, height = 900, lang = "es", theme = "light", watchlist = [], touch = false, planMode = "form", user = null, colorScheme = "light", secSample = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: lang === "es" ? "es-US" : "en-US", colorScheme });
+  await ctx.addCookies([{ name: "lang", value: lang, url: base }, ...(user ? [{ name: "iep.demo-user", value: user, url: base }] : [])]);
   await ctx.addInitScript(
     ([theme, list, planMode]) => {
       if (!sessionStorage.getItem("seeded")) {
         // An empty notebook opens on the guided plan; journeys use the form unless they test the guide.
         if (planMode) localStorage.setItem("iep.planMode", planMode);
-        localStorage.setItem("iep.theme", theme);
+        if (theme) localStorage.setItem("iep.theme", theme); // null: a first visit, nothing chosen yet
         localStorage.setItem("iep.watchlist", JSON.stringify(list));
         sessionStorage.setItem("seeded", "1");
       }
@@ -55,7 +59,7 @@ async function page({ width = 1280, height = 900, lang = "es", theme = "light", 
   );
   await ctx.route(/tradingview\.com/, (r) => r.abort());
   await ctx.route(/\/api\/prefs/, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
-  await ctx.route(/\/api\/(sec|valuation)\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
+  if (!secSample) await ctx.route(/\/api\/(sec|valuation|scores)\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
   const p = await ctx.newPage();
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
@@ -78,6 +82,22 @@ async function axe(p) {
 // The stock search (other selects on the page are comboboxes too).
 const searchBox = (p) => p.getByRole("combobox", { name: /Buscar una acción|Search a stock/ });
 const json = (body, status = 200, headers = {}) => ({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
+/** Saves a notebook in the demo store, as the page's user (the home page reads them on the server). */
+async function saveNote(p, symbol, fields) {
+  const r = await p.context().request.put(`${base}/api/research/${symbol}`, { data: fields });
+  assert(r.ok(), `saving ${symbol}: ${r.status()}`);
+}
+
+/**
+ * Stands in for TradingView's embed script (no network): like the real one it leaves its settings
+ * in place and adds an iframe, so the widget counts as loaded. Our chart is the default; journeys
+ * about TradingView open it with the "Advanced chart" button.
+ */
+const tvStandIn = (p) =>
+  p.route(/s3\.tradingview\.com\/external-embedding\//, (r) =>
+    r.fulfill({ status: 200, contentType: "text/javascript", body: `(()=>{const c=document.currentScript.parentElement;const f=document.createElement("iframe");f.style.cssText="display:block;height:100%;width:100%";c.append(f);})();` }),
+  );
+const openAdvanced = (p) => p.locator("#price").getByRole("button", { name: /Advanced chart \(TradingView\)|Gráfico avanzado \(TradingView\)/ }).click();
 
 // ---- Search ---------------------------------------------------------------------------------
 
@@ -103,15 +123,15 @@ await test("search: a slow answer for an older query never replaces the newer on
 
 await test("search: Enter during loading waits for the answer instead of guessing", async () => {
   const p = await page();
-  await p.route(/\/api\/search\?q=apple/, async (r) => {
+  await p.route(/\/api\/search\?q=oracle/, async (r) => {
     await new Promise((res) => setTimeout(res, 500));
-    r.fulfill(json([{ symbol: "AAPL", name: "Apple Inc." }]));
+    r.fulfill(json([{ symbol: "ORCL", name: "Oracle Corporation" }]));
   });
   await p.goto(base + "/");
   const box = searchBox(p);
-  await box.fill("apple");
+  await box.fill("oracle");
   await box.press("Enter");
-  await p.waitForURL(/\/stock\/AAPL/, { timeout: 5000 });
+  await p.waitForURL(/\/stock\/ORCL/, { timeout: 5000 });
   await p.context().close();
 });
 
@@ -136,7 +156,7 @@ await test("search: failure is distinct from no results, and Enter retries", asy
 await test("search: keyboard selection, Escape and focus", async () => {
   const p = await page();
   await p.route(/\/api\/search/, (r) => r.fulfill(json([{ symbol: "MSFT", name: "Microsoft" }, { symbol: "MSTR", name: "MicroStrategy" }])));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.keyboard.press("/"); // shortcut focuses the header search
   const box = searchBox(p);
   assert(await box.evaluate((el) => el === document.activeElement), "/ didn't focus search");
@@ -161,7 +181,7 @@ await test("search: keyboard selection, Escape and focus", async () => {
 
 await test("search: ignores the / shortcut inside editable content; Ctrl+K works", async () => {
   const p = await page();
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.evaluate(() => {
     const d = document.createElement("div");
     d.contentEditable = "true";
@@ -181,8 +201,8 @@ await test("search: ignores the / shortcut inside editable content; Ctrl+K works
 
 await test("command palette: Ctrl+K goes to a stock's section, follows it, switches theme and opens pages, by keyboard", async () => {
   const p = await page({ lang: "en" });
-  await p.goto(base + "/stock/AAPL");
-  await p.getByRole("heading", { name: "Apple Inc." }).waitFor();
+  await p.goto(base + "/stock/ORCL");
+  await p.getByRole("heading", { name: "Oracle Corporation" }).waitFor();
   // A key pressed before the page's scripts are running does nothing: press again until it opens
   // (Ctrl+K toggles, so only once the dialog has had time to appear).
   const open = async () => {
@@ -236,6 +256,79 @@ await test("command palette: Ctrl+K goes to a stock's section, follows it, switc
   await p.context().close();
 });
 
+await test("keyboard shortcuts: ? lists them, g then h/s/c goes, 1–5 pick a stock's tab, j/k move through your companies and Enter opens; nothing while typing; the palette shows them", async () => {
+  const p = await page({ watchlist: ["ORCL", "MSFT", "KO"], lang: "en", user: newUser() });
+  await p.goto(base + "/");
+  await p.getByTestId("company-KO").waitFor();
+  // ? opens the list; Escape closes it.
+  await p.keyboard.press("?");
+  const sheet = p.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await sheet.waitFor();
+  await sheet.getByText("Valuation tab").waitFor();
+  await axe(p);
+  await p.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  // While typing, letters are text.
+  const box = searchBox(p).first();
+  await box.click();
+  await p.keyboard.type("gs?j");
+  assert((await box.inputValue()) === "gs?j", `typed ${await box.inputValue()}`);
+  assert(new URL(p.url()).pathname === "/" && (await sheet.count()) === 0, "a shortcut fired while typing");
+  await box.fill("");
+  await p.keyboard.press("Escape");
+  await p.locator("main h1").first().click();
+  // j/k: through the companies, in their order; Enter opens the one with the focus.
+  const focused = () => p.evaluate(() => document.activeElement?.textContent?.trim());
+  await p.keyboard.press("j");
+  assert((await focused()) === "ORCL", `j: ${await focused()}`);
+  await p.keyboard.press("j");
+  await p.keyboard.press("j");
+  await p.keyboard.press("j"); // the end holds
+  assert((await focused()) === "KO", `j j j: ${await focused()}`);
+  await p.keyboard.press("k");
+  assert((await focused()) === "MSFT", `k: ${await focused()}`);
+  await p.keyboard.press("Enter");
+  await p.waitForURL(/\/stock\/MSFT/);
+  // 1–5: the stock's tabs, with the focus on the tab so its name is read out.
+  await p.getByRole("tab", { name: "Overview" }).waitFor();
+  await p.locator("main h1").first().click();
+  await p.keyboard.press("3");
+  const valuation = p.getByRole("tab", { name: "Valuation" });
+  await until(async () => (await valuation.getAttribute("aria-selected")) === "true", "3 didn't pick Valuation");
+  assert((await valuation.getAttribute("aria-keyshortcuts")) === "3", "the tab doesn't name its key");
+  assert(await valuation.evaluate((el) => el === document.activeElement), "the focus isn't on the tab");
+  assert(new URL(p.url()).searchParams.get("tab") === "valuation", p.url());
+  await p.keyboard.press("5");
+  await until(async () => (await p.getByRole("tab", { name: "My research" }).getAttribute("aria-selected")) === "true", "5 didn't pick My research");
+  // g then s, h, c: the half-typed g is shown and read out.
+  await p.locator("main h1").first().click();
+  await p.keyboard.press("g");
+  await p.getByRole("status").filter({ hasText: "Go to: h, Research · s, Screener · c, Canvas" }).waitFor();
+  await p.keyboard.press("s");
+  await p.waitForURL(/\/screener/);
+  await p.keyboard.press("g");
+  await p.keyboard.press("h");
+  await p.waitForURL((u) => new URL(u).pathname === "/");
+  await p.getByTestId("company-KO").waitFor();
+  assert((await p.getByRole("navigation", { name: /main|principal/i }).getByRole("link", { name: "Screener" }).getAttribute("aria-keyshortcuts")) === "g s", "the nav link doesn't name its keys");
+  // The palette: each page with its keys, and the list itself.
+  await p.keyboard.press("Control+k");
+  const options = p.getByRole("listbox", { name: "Commands" }).getByRole("option");
+  await options.first().waitFor();
+  assert((await options.filter({ hasText: "Stock screener" }).getAttribute("aria-keyshortcuts")) === "g s", "the palette doesn't show g s");
+  await p.keyboard.type("shortcuts");
+  await options.filter({ hasText: "Keyboard shortcuts" }).waitFor();
+  await p.keyboard.press("Enter");
+  await sheet.waitFor();
+  await p.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  await p.keyboard.press("g");
+  await p.keyboard.press("c");
+  await p.waitForURL(/\/canvas/);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("navigation: research, canvas and screener; More holds the method; the old portfolio and list addresses open the hub; a sheet on phones", async () => {
   const p = await page({ lang: "en" });
   await p.goto(base + "/");
@@ -270,24 +363,24 @@ await test("navigation: research, canvas and screener; More holds the method; th
 
 await test("stock page: the thesis is the main action; its tab shows only the plan until there's something to add trades and notes to", async () => {
   const p = await page({ lang: "en", planMode: "" }); // an empty notebook opens on the guided plan
-  const blank = { symbol: "AAPL", thesis: "", bull: "", bear: "", fairValue: null, entry: null, stop: null, target: null, direction: "up", reviewBy: null, checks: [], opened: null, closed: null, log: [], updatedAt: null };
+  const blank = { symbol: "ORCL", thesis: "", bull: "", bear: "", fairValue: null, entry: null, stop: null, target: null, direction: "up", reviewBy: null, checks: [], opened: null, closed: null, log: [], updatedAt: null };
   let note = blank;
-  await p.route(/\/api\/research\/AAPL$/, (r) => (r.request().method() === "GET" ? r.fulfill(json({ ok: true, fetchedAt: "x", data: note })) : r.continue()));
+  await p.route(/\/api\/research\/ORCL$/, (r) => (r.request().method() === "GET" ? r.fulfill(json({ ok: true, fetchedAt: "x", data: note })) : r.continue()));
   await p.route(/\/api\/trades$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: [] })));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   const main = p.getByTestId("thesis-button");
   await main.getByText("Write my thesis").waitFor();
   assert((await main.getAttribute("class")).includes("bg-primary"), "the thesis button is the page's primary action");
   assert((await p.locator("#research-card").count()) === 0, "an empty thesis card on the overview");
   await main.click();
   await p.waitForURL(/tab=research/);
-  await p.getByRole("heading", { name: "Why does AAPL interest you?" }).waitFor();
+  await p.getByRole("heading", { name: "Why does ORCL interest you?" }).waitFor();
   assert((await p.locator("#trades").count()) === 0, "trades offered before there's a thesis");
   assert((await p.getByRole("heading", { name: "Dated notes" }).count()) === 0, "dated notes offered before there's a thesis");
   await axe(p);
   // Once saved: the button goes back to it, and trades and notes join the tab.
   note = { ...blank, thesis: "Services keep growing.", fairValue: 250, updatedAt: "2026-11-20T00:00:00Z" };
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await main.getByText("My thesis").waitFor();
   await p.locator("#research-card").getByText("Services keep growing.").waitFor();
   await main.click();
@@ -295,7 +388,7 @@ await test("stock page: the thesis is the main action; its tab shows only the pl
   await p.getByRole("heading", { name: "Dated notes" }).waitFor();
   // Phones: the thesis button fills the row; the canvas and follow buttons are icons with names.
   await p.setViewportSize({ width: 390, height: 844 });
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await main.waitFor();
   assert((await p.getByRole("link", { name: "Canvas" }).first().isVisible()) && (await p.getByRole("button", { name: "Follow" }).first().isVisible()), "icon buttons keep their names");
   const box = await main.boundingBox();
@@ -305,10 +398,7 @@ await test("stock page: the thesis is the main action; its tab shows only the pl
 });
 
 await test("research hub: how to start when empty; theses with today's price and their canvas; a stock opens its canvas or starts one", async () => {
-  const p = await page({ lang: "en" });
-  let notes = [];
-  await p.route(/\/api\/research$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: notes })));
-  await p.route(/\/api\/trades$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: [] }))); // the demo store outlives a run
+  const p = await page({ lang: "en", user: newUser() });
   await p.goto(base + "/");
   await p.getByRole("heading", { level: 1, name: "My research" }).waitFor();
   await p.getByRole("heading", { name: "How it works" }).waitFor();
@@ -316,8 +406,8 @@ await test("research hub: how to start when empty; theses with today's price and
   assert((await p.getByRole("link", { name: "New canvas" }).getAttribute("href")) === "/canvas?new=1", "new canvas");
   await axe(p);
   // A thesis on KO and a canvas showing KO.
-  const note = (symbol, thesis, fairValue) => ({ symbol, thesis, bull: "", bear: "", fairValue, entry: null, stop: null, target: null, direction: "up", reviewBy: null, checks: [], opened: null, closed: null, log: [], updatedAt: "2026-11-20T00:00:00Z" });
-  notes = [note("KO", "Pricing power holds.", 80), note("MSFT", "Cloud keeps compounding.", null)];
+  await saveNote(p, "KO", { thesis: "Pricing power holds.", fairValue: 80 });
+  await saveNote(p, "MSFT", { thesis: "Cloud keeps compounding." });
   await p.evaluate(() =>
     localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-ko", name: "KO desk", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "glance", x: 0, y: 0, w: 400, h: 464, z: 1, symbol: "KO", link: 1 }] }])),
   );
@@ -337,11 +427,38 @@ await test("research hub: how to start when empty; theses with today's price and
   await p.context().close();
 });
 
+await test("theme: dark on a first visit even on a light system; the choice is remembered and the TradingView chart follows it", async () => {
+  const p = await page({ lang: "en", theme: null, colorScheme: "light" });
+  await tvStandIn(p);
+  const chartTheme = () => p.evaluate(() => [...document.querySelectorAll(".tradingview-widget-container script")].map((s) => JSON.parse(s.textContent || "{}").theme ?? null));
+  const background = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const topBar = () => p.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content"));
+  await p.goto(base + "/stock/ORCL");
+  assert((await p.evaluate(() => document.documentElement.dataset.theme)) === "dark", "not dark on a first visit");
+  assert((await background()) === "rgb(31, 30, 28)", `background ${await background()}`);
+  await openAdvanced(p); // remembered on this device from here on
+  await until(async () => JSON.stringify(await chartTheme()) === JSON.stringify(["dark"]), async () => `chart theme ${JSON.stringify(await chartTheme())}`);
+  assert((await topBar()) === "#1f1e1c", `top bar ${await topBar()}`);
+  await axe(p);
+  // Light, once chosen, is kept on reload and on other pages; the chart and the top bar follow.
+  await p.getByRole("button", { name: "Theme: Light" }).click();
+  await until(async () => JSON.stringify(await chartTheme()) === JSON.stringify(["light"]), "chart didn't follow the toggle");
+  await p.reload();
+  assert((await p.evaluate(() => document.documentElement.dataset.theme)) === "light", "light not remembered");
+  assert((await background()) === "rgb(251, 246, 237)", `background ${await background()}`);
+  await until(async () => (await topBar()) === "#fbf6ed", async () => `top bar ${await topBar()}`);
+  await until(async () => JSON.stringify(await chartTheme()) === JSON.stringify(["light"]), "chart not light after reload");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("chart indicators: chosen once, every TradingView chart opens with them (stock page and canvas), kept on reload", async () => {
   const p = await page({ lang: "en" });
-  await p.route(/tradingview\.com|tradingview-widget\.com/, (r) => r.abort());
+  await tvStandIn(p);
   const embedded = () => p.evaluate(() => [...document.querySelectorAll(".tradingview-widget-container script")].map((s) => JSON.parse(s.textContent || "{}").studies ?? null));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
+  await openAdvanced(p);
   // One small menu, not a wall of chips: closed until asked for, closed again with Escape.
   const menu = p.getByTestId("studies-menu");
   await menu.click();
@@ -357,7 +474,7 @@ await test("chart indicators: chosen once, every TradingView chart opens with th
   await p.getByTestId("studies-menu").click();
   assert(await p.getByRole("group", { name: "Saved indicators" }).getByRole("checkbox", { name: "RSI", exact: true }).isChecked(), "kept on reload");
   // A canvas chart window opens with the same indicators, and the canvas bar has the same menu.
-  await p.evaluate(() => localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-tv", name: "TV", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "chart", x: 0, y: 0, w: 640, h: 400, z: 1, symbol: "AAPL", link: 1, interval: "D" }] }])));
+  await p.evaluate(() => localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-tv", name: "TV", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "chart", x: 0, y: 0, w: 640, h: 400, z: 1, symbol: "ORCL", link: 1, interval: "D", engine: "tv" }] }])));
   await p.goto(base + "/canvas?c=c-tv");
   await until(async () => JSON.stringify(await embedded()) === JSON.stringify([["BB@tv-basicstudies", "RSI@tv-basicstudies"]]), "canvas chart studies");
   await p.getByTestId("studies-menu").click();
@@ -370,7 +487,7 @@ await test("chart indicators: chosen once, every TradingView chart opens with th
 await test("search: touch selection on a phone (expandable header search)", async () => {
   const p = await page({ width: 375, height: 740, touch: true });
   await p.route(/\/api\/search/, (r) => r.fulfill(json([{ symbol: "NVDA", name: "NVIDIA" }])));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.getByRole("button", { name: "Buscar" }).tap();
   const box = searchBox(p);
   await box.fill("nvi");
@@ -383,15 +500,10 @@ await test("search: touch selection on a phone (expandable header search)", asyn
 
 const many = Array.from({ length: 45 }, (_, i) => `W${String.fromCharCode(65 + (i % 26))}${i >= 26 ? "Q" : ""}`);
 
-/** The hub with nothing but the followed list (the demo store's notebooks and trades outlive a run). */
-async function hubWithFollowed(opts) {
-  const p = await page(opts);
-  await p.route(/\/api\/research$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: [] })));
-  await p.route(/\/api\/trades$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: [] })));
-  return p;
-}
+/** The hub with nothing but the followed list: a user of its own, with no notebooks or trades. */
+const hubWithFollowed = (opts) => page({ ...opts, user: newUser() });
 
-await test("your companies: 45 followed stocks are all listed and priced, in quote pages of at most 30", async () => {
+await test("your companies: 45 followed stocks are all listed and priced, with SPY and QQQ for the day's market, in quote pages of at most 30", async () => {
   const p = await hubWithFollowed({ watchlist: many });
   const sizes = [];
   p.on("request", (r) => {
@@ -401,13 +513,30 @@ await test("your companies: 45 followed stocks are all listed and priced, in quo
   await p.goto(base + "/");
   await p.waitForFunction(() => document.querySelectorAll("[data-testid^='company-']").length === 45);
   await p.waitForFunction(() => [...document.querySelectorAll("[data-testid^='company-']")].every((li) => li.textContent.includes("$")));
-  assert(sizes.every((n) => n <= 30) && sizes.reduce((a, b) => a + b, 0) === 45, `pages ${sizes}`);
+  assert(sizes.every((n) => n <= 30) && sizes.reduce((a, b) => a + b, 0) === 47, `pages ${sizes}`);
   await p.getByTestId("company-WA").getByText("Siguiendo").waitFor();
   await p.context().close();
 });
 
+await test("your companies: on a first visit the server lists and prices what it knows (here, a holding); stocks followed only in this browser join below once the page is live", async () => {
+  const p = await hubWithFollowed({ watchlist: ["MSFT"], lang: "en" });
+  const r = await p.context().request.post(base + "/api/trades", { data: { symbol: "KO", side: "buy", date: "2025-03-03", shares: 5, price: 62, fees: 0 } });
+  assert(r.ok(), `trade: ${r.status()}`);
+  // No copy of the followed list yet (no cookie): the holding is in the server's HTML, with its price.
+  const html = await (await p.context().request.get(base + "/")).text();
+  // (The priced list streams in after the unpriced one; KO is the only row with a price to carry.)
+  assert(html.includes('data-testid="company-KO"') && html.includes("data-quote"), "KO isn't listed and priced in the server's HTML");
+  assert(!html.includes('data-testid="company-MSFT"'), "the server guessed the followed list");
+  await p.goto(base + "/");
+  await p.getByTestId("company-MSFT").locator("[data-quote]").waitFor();
+  const order = await p.locator("[data-testid^='company-']").evaluateAll((els) => els.map((e) => e.dataset.testid));
+  assert(order.join() === "company-KO,company-MSFT", `order ${order}`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("your companies: missing prices and an expired beta session are said plainly", async () => {
-  const p = await hubWithFollowed({ watchlist: ["AAPL", "MSFT", "KO"] });
+  const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO"] });
   let mode = "partial";
   await p.route(/\/api\/quotes/, async (r) => {
     if (mode === "401") return r.fulfill(json({ error: "beta_required" }, 401));
@@ -417,17 +546,27 @@ await test("your companies: missing prices and an expired beta session are said 
     body.missing = [{ symbol: "KO", error: "rate_limited" }];
     r.fulfill(json(body));
   });
+  // First visit: the browser hasn't left the server a copy of its list yet, so it asks for the prices.
   await p.goto(base + "/");
   await p.getByText("No pudimos cargar 1 de 3 precios.", { exact: false }).waitFor();
-  assert((await p.getByTestId("company-AAPL").getByText("$").count()) > 0, "AAPL lost its price");
+  assert((await p.getByTestId("company-ORCL").getByText("$").count()) > 0, "ORCL lost its price");
+  // Next visit: the server knows the list and sends the prices with the page; nothing is asked again.
+  let asked = 0;
+  p.on("request", (r) => r.url().includes("/api/quotes") && asked++);
+  await p.reload();
+  await p.getByTestId("company-ORCL").locator("[data-quote]").waitFor();
+  await p.waitForTimeout(500);
+  assert(asked === 0, `prices asked for again: ${asked}`);
+  // When the browser does ask (here, without the list's copy) and the session has expired, it says so.
   mode = "401";
+  await p.context().clearCookies({ name: "iep.followed" });
   await p.reload();
   await p.getByText("Tu acceso a la beta caducó", { exact: false }).first().waitFor();
   await p.context().close();
 });
 
 await test("your companies: following from a stock page puts it on the hub; unfollowing can be undone", async () => {
-  const p = await hubWithFollowed({ watchlist: ["AAPL"] });
+  const p = await hubWithFollowed({ watchlist: ["ORCL"] });
   await p.goto(base + "/stock/NVDA");
   await p.getByRole("button", { name: "Seguir", exact: true }).click();
   await p.getByText("Sigues NVDA: está en tus empresas", { exact: false }).waitFor();
@@ -436,7 +575,7 @@ await test("your companies: following from a stock page puts it on the hub; unfo
   await p.getByText("Dejaste de seguir NVDA.").waitFor();
   await p.getByRole("button", { name: "Deshacer" }).click();
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("iep.watchlist")));
-  assert(JSON.stringify(saved) === JSON.stringify(["AAPL", "NVDA"]), `after undo: ${saved}`);
+  assert(JSON.stringify(saved) === JSON.stringify(["ORCL", "NVDA"]), `after undo: ${saved}`);
   await p.goto(base + "/");
   await p.getByTestId("company-NVDA").getByText("Siguiendo").waitFor();
   // The old list's address opens the hub.
@@ -446,7 +585,7 @@ await test("your companies: following from a stock page puts it on the hub; unfo
 });
 
 await test("your companies: corrupted storage is cleaned up, not fatal", async () => {
-  const p = await hubWithFollowed({ watchlist: ["aapl", "AAPL", 7, "<b>", "ko"] });
+  const p = await hubWithFollowed({ watchlist: ["orcl", "ORCL", 7, "<b>", "ko"] });
   await p.goto(base + "/");
   await p.waitForFunction(() => document.querySelectorAll("[data-testid^='company-']").length === 2);
   assert(p.errors.length === 0, p.errors.join(" | "));
@@ -454,33 +593,153 @@ await test("your companies: corrupted storage is cleaned up, not fatal", async (
 });
 
 await test("your companies: each row says the next thing to know (a new filing, results soon); a failed SEC summary leaves it quiet", async () => {
-  const p = await hubWithFollowed({ watchlist: ["AAPL", "MSFT", "KO"], lang: "en" });
+  const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO"], lang: "en" });
   const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   const snap = (symbol, o) => ({
     symbol,
     cik: 1,
     filings: { ok: true, data: { report: null, recent: o.recent ?? [], nextResults: o.next ? { date: o.next, basedOn: day(-355) } : null } },
   });
-  await p.route(/\/api\/sec\/snapshot\//, (r) => {
-    const s = decodeURIComponent(r.request().url().split("/snapshot/")[1]);
-    if (s === "KO") return r.fulfill(json({ ok: false, error: "upstream" }, 502));
-    const o = s === "AAPL" ? { recent: [{ accn: "0000320193-26-000099", form: "8-K", filed: day(-2), reportDate: null, primaryDocument: "a.htm", items: [] }] } : { next: day(10) };
-    return r.fulfill(json({ ok: true, data: snap(s, o), fetchedAt: new Date().toISOString() }));
+  const asked = [];
+  await p.route(/\/api\/sec\/snapshots\?/, (r) => {
+    const symbols = new URL(r.request().url()).searchParams.get("s").split(",");
+    asked.push(...symbols);
+    const at = new Date().toISOString();
+    const item = (s) => {
+      if (s === "KO") return { ok: false, error: "upstream" };
+      const o = s === "ORCL" ? { recent: [{ accn: "0001341439-26-000099", form: "8-K", filed: day(-2), reportDate: null, primaryDocument: "a.htm", items: [] }] } : { next: day(10) };
+      return { ok: true, data: snap(s, o), fetchedAt: at };
+    };
+    return r.fulfill(json({ ok: true, data: { items: Object.fromEntries(symbols.map((s) => [s, item(s)])) }, fetchedAt: at }));
   });
   await p.goto(base + "/");
-  await p.getByTestId("company-AAPL").getByText(/^New 8-K filed /).waitFor();
+  await p.getByTestId("company-ORCL").getByText(/^New 8-K filed /).waitFor();
   await p.getByTestId("company-MSFT").getByText(/^Results around .* \(in 10 days\)$/).waitFor();
   await p.getByTestId("company-KO").waitFor();
   assert((await p.getByTestId("company-KO").locator("[data-next]").count()) === 0, "a failed summary made up a next event");
+  // One request for the whole list: no row asked for twice.
+  assert(asked.length === new Set(asked).size && asked.length === 3, `summaries asked: ${asked.join(",")}`);
   await axe(p);
   await p.context().close();
 });
 
+await test("today on the hub: SPY and QQQ, your companies by the day's move from the same prices, results due in 14 days (FMP's date over the SEC estimate), the whole market only when asked; phones from 320 px", async () => {
+  const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO", "JPM"], lang: "en" });
+  const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const at = new Date().toISOString();
+  // SEC estimates: KO in 5 days (FMP lists it in 3), MSFT in 10 (FMP can't say), ORCL in 40 (too far to ask), JPM's summary failed.
+  const next = { KO: day(5), MSFT: day(10), ORCL: day(40) };
+  await p.route(/\/api\/sec\/snapshots\?/, (r) => {
+    const symbols = new URL(r.request().url()).searchParams.get("s").split(",");
+    const item = (s) =>
+      s === "JPM"
+        ? { ok: false, error: "upstream" }
+        : { ok: true, data: { symbol: s, cik: 1, filings: { ok: true, data: { report: null, recent: [], nextResults: { date: next[s], basedOn: day(-360) } } } }, fetchedAt: at };
+    return r.fulfill(json({ ok: true, data: { items: Object.fromEntries(symbols.map((s) => [s, item(s)])) }, fetchedAt: at }));
+  });
+  const earnings = [];
+  await p.route(/\/api\/earnings\//, (r) => {
+    const s = decodeURIComponent(new URL(r.request().url()).pathname.split("/").pop());
+    earnings.push(s);
+    if (s === "KO") return r.fulfill(json({ ok: true, data: { symbol: s, next: { kind: "listed", date: day(3), epsEstimate: null, revenueEstimate: null }, fmpIssue: null }, fetchedAt: at }));
+    return r.fulfill(json({ ok: true, data: { symbol: s, next: { kind: "unknown" }, fmpIssue: "rate_limited" }, fetchedAt: at }));
+  });
+  let movers = json({ ok: false, error: "plan_restricted" }, 403);
+  const asked = { quotes: 0, movers: 0 };
+  p.on("request", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path === "/api/quotes") asked.quotes++;
+    if (path === "/api/movers") asked.movers++;
+  });
+  await p.route(/\/api\/movers/, (r) => r.fulfill(movers));
+  await p.goto(base + "/");
+  const box = p.getByTestId("today");
+  await box.getByTestId("movers").waitFor();
+  const before = { ...asked };
+  // The same prices the list shows: SPY and QQQ's day, then the companies by the size of their move.
+  const quotes = await p.evaluate(async () => Object.fromEntries((await (await fetch("/api/quotes?symbols=ORCL,MSFT,KO,JPM,SPY,QQQ")).json()).quotes.map((q) => [q.symbol, q])));
+  const pct = (v) => (Math.round(v * 100) === 0 ? "0.00%" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}%`);
+  const line = await box.getByTestId("market-line").innerText();
+  for (const b of ["SPY", "QQQ"]) assert(line.includes(b) && line.includes(pct(quotes[b].changePercent)), `market line: ${line}`);
+  const order = ["ORCL", "MSFT", "KO", "JPM"].sort((a, b) => Math.abs(quotes[b].changePercent) - Math.abs(quotes[a].changePercent) || a.localeCompare(b));
+  const shown = await box.getByTestId("movers").locator("li").allInnerTexts();
+  assert(shown.map((t) => t.split(/\s/)[0]).join() === order.join(), `movers ${shown.map((t) => t.split(/\s/)[0])} vs ${order}`);
+  for (const [i, s] of order.entries()) assert(shown[i].includes(pct(quotes[s].changePercent)), `${s}: ${shown[i]}`);
+  // Results: FMP's date for KO, the SEC estimate for MSFT, sooner first; ORCL too far, JPM unknown.
+  const results = box.getByTestId("results");
+  await results.getByText("on FMP's calendar").waitFor();
+  const rows = await results.locator("li").allInnerTexts();
+  assert(rows.length === 2 && rows[0].startsWith("KO") && rows[0].includes("in 3 days") && rows[1].startsWith("MSFT") && rows[1].includes("in 10 days") && rows[1].includes("estimated from last year (SEC)"), `results: ${rows.join(" | ")}`);
+  assert(earnings.sort().join() === "KO,MSFT", `earnings asked: ${earnings.join(",")}`);
+  // Nothing asked twice: the list and Today read the same quotes; the whole market waits for the button.
+  assert(before.quotes <= 1 && before.movers === 0, `asked ${JSON.stringify(before)}`);
+  const show = box.getByRole("button", { name: "Show the market's biggest moves" });
+  assert((await show.getAttribute("aria-expanded")) === "false", "expanded before asked");
+  await show.click();
+  await box.getByText(/isn't included in the current data plan/).waitFor();
+  await box.getByRole("button", { name: "Hide the market's biggest moves" }).click();
+  const row = (symbol, changePercent) => ({ symbol, name: `${symbol} Corp`, price: 10, changePercent });
+  movers = json({ ok: true, data: { gainers: [row("WXYZ", 31.5), row("QRST", 12.25)], losers: [row("LMNO", -18)], source: "FMP" }, fetchedAt: at });
+  await show.click();
+  const wide = box.getByTestId("market-movers");
+  await wide.getByRole("link", { name: "WXYZ" }).waitFor();
+  await wide.getByText("+31.50%").waitFor();
+  await wide.getByRole("link", { name: "LMNO" }).waitFor();
+  await wide.getByText(/^Source: Financial Modeling Prep/).waitFor();
+  assert(asked.movers === 2, `movers asked ${asked.movers} times`);
+  await axe(p);
+  await p.setViewportSize({ width: 320, height: 800 });
+  await p.waitForTimeout(300);
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `scrolls sideways by ${over}px at 320`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("your companies: a 3-month line per row from the price store, in one request, its first and last close read out; a list with no lines drops the column; none on phones", async () => {
+  const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO"], lang: "en" });
+  const asked = [];
+  p.on("request", (r) => new URL(r.url()).pathname === "/api/sparklines" && asked.push(r.url()));
+  await p.goto(base + "/");
+  await p.getByText("3 months", { exact: true }).waitFor();
+  await p.getByTestId("spark-KO").getByRole("img").waitFor();
+  assert(asked.length === 1, `asked ${asked.length} times`);
+  const data = await p.evaluate(async () => (await (await fetch("/api/sparklines?s=KO,MSFT,ORCL")).json()).data.items);
+  const usd = (v) => `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  for (const s of ["ORCL", "MSFT", "KO"]) {
+    const pts = data[s].data.points;
+    assert(pts.length > 55 && pts.length < 70, `${s}: ${pts.length} days`);
+    const img = p.getByTestId(`spark-${s}`).getByRole("img");
+    await img.waitFor();
+    const label = await img.getAttribute("aria-label");
+    assert(label.startsWith(`${s} over 3 months: ${usd(pts[0].close)} on `) && label.includes(`, ${usd(pts.at(-1).close)} on `), `${s}: ${label}`);
+  }
+  await p.getByText(/^3-month lines: daily closes through /).waitFor();
+  await axe(p);
+  // Phones: the line is left out of the row; nothing wider than the screen.
+  await p.setViewportSize({ width: 320, height: 800 });
+  assert(!(await p.getByTestId("spark-KO").isVisible()), "a line on a phone");
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `scrolls sideways by ${over}px at 320`);
+  // When no line can be drawn, the column goes.
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await p.route(/\/api\/sparklines/, (r) => r.fulfill(json({ ok: false, error: "upstream" }, 502)));
+  await p.reload();
+  await p.getByTestId("company-KO").locator("[data-quote]").waitFor();
+  await p.waitForFunction(() => !document.querySelector("[data-testid^='spark-']"));
+  assert(!(await p.getByText("3 months", { exact: true }).isVisible()), "an empty 3-month column");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("your companies: a fair value typed on a row is saved to the notebook, fills the difference and is watched; zero is refused, Escape cancels, an empty box removes it", async () => {
-  const p = await page({ watchlist: ["AAPL", "GOOGL"], lang: "en" }); // the demo's own notebook store, not a stub
+  const p = await page({ watchlist: ["ORCL", "GOOGL"], lang: "en" }); // the demo's own notebook store, not a stub
   await p.goto(base + "/");
   const row = p.getByTestId("company-GOOGL");
   const label = "Your fair value for GOOGL, in dollars";
+  // With no fair value anywhere, there's no gap to show: the column is left out.
+  await row.waitFor();
+  assert(!(await p.getByText("Gap", { exact: true }).isVisible()), "an empty Gap column");
   await row.getByRole("button", { name: label }).filter({ visible: true }).click();
   const box = row.getByRole("textbox", { name: label });
   await box.fill("0");
@@ -497,6 +756,7 @@ await test("your companies: a fair value typed on a row is saved to the notebook
   await row.getByRole("button", { name: /Change your fair value for GOOGL \(\$192\.50\)/ }).filter({ visible: true }).waitFor();
   await row.getByText(/\+10(\.0)?%/).filter({ visible: true }).first().waitFor(); // the demo price is $175
   await row.getByText("On track").waitFor();
+  await p.getByText("Gap", { exact: true }).waitFor(); // now there's one
   // In the notebook: after a reload, and in the stock page's header.
   await p.reload();
   await p.getByTestId("company-GOOGL").getByRole("button", { name: /Change your fair value for GOOGL \(\$192\.50\)/ }).filter({ visible: true }).waitFor();
@@ -514,7 +774,7 @@ await test("your companies: a fair value typed on a row is saved to the notebook
 });
 
 await test("your companies: a phone keeps the page from scrolling sideways", async () => {
-  const p = await hubWithFollowed({ watchlist: ["AAPL", "MSFT", "KO"], width: 320, height: 640, touch: true });
+  const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO"], width: 320, height: 640, touch: true });
   await p.goto(base + "/");
   await p.getByTestId("company-KO").waitFor();
   const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -535,7 +795,7 @@ await test("against its industry: one table with the industry's median, where th
       ok: true,
       fetchedAt: new Date().toISOString(),
       data: {
-        symbol: "AAPL", cik: 320193, businessType: "general", sic: 3571, sicDescription: "Electronic computers",
+        symbol: "ORCL", cik: 1341439, businessType: "general", sic: 7372, sicDescription: "Services-Prepackaged Software",
         period: { label: "FY2025", end: "2025-09-27" }, peersYear: 2025,
         ratios: [
           row("operatingMargin", "profitability", 0.33),
@@ -547,7 +807,7 @@ await test("against its industry: one table with the industry's median, where th
       },
     })),
   );
-  await p.goto(base + "/stock/AAPL?tab=business&view=highlights");
+  await p.goto(base + "/stock/ORCL?tab=business&view=highlights");
   const table = p.getByRole("region", { name: "Against its industry" });
   const margin = table.locator("[data-ratio=operatingMargin]");
   await margin.waitFor();
@@ -585,7 +845,7 @@ await test("comps: peers without a price are named in one line, not empty rows; 
       fetchedAt: new Date().toISOString(),
       data: {
         year: 2025,
-        target: { ...peer("AAPL", 400e9, 3.4e12), price: 230, businessType: "standard", sicDescription: "Electronic computers" },
+        target: { ...peer("ORCL", 400e9, 3.4e12), price: 230, businessType: "standard", sicDescription: "Services-Prepackaged Software" },
         peers: [peer("DELL", 95e9, 80e9), peer("HPQ", 54e9, 30e9), peer("CSCO", 54e9, 230e9), peer("SMCI", 15e9, null), peer("ANET", 7e9, null)],
         suggested: true,
         unknown: [],
@@ -594,7 +854,7 @@ await test("comps: peers without a price are named in one line, not empty rows; 
       },
     })),
   );
-  await p.goto(base + "/stock/AAPL?tab=valuation&view=comps");
+  await p.goto(base + "/stock/ORCL?tab=valuation&view=comps");
   const table = p.getByRole("region", { name: "Comparable companies" });
   await table.getByText("DELL", { exact: true }).waitFor();
   assert((await table.getByText("SMCI", { exact: true }).count()) === 0, "an unpriced peer is still a table row");
@@ -616,8 +876,8 @@ await test("comps: peers without a price are named in one line, not empty rows; 
 
 const report = (section, accn) => {
   const reports = [
-    { accn: "0000320193-26-000026", form: "10-K", filed: "2026-11-03", reportDate: "2026-09-26", primaryDocument: "a.htm" },
-    { accn: "0000320193-25-000079", form: "10-K", filed: "2025-10-31", reportDate: "2025-09-27", primaryDocument: "b.htm" },
+    { accn: "0001341439-26-000026", form: "10-K", filed: "2026-11-03", reportDate: "2026-09-26", primaryDocument: "a.htm" },
+    { accn: "0001341439-25-000079", form: "10-K", filed: "2025-10-31", reportDate: "2025-09-27", primaryDocument: "b.htm" },
   ];
   const para = (t) => ({ k: "p", t });
   const content =
@@ -638,11 +898,11 @@ const report = (section, accn) => {
         }
       : section === "mdna"
         ? null
-        : { key: section, chars: 300, truncated: true, blocks: [para("Apple designs smartphones."), { k: "table", rows: [["2026", "2025"], ["Net sales", "$416,161", "$391,035"]] }] };
+        : { key: section, chars: 300, truncated: true, blocks: [para("Oracle sells databases and cloud services."), { k: "table", rows: [["2026", "2025"], ["Total revenues", "$57,399", "$52,961"]] }] };
   return {
-    symbol: "AAPL",
-    cik: 320193,
-    name: "Apple Inc.",
+    symbol: "ORCL",
+    cik: 1341439,
+    name: "Oracle Corporation",
     filing: reports.find((r) => r.accn === accn) ?? reports[0], // the requested report, like the real endpoint
     reports,
     section,
@@ -660,9 +920,9 @@ await test("filing reader: sections in the URL, risk changes flagged, only-chang
     asked.push(`${u.searchParams.get("s")}|${u.searchParams.get("accn") ?? ""}`);
     r.fulfill(json({ ok: true, data: report(u.searchParams.get("s"), u.searchParams.get("accn")), fetchedAt: new Date().toISOString() }));
   });
-  await p.goto(base + "/stock/AAPL/report");
-  await p.getByRole("heading", { level: 1, name: "Apple Inc.: informe anual 10-K" }).waitFor();
-  await p.getByText("Apple designs smartphones.").waitFor();
+  await p.goto(base + "/stock/ORCL/report");
+  await p.getByRole("heading", { level: 1, name: "Oracle Corporation: informe anual 10-K" }).waitFor();
+  await p.getByText("Oracle sells databases and cloud services.").waitFor();
   await p.getByText("Esta sección es muy larga", { exact: false }).waitFor();
   await p.getByRole("button", { name: "Riesgos", exact: true }).tap();
   await p.waitForURL(/s=risks/);
@@ -674,17 +934,17 @@ await test("filing reader: sections in the URL, risk changes flagged, only-chang
   await axe(p);
   await p.getByRole("button", { name: "Análisis de la dirección" }).tap();
   await p.getByText("No encontramos esta sección en este informe", { exact: false }).waitFor();
-  await p.getByLabel("Informe", { exact: true }).selectOption("0000320193-25-000079");
-  await p.waitForURL(/accn=0000320193-25-000079/);
+  await p.getByLabel("Informe", { exact: true }).selectOption("0001341439-25-000079");
+  await p.waitForURL(/accn=0001341439-25-000079/);
   // The older report is read before going back (going back at once could cancel the read).
-  await until(() => asked.includes("mdna|0000320193-25-000079"), () => `requests: ${asked}`);
+  await until(() => asked.includes("mdna|0001341439-25-000079"), () => `requests: ${asked}`);
   await p.getByText("No encontramos esta sección en este informe", { exact: false }).waitFor();
-  assert((await p.getByLabel("Informe", { exact: true }).inputValue()) === "0000320193-25-000079", "older report not selected");
+  assert((await p.getByLabel("Informe", { exact: true }).inputValue()) === "0001341439-25-000079", "older report not selected");
   await p.goBack();
   await p.waitForURL((u) => !u.search.includes("accn"));
   // Back reads the latest report again; the picker follows once it's in.
   const picker = p.getByLabel("Informe", { exact: true });
-  await until(async () => (await picker.inputValue()) === "0000320193-26-000026", async () => `back didn't return to the latest report (shows ${await picker.inputValue()})`);
+  await until(async () => (await picker.inputValue()) === "0001341439-26-000026", async () => `back didn't return to the latest report (shows ${await picker.inputValue()})`);
   const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(over <= 0, `page overflows by ${over}px`);
   assert(p.errors.length === 0, p.errors.join(" | "));
@@ -695,11 +955,11 @@ await test("filing reader: a failed read says why and retries in place", async (
   const p = await page();
   let fail = true;
   await p.route(/\/api\/sec\/report\//, (r) => (fail ? r.fulfill(json({ ok: false, error: "upstream" }, 502)) : r.fulfill(json({ ok: true, data: report("business"), fetchedAt: new Date().toISOString() }))));
-  await p.goto(base + "/stock/AAPL/report");
+  await p.goto(base + "/stock/ORCL/report");
   await p.getByRole("button", { name: "Reintentar" }).waitFor();
   fail = false;
   await p.getByRole("button", { name: "Reintentar" }).click();
-  await p.getByText("Apple designs smartphones.").waitFor();
+  await p.getByText("Oracle sells databases and cloud services.").waitFor();
   await p.context().close();
 });
 
@@ -713,11 +973,159 @@ await test("chart: TradingView keeps its full height after its script resizes th
       body: `(()=>{const c=document.currentScript.parentElement;c.style.cssText="height:100%;width:100%";const f=document.createElement("iframe");f.style.cssText="display:block;height:100%;width:100%";c.replaceChildren(f);})();`,
     }),
   );
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
+  await openAdvanced(p);
   await p.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" });
   const h = await p.locator(".tradingview-widget-container iframe").evaluate((f) => f.getBoundingClientRect().height);
   assert(h >= 400, `chart is ${h}px tall`);
   await p.context().close();
+});
+
+// ---- Our price chart ----------------------------------------------------------------------------
+
+/** KO's stored days in demo mode, a notebook with a stop and a target, and a buy 30 days back. */
+async function chartWithPlan(opts = {}) {
+  const p = await page({ lang: "en", user: newUser(), ...opts });
+  const hist = await (await p.context().request.get(`${base}/api/history/KO`)).json();
+  assert(hist.ok && hist.data.source === "DEMO" && hist.data.days.length > 300, `history: ${JSON.stringify(hist).slice(0, 120)}`);
+  const days = hist.data.days;
+  const last = days.at(-1).close;
+  await saveNote(p, "KO", { thesis: "Steady volumes", stop: +(last * 0.9).toFixed(2), target: +(last * 1.12).toFixed(2) });
+  const bought = days.at(-30);
+  const r = await p.context().request.post(`${base}/api/trades`, { data: { symbol: "KO", side: "buy", date: bought.time, shares: 10, price: bought.close } });
+  assert(r.ok(), `trade: ${r.status()}`);
+  return { p, days, bought };
+}
+
+await test("price chart: ours by default, with your levels and trades in the summary, legend and keyboard readout", async () => {
+  const { p, days, bought } = await chartWithPlan();
+  await p.goto(base + "/stock/KO");
+  const sec = p.locator("#price");
+  const chart = sec.getByRole("group", { name: /^KO daily price chart, 1 year\./ });
+  await chart.waitFor();
+  assert((await sec.locator(".tradingview-widget-container").count()) === 0, "TradingView drawn by default");
+  assert((await sec.locator("canvas").count()) > 0, "nothing drawn");
+  const summary = sec.getByTestId("chart-summary");
+  await until(async () => /Stop \S+ is 10(\.0)?% below the last close\. Target \S+ is 12(\.0)?% above the last close\./.test(await summary.innerText()), async () => `summary: ${await summary.innerText()}`);
+  // The legend (the trades come after the prices; ▲ and ▼ mark buys and sells).
+  const legendLines = async () => (await sec.innerText()).split("\n").map((l) => l.replace(/^[▲▼]\s*/, "").trim());
+  for (const item of ["Day up", "Day down", "Volume", "Your levels", "Buy"]) await until(async () => (await legendLines()).includes(item), `legend: ${item}`);
+  assert(/Simulated daily prices \(demo\)/.test(await sec.innerText()), "the source");
+  // The keyboard crosshair: End is the last stored day; 29 days back is the buy, read out loud.
+  const readout = sec.getByTestId("chart-readout");
+  const readDay = () => readout.locator("time").getAttribute("datetime");
+  await chart.focus();
+  await p.keyboard.press("End");
+  assert((await readDay()) === days.at(-1).time, `End: ${await readDay()}`);
+  for (let k = 0; k < 5; k++) await p.keyboard.press("Shift+ArrowLeft");
+  for (let k = 0; k < 4; k++) await p.keyboard.press("ArrowLeft");
+  await until(async () => (await readDay()) === bought.time, async () => `on ${await readDay()}, the buy was ${bought.time}`);
+  assert((await readout.innerText()).includes("Buy 10 at"), `readout: ${await readout.innerText()}`);
+  await until(async () => (await sec.locator("[aria-live=polite]").innerText()).includes("Buy 10 at"), "the day isn't announced");
+  await p.keyboard.press("Home");
+  // Home: the first stored day on or after the same date a year before the last one.
+  const yearAgo = new Date(`${days.at(-1).time}T00:00:00Z`);
+  yearAgo.setUTCMonth(yearAgo.getUTCMonth() - 12);
+  const firstShown = days.find((d) => d.time >= yearAgo.toISOString().slice(0, 10)).time;
+  assert((await readDay()) === firstShown, `Home: ${await readDay()}, expected ${firstShown}`);
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("price chart: period, style and indicators; the indicators are kept on reload; the figures table follows the period", async () => {
+  const { p, days } = await chartWithPlan();
+  await p.goto(base + "/stock/KO");
+  const sec = p.locator("#price");
+  await sec.getByRole("group", { name: /KO daily price chart, 1 year/ }).waitFor();
+  await sec.getByRole("group", { name: "Period" }).getByRole("button", { name: "1 month" }).click();
+  await sec.getByRole("group", { name: /KO daily price chart, 1 month/ }).waitFor();
+  assert(/^1 month: from /.test(await sec.getByTestId("chart-summary").innerText()), "summary period");
+  await sec.getByRole("group", { name: "Style" }).getByRole("button", { name: "Line" }).click();
+  await sec.getByText("Close", { exact: true }).first().waitFor();
+  await sec.getByTestId("price-studies").click();
+  const menu = p.getByRole("dialog", { name: "Indicators on this chart" });
+  await menu.getByRole("checkbox", { name: "SMA 50" }).check();
+  await menu.getByRole("checkbox", { name: "RSI 14" }).check();
+  await axe(p);
+  await p.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+  assert((await sec.getByTestId("price-studies").innerText()).includes("2"), "the menu shows how many are on");
+  await until(async () => /SMA 50 [\d.,]+ · RSI 14 [\d.,]+/.test(await sec.getByTestId("chart-readout").innerText()), async () => `readout: ${await sec.getByTestId("chart-readout").innerText()}`);
+  // The figures: the period's days, newest first.
+  await sec.getByText("Show the daily figures").click();
+  const table = sec.getByRole("region", { name: /KO: daily prices, 1 month, latest first/ });
+  const rows = table.locator("tbody tr");
+  await rows.first().waitFor();
+  const n = await rows.count();
+  assert(n >= 19 && n <= 23, `${n} rows for a month`);
+  assert((await rows.first().locator("time").getAttribute("datetime")) === days.at(-1).time, "newest first");
+  await p.reload();
+  await sec.getByRole("group", { name: /KO daily price chart/ }).waitFor();
+  assert((await sec.getByRole("group", { name: "Style" }).getByRole("button", { name: "Line" }).getAttribute("aria-pressed")) === "true", "style kept");
+  await sec.getByTestId("price-studies").click();
+  assert(await p.getByRole("dialog", { name: "Indicators on this chart" }).getByRole("checkbox", { name: "RSI 14" }).isChecked(), "indicators kept");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("price chart: TradingView one click away and remembered; when it doesn't load, ours comes back and says why", async () => {
+  const p = await page({ lang: "en" });
+  await tvStandIn(p);
+  await p.goto(base + "/stock/KO");
+  const sec = p.locator("#price");
+  await sec.getByRole("group", { name: /KO daily price chart/ }).waitFor();
+  await openAdvanced(p);
+  await sec.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" });
+  await p.reload();
+  await sec.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" });
+  await sec.getByRole("button", { name: "Back to our chart" }).click();
+  await sec.getByRole("group", { name: /KO daily price chart/ }).waitFor();
+  // Blocked (an ad blocker, a company network): the context aborts tradingview.com.
+  await p.unrouteAll({ behavior: "ignoreErrors" });
+  await openAdvanced(p);
+  await sec.getByRole("status").filter({ hasText: "The TradingView chart didn't load (blocked or offline), so this is our chart." }).waitFor();
+  await sec.getByRole("group", { name: /KO daily price chart/ }).waitFor();
+  assert((await p.evaluate(() => localStorage.getItem("iep.chartengine"))) === '"ours"', "a chart that failed is not remembered");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("price chart: a canvas chart window draws ours and switches to TradingView and back", async () => {
+  const p = await page({ lang: "en" });
+  await tvStandIn(p);
+  await p.goto(base + "/");
+  await p.evaluate(() => localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-ours", name: "Ours", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "chart", x: 0, y: 0, w: 720, h: 520, z: 1, symbol: "KO", link: 1, interval: "D" }] }])));
+  await p.goto(base + "/canvas?c=c-ours");
+  const chart = p.getByRole("group", { name: /KO daily price chart, 1 year/ });
+  await chart.waitFor();
+  const box = await chart.boundingBox();
+  assert(box && box.height >= 200, `chart is ${box?.height}px tall`);
+  assert((await p.getByTestId("studies-menu").count()) === 0, "TradingView's indicator menu without a TradingView window");
+  await p.getByRole("button", { name: "Advanced chart (TradingView)" }).click();
+  await p.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" });
+  await p.getByTestId("studies-menu").waitFor();
+  await p.reload();
+  await p.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" }); // kept with the window
+  await p.getByRole("button", { name: "Back to our chart" }).click();
+  await chart.waitFor();
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("price chart: phones from 320 px, without sideways scroll; touch targets of 44 px", async () => {
+  for (const width of [320, 390]) {
+    const p = await page({ width, height: 800, touch: true, lang: "es" });
+    await p.goto(base + "/stock/KO");
+    const sec = p.locator("#price");
+    await sec.getByRole("group", { name: /^Gráfico de precios diarios de KO/ }).waitFor();
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert(wide <= 0, `${width} px: ${wide} px of sideways scroll`);
+    const small = await sec.locator("button").evaluateAll((bs) => bs.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 44).map((b) => `${b.textContent?.trim()} ${Math.round(b.getBoundingClientRect().height)}px`));
+    assert(small.length === 0, `${width} px, small targets: ${small.join(", ")}`);
+    await p.context().close();
+  }
 });
 
 // ---- Account sync -------------------------------------------------------------------------------
@@ -731,7 +1139,7 @@ async function syncedPage(opts) {
 
 await test("account sync: a followed list saved on one device appears on another, and edits travel both ways", async () => {
   // Device A: has stocks from before sync existed; its first sync uploads them.
-  const a = await syncedPage({ watchlist: ["ZION", "AAPL"] });
+  const a = await syncedPage({ watchlist: ["ZION", "ORCL"] });
   await a.goto(base + "/");
   await a.locator("[data-sync=synced]").waitFor();
   // Device B: a fresh browser with its own list: it gets A's stocks and keeps its own.
@@ -756,11 +1164,11 @@ await test("account sync: a followed list saved on one device appears on another
 });
 
 await test("account sync: when the account can't be reached, edits stay in this browser and it says so", async () => {
-  const p = await page({ watchlist: ["AAPL"] });
+  const p = await page({ watchlist: ["ORCL"] });
   await p.route(/\/api\/prefs/, (r) => r.fulfill(json({ ok: false, error: "upstream" }, 502)));
   await p.goto(base + "/");
   await p.getByText("No pudimos guardar en tu cuenta. Se guarda en este navegador y lo reintentamos.").waitFor();
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.getByRole("button", { name: "Siguiendo" }).click();
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("iep.watchlist")));
   assert(Array.isArray(saved) && saved.length === 0, `kept locally: ${JSON.stringify(saved)}`);
@@ -772,18 +1180,29 @@ await test("account sync: when the account can't be reached, edits stay in this 
 /** A company's SEC series for tests: steady growth, a seed per symbol so peers differ. */
 
 await test("next earnings: a listed date with estimates, an SEC estimate labelled as such, nothing when unknown", async () => {
+  // A company in the demo's SEC sample: the server reads its date with the page, so the line is
+  // in the first paint and the browser doesn't ask.
+  const html = await (await fetch(base + "/stock/ORCL")).text();
+  assert(/data-earnings="(listed|estimated)"/.test(html), "ORCL's earnings line is in the server's HTML");
   const p = await page();
-  let answer = { ok: true, data: { symbol: "AAPL", next: { kind: "listed", date: "2099-02-04", epsEstimate: 2.9, revenueEstimate: 156e9 }, fmpIssue: null }, fetchedAt: new Date().toISOString() };
+  const asked = [];
+  p.on("request", (r) => /\/api\/earnings\//.test(r.url()) && asked.push(r.url()));
+  await p.goto(base + "/stock/ORCL");
+  await p.locator("[data-earnings]").waitFor();
+  await p.waitForTimeout(500);
+  assert(asked.length === 0, `the browser asked for a date the page already had: ${asked.join(", ")}`);
+  // Companies outside the sample: the server has no answer, so the browser asks (stubbed here).
+  let answer = { ok: true, data: { symbol: "PEP", next: { kind: "listed", date: "2099-02-04", epsEstimate: 2.9, revenueEstimate: 156e9 }, fmpIssue: null }, fetchedAt: new Date().toISOString() };
   await p.route(/\/api\/earnings\//, (r) => r.fulfill(json(answer)));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/PEP");
   await p.locator("[data-earnings=listed]").getByText("Próximos resultados: 4 feb 2099", { exact: false }).waitFor();
   await p.getByText("BPA esperado por los analistas: $2.90", { exact: false }).waitFor();
-  answer = { ok: true, data: { symbol: "MSFT", next: { kind: "estimated", date: "2099-01-28", basedOn: "2098-01-29" }, fmpIssue: "rate_limited" }, fetchedAt: new Date().toISOString() };
-  await p.goto(base + "/stock/MSFT");
+  answer = { ok: true, data: { symbol: "AMZN", next: { kind: "estimated", date: "2099-01-28", basedOn: "2098-01-29" }, fmpIssue: "rate_limited" }, fetchedAt: new Date().toISOString() };
+  await p.goto(base + "/stock/AMZN");
   await p.locator("[data-earnings=estimated]").getByText("hacia el", { exact: false }).waitFor();
   await p.getByText("Estimado a partir de los resultados", { exact: false }).waitFor();
-  answer = { ok: true, data: { symbol: "KO", next: { kind: "unknown" }, fmpIssue: "not_found" }, fetchedAt: new Date().toISOString() };
-  await p.goto(base + "/stock/KO");
+  answer = { ok: true, data: { symbol: "TSLA", next: { kind: "unknown" }, fmpIssue: "not_found" }, fetchedAt: new Date().toISOString() };
+  await p.goto(base + "/stock/TSLA");
   await p.getByRole("heading", { level: 1 }).waitFor();
   await p.waitForTimeout(500);
   assert((await p.locator("[data-earnings]").count()) === 0, "unknown date shown");
@@ -812,7 +1231,7 @@ await test("methodology: reachable from the footer, contents link to sections, i
 
 await test("stock: tabs are history entries; keyboard Home/End; old tab links land on the new place", async () => {
   const p = await page();
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   assert((await p.getByRole("tab").count()) === 5, "five tabs");
   await p.getByRole("tab", { name: "Finanzas", exact: true }).click();
   await p.waitForURL(/tab=business/);
@@ -833,10 +1252,10 @@ await test("stock: tabs are history entries; keyboard Home/End; old tab links la
   await p.waitForURL((u) => !u.search.includes("tab="));
   await p.waitForFunction(() => document.getElementById("tab-overview")?.getAttribute("aria-selected") === "true");
   // Links from before the merge land on the new place, without an extra history entry.
-  await p.goto(base + "/stock/AAPL?tab=news");
+  await p.goto(base + "/stock/ORCL?tab=news");
   await p.waitForURL(/tab=filings&view=news/);
   assert((await p.getByRole("tab", { name: "Informes" }).getAttribute("aria-selected")) === "true", "old news link");
-  await p.goto(base + "/stock/AAPL?tab=chart");
+  await p.goto(base + "/stock/ORCL?tab=chart");
   await p.waitForURL((u) => !u.search.includes("tab="));
   await p.context().close();
 });
@@ -879,7 +1298,7 @@ function financialsPayload() {
     ok: true,
     fetchedAt: new Date().toISOString(),
     data: {
-      symbol: "AAPL", cik: 320193, entityName: "Apple Inc.", fetchedAt: new Date().toISOString(), annual,
+      symbol: "ORCL", cik: 1341439, entityName: "Oracle Corporation", fetchedAt: new Date().toISOString(), annual,
       quarterly: { periods: [], lines: {} },
       shares: { points: [], splits: [{ after: "2022-07-01", before: "2022-10-01", ratio: 4 }], reliableFrom: null },
     },
@@ -890,7 +1309,7 @@ await test("financials: highlights in words, statements in one unit, three readi
   const p = await page();
   await p.route(/\/api\/sec\/financials\//, (r) => r.fulfill(json(financialsPayload())));
   // The overview shows the first three findings and opens the full view.
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   const card = p.locator("#highlights-card");
   await card.getByText(/^Los ingresos crecieron un 10% al año/).waitFor();
   assert((await card.locator("li").count()) === 3, "three findings on the overview");
@@ -922,7 +1341,7 @@ await test("financials: highlights in words, statements in one unit, three readi
   const phone = await page({ width: 360, height: 780, touch: true });
   await phone.route(/\/api\/sec\/financials\//, (r) => r.fulfill(json(financialsPayload())));
   for (const view of ["highlights", "income"]) {
-    await phone.goto(base + `/stock/AAPL?tab=business&view=${view}`);
+    await phone.goto(base + `/stock/ORCL?tab=business&view=${view}`);
     await phone.getByText(view === "income" ? "Cifras en miles de millones de dólares; negativos entre paréntesis." : /^Los ingresos crecieron/).waitFor();
     const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert(over <= 0, `${view}: page overflows by ${over}px`);
@@ -933,7 +1352,7 @@ await test("financials: highlights in words, statements in one unit, three readi
 
 await test("overview: Lo esencial says why when no source can answer", async () => {
   const p = await page();
-  await p.goto(base + "/stock/AAPL"); // demo: no SEC database
+  await p.goto(base + "/stock/ORCL"); // demo: no SEC database
   await p.locator("#highlights-card").getByText("La fuente de datos no está configurada.").waitFor();
   await p.context().close();
 });
@@ -944,11 +1363,11 @@ await test("data tabs: an expired beta session asks to sign in again and comes b
   const p = await page();
   // The gate answers 401 without our envelope; before, most tabs showed an empty message.
   await p.route(/\/api\/sec\/(quality|ratios)\//, (r) => r.fulfill(json({ error: "beta_required" }, 401)));
-  await p.goto(base + "/stock/AAPL?tab=business");
+  await p.goto(base + "/stock/ORCL?tab=business");
   await p.getByText("Tu acceso a la beta caducó. Vuelve a entrar para ver esta sección.").first().waitFor();
   const link = p.getByRole("link", { name: "Volver a entrar a la beta" }).first();
   const href = await link.getAttribute("href");
-  assert(href === "/beta?next=%2Fstock%2FAAPL%3Ftab%3Dbusiness", `href ${href}`);
+  assert(href === "/beta?next=%2Fstock%2FORCL%3Ftab%3Dbusiness", `href ${href}`);
   assert(!(await p.getByText("rechazó nuestra credencial").count()), "blamed the data provider");
   await axe(p);
   await p.context().close();
@@ -960,7 +1379,7 @@ await test("data tabs: a failed read offers a retry that asks again in place", a
   await p.route(/\/api\/sec\/insiders\//, (r) =>
     ++calls === 1 ? r.fulfill({ status: 502, contentType: "text/html", body: "<html>bad gateway</html>" }) : r.fulfill(json({ ok: false, error: "not_configured" }, 503)),
   );
-  await p.goto(base + "/stock/AAPL?tab=filings&view=insiders");
+  await p.goto(base + "/stock/ORCL?tab=filings&view=insiders");
   await p.getByText("El proveedor de datos no responde. Inténtalo de nuevo más tarde.").waitFor();
   await p.getByRole("button", { name: "Reintentar" }).click();
   await p.getByText("La fuente de datos no está configurada.").waitFor();
@@ -1133,39 +1552,45 @@ await test("guided plan: reasons from the data, suggested levels with their reas
 });
 
 await test("phone alerts: turn on (saved with the language), send a test, turn off; a blocked browser and an iPhone outside the app are told what to do", async () => {
-  const p = await page({ lang: "en" });
+  const user = newUser();
+  const p = await page({ lang: "en", user });
   // Headless Chromium has no push service: the browser's push and permission APIs are stood in for.
   await p.addInitScript(() => {
     let perm = sessionStorage.getItem("perm") || "default";
     Object.defineProperty(Notification, "permission", { get: () => perm, configurable: true });
-    Notification.requestPermission = async () => (perm = window.__nextPermission || "granted");
-    let current = null;
+    Notification.requestPermission = async () => {
+      perm = window.__nextPermission || "granted";
+      sessionStorage.setItem("perm", perm); // a granted permission outlives a reload
+      return perm;
+    };
+    // The subscription outlives a reload (sessionStorage), as a real one would.
+    const make = (key) => ({
+      endpoint: "https://push.example.com/send/e2e",
+      options: { applicationServerKey: key },
+      toJSON() {
+        return { endpoint: this.endpoint, expirationTime: null, keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } };
+      },
+      async unsubscribe() {
+        current = null;
+        sessionStorage.removeItem("sub");
+        return true;
+      },
+    });
+    let current = sessionStorage.getItem("sub") ? make(null) : null;
     PushManager.prototype.subscribe = async function (o) {
-      current = {
-        endpoint: "https://push.example.com/send/e2e",
-        options: { applicationServerKey: new Uint8Array(o.applicationServerKey).buffer },
-        toJSON() {
-          return { endpoint: this.endpoint, expirationTime: null, keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } };
-        },
-        async unsubscribe() {
-          current = null;
-          return true;
-        },
-      };
+      current = make(new Uint8Array(o.applicationServerKey).buffer);
+      sessionStorage.setItem("sub", "1");
       return current;
     };
     PushManager.prototype.getSubscription = async () => current;
   });
   await p.route("**/api/push/test", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, fetchedAt: new Date().toISOString(), data: { devices: 1, sent: 1 } }) }));
   // The channels show on the hub only once something is watched (a thesis with a fair value here).
-  let notes = [];
-  await p.route(/\/api\/research$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: notes })));
-  await p.route(/\/api\/trades$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: [] }))); // the demo store outlives a run
   await p.goto(base + "/research");
   await p.getByRole("heading", { level: 1, name: "My research" }).waitFor();
   await p.getByRole("heading", { name: "How it works" }).waitFor();
   assert((await p.getByTestId("push-settings").count()) === 0, "alert channels offered with nothing watched");
-  notes = [{ symbol: "KO", thesis: "Pricing power.", bull: "", bear: "", fairValue: 80, entry: null, stop: null, target: null, direction: "up", reviewBy: null, checks: [], opened: null, closed: null, log: [], updatedAt: "2026-11-20T00:00:00Z" }];
+  await saveNote(p, "KO", { thesis: "Pricing power.", fairValue: 80 });
   await p.reload();
   const box = p.getByTestId("push-settings");
   const saved = p.waitForRequest((r) => r.url().endsWith("/api/push") && r.method() === "POST");
@@ -1177,9 +1602,26 @@ await test("phone alerts: turn on (saved with the language), send a test, turn o
   await box.getByRole("button", { name: "Send a test alert" }).click();
   await box.getByText(/Sent: it should arrive/).waitFor();
   await axe(p);
+  // Next visit: one line, its place kept from the first paint (the server knows alerts were on); the settings open in a sheet.
+  await p.reload();
+  const short = p.getByTestId("push-short");
+  await short.getByText("Alerts are on for this device.").waitFor();
+  assert((await p.getByRole("heading", { name: "Where we alert you" }).count()) === 0, "the setup panel is still on the page");
+  assert(/data-testid="push-short"/.test(await (await p.context().request.get(base + "/")).text()), "the server didn't reserve the line");
+  await short.getByRole("button", { name: "Alert settings" }).click();
+  const sheet = p.getByRole("dialog", { name: "Where we alert you" });
+  await sheet.getByText("On for this device.").waitFor();
+  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished))); // audited once it has slid in
+  await axe(p);
+  await sheet.getByRole("button", { name: "Close alert settings" }).click();
+  await sheet.waitFor({ state: "detached" });
+  await short.getByRole("button", { name: "Alert settings" }).click();
   const removed = p.waitForRequest((r) => r.url().endsWith("/api/push") && r.method() === "DELETE");
-  await box.getByRole("button", { name: "Turn off on this device" }).click();
+  await sheet.getByRole("button", { name: "Turn off on this device" }).click();
   assert((await removed).postDataJSON().endpoint === "https://push.example.com/send/e2e", "wrong endpoint removed");
+  await sheet.getByRole("button", { name: "Turn on alerts on this device" }).waitFor(); // the sheet stays while it's open
+  await sheet.getByRole("button", { name: "Close alert settings" }).click();
+  await box.getByRole("button", { name: "Turn on alerts on this device" }).waitFor(); // then the setup panel is back
   // Blocked in the browser (refused at the prompt, or earlier): says how to allow it.
   await p.evaluate(() => sessionStorage.setItem("perm", "denied"));
   await p.reload();
@@ -1189,12 +1631,11 @@ await test("phone alerts: turn on (saved with the language), send a test, turn o
   await p.context().close();
 
   // An iPhone in Safari (not added to the home screen) has no push: the page says how to get it.
-  const ios = await page({ lang: "en", width: 390, height: 844, touch: true });
+  const ios = await page({ lang: "en", width: 390, height: 844, touch: true, user });
   await ios.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
     delete window.PushManager;
   });
-  await ios.route(/\/api\/research$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "x", data: notes })));
   await ios.goto(base + "/research");
   await ios.getByTestId("push-settings").getByText(/Add to Home Screen/).waitFor();
   await ios.context().close();
@@ -1270,7 +1711,9 @@ await test("holdings on the hub: each held stock is a row, a split restated, a r
   await list.getByTestId("holding-OLDCO").getByText("Now trades as NEWCO.").waitFor();
   await list.getByTestId("holding-KO").getByText(/No exit set/).waitFor();
   await list.getByTestId("company-KO").getByText("No thesis yet").waitFor();
-  await p.getByTestId("holdings-total").getByText(/You hold 4 positions worth/).waitFor();
+  // The summary over all four (the demo still prices the delisted one), with the split's shares.
+  await p.getByTestId("portfolio").getByTestId("portfolio-result").waitFor();
+  assert((await p.getByTestId("portfolio").getByTestId("allocation").locator("li").count()) === 4, "four slices");
   assert((await p.getByText("To log what you own of a stock", { exact: false }).count()) === 0, "the how-to shows only with no holdings");
   await axe(p);
   // The renamed ticker: its row opens the research tab, where one tap moves the notebook, alerts and trades.
@@ -1284,6 +1727,71 @@ await test("holdings on the hub: each held stock is a row, a split restated, a r
   await p.context().close();
 });
 
+await test("portfolio summary on the hub: value, the day's move, the result since the first trade and the same money in SPY and QQQ, worked out again here from the same prices; allocation by position and by SEC industry, with its table; phones from 320 px", async () => {
+  const p = await page({ lang: "en", watchlist: [], user: "portfolio-summary", secSample: true });
+  await p.goto(base + "/");
+  await p.evaluate(async () => {
+    const all = await (await fetch("/api/trades")).json();
+    for (const t of [...all.data].reverse()) await fetch(`/api/trades/${t.id}`, { method: "DELETE" });
+  });
+  await p.reload();
+  await p.getByRole("heading", { name: "Your companies" }).waitFor();
+  // No holdings: no summary, the companies list as before.
+  assert((await p.getByTestId("portfolio").count()) === 0, "no summary without holdings");
+  const trades = [
+    { symbol: "KO", side: "buy", date: "2025-03-03", shares: 40, price: 62, fees: 1 },
+    { symbol: "MSFT", side: "buy", date: "2025-04-07", shares: 6, price: 380, fees: 1 },
+    { symbol: "JPM", side: "buy", date: "2025-06-02", shares: 8, price: 250, fees: 1 },
+    { symbol: "KO", side: "sell", date: "2025-09-15", shares: 10, price: 68, fees: 1 },
+  ];
+  await p.evaluate(async (list) => {
+    for (const t of list) await fetch("/api/trades", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(t) });
+  }, trades);
+  await p.reload();
+  const box = p.getByTestId("portfolio");
+  await box.getByTestId("bench-QQQ").waitFor();
+  // The same prices the page reads, and the funds' daily closes.
+  const data = await p.evaluate(async () => {
+    const q = await (await fetch("/api/quotes?symbols=KO,MSFT,JPM,SPY,QQQ")).json();
+    const h = async (s) => (await (await fetch(`/api/history/${s}`)).json()).data.days;
+    return { quotes: Object.fromEntries(q.quotes.map((x) => [x.symbol, x])), SPY: await h("SPY"), QQQ: await h("QQQ") };
+  });
+  const usd = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}US$ ${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const held = { KO: 30, MSFT: 6, JPM: 8 };
+  const value = Object.entries(held).reduce((s, [k, n]) => s + n * data.quotes[k].price, 0);
+  const invested = 40 * 62 + 1 + 6 * 380 + 1 + 8 * 250 + 1;
+  const withdrawn = 10 * 68 - 1;
+  assert((await box.getByTestId("portfolio-value").innerText()) === usd(value).replace("+", ""), `value ${await box.getByTestId("portfolio-value").innerText()} vs ${usd(value)}`);
+  assert((await box.getByTestId("portfolio-result").innerText()) === usd(value + withdrawn - invested), `result ${await box.getByTestId("portfolio-result").innerText()} vs ${usd(value + withdrawn - invested)}`);
+  // Same money: each trade's dollars in or out of the fund at that day's close (or the last before it).
+  for (const b of ["SPY", "QQQ"]) {
+    const close = (d) => data[b].filter((c) => c.time <= d).at(-1).close;
+    let units = 0;
+    for (const t of trades) units += (t.side === "buy" ? t.shares * t.price + t.fees : -(t.shares * t.price - t.fees)) / close(t.date);
+    const expected = units * data.quotes[b].price + withdrawn - invested;
+    const shown = await box.getByTestId(`bench-${b}`).innerText();
+    assert(shown === usd(expected), `${b}: ${shown} vs ${usd(expected)}`);
+  }
+  await box.getByText(/^Prices from simulated data \(demo\); SPY and QQQ at their daily closes on the days you traded;/).waitFor();
+  // Allocation: by position, the largest named; by industry from the SEC sample.
+  const top = Object.entries(held).map(([k, n]) => [k, n * data.quotes[k].price]).sort((a, b) => b[1] - a[1])[0];
+  await box.getByTestId("largest").getByText(new RegExp(`^Largest position: ${top[0]}, `)).waitFor();
+  assert((await box.getByTestId("allocation").locator("li").count()) === 3, "three slices");
+  await box.getByRole("button", { name: "Industry", exact: true }).click();
+  await box.getByTestId("allocation").getByText("Beverages").waitFor();
+  await box.getByTestId("allocation").getByText("Services-Prepackaged Software").waitFor();
+  await box.getByText("Show the data as a table").click();
+  await box.getByRole("region", { name: "Allocation" }).getByRole("rowheader", { name: "National Commercial Banks" }).waitFor();
+  await axe(p);
+  // Phones: nothing wider than the screen.
+  await p.setViewportSize({ width: 320, height: 800 });
+  await p.waitForTimeout(300);
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `scrolls sideways by ${over}px at 320`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("trading canvas: a template, linked windows, notes and a plan written on the canvas land in the company's notebook, a window moved by keyboard and by drag, close and undo, maximize, saved across reloads; a sheet on phones", async () => {
   const p = await page({ lang: "en" });
   await p.route(/\/api\/search\?q=/, (r) => {
@@ -1293,8 +1801,11 @@ await test("trading canvas: a template, linked windows, notes and a plan written
   await p.goto(base + "/canvas");
   await p.getByRole("heading", { level: 1, name: "Trading Canvas" }).waitFor();
   await axe(p);
-  // Start: the company and a template.
+  // Start: the company and a template. There's no default company: nothing to create until one is picked.
   const start = p.getByRole("main");
+  await p.getByTestId("start-symbol").getByText("None yet").waitFor();
+  await p.getByText("Choose a company first.").waitFor();
+  assert(await p.getByRole("button", { name: "Create canvas" }).isDisabled(), "a template canvas was offered without a company");
   await searchInside(start, "MSFT");
   await p.getByTestId("start-symbol").getByText("MSFT").waitFor();
   await p.getByRole("radio", { name: /Technical desk/ }).click();
@@ -1373,9 +1884,10 @@ await test("trading canvas: a template, linked windows, notes and a plan written
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 
-  // On a phone the add menu is a sheet and nothing scrolls sideways.
-  const m = await page({ lang: "en", width: 390, height: 844, touch: true });
+  // On a phone the add menu is a sheet and nothing scrolls sideways. The first company you follow is the default.
+  const m = await page({ lang: "en", width: 390, height: 844, touch: true, watchlist: ["KO"] });
   await m.goto(base + "/canvas");
+  await m.getByTestId("start-symbol").getByText("KO").waitFor();
   await m.getByRole("button", { name: "Create canvas" }).click();
   await m.waitForURL(/\/canvas\?c=c-/);
   await m.getByRole("button", { name: "Add window" }).tap();
@@ -1418,6 +1930,34 @@ await test("stats: the admin funnel counts first-party events (here, the demo's 
   await p.context().close();
 });
 
+await test("error tracking: an uncaught error in the browser reaches /stats as its route's pattern with the ticker and amounts taken out; the endpoint refuses other sites and junk; provider failures have their own table", async () => {
+  const p = await page({ lang: "en" });
+  await p.goto(base + "/stock/MSFT");
+  await p.getByRole("tab", { name: "Overview" }).waitFor();
+  const stamp = Date.now().toString(36).replace(/\d/g, "");
+  const sent = p.waitForResponse((r) => r.url().endsWith("/api/errors") && r.request().method() === "POST");
+  await p.evaluate((word) => setTimeout(() => { throw new TypeError(`Boom ${word} for MSFT at $430.25 from "Microsoft" via https://example.com/x?symbol=MSFT`); }), stamp);
+  const body = (await sent).request().postData();
+  assert(!/MSFT|430|Microsoft|example\.com/.test(body), `the report carried data: ${body}`);
+  assert(JSON.parse(body).route === "/stock/[symbol]", body);
+  // The endpoint takes reports from this site only, and only in the expected shape.
+  const post = (data, headers = {}) => p.context().request.post(base + "/api/errors", { data, headers });
+  assert((await post({ kind: "error", route: "/", message: "x" }, { origin: "https://elsewhere.example" })).status() === 403, "another site's report was taken");
+  assert((await post({ kind: "request", route: "/", message: "x" })).status() === 400, "a browser claimed a server error");
+  assert((await post({ nonsense: true })).status() === 400, "junk was taken");
+  await p.goto(base + "/stats");
+  const box = p.locator("#errors");
+  await box.getByRole("heading", { name: "Errors today" }).waitFor();
+  const row = box.getByTestId("error-row").filter({ hasText: `Boom ${stamp} for <symbol> at <n> from <text> via <url>` });
+  await row.waitFor();
+  await row.getByText("/stock/[symbol]").waitFor();
+  await row.getByText("TypeError:", { exact: false }).waitFor();
+  // The demo calls no provider: the table says so rather than showing nothing.
+  await box.getByText("No failed provider requests today.").waitFor();
+  await axe(p);
+  await p.context().close();
+});
+
 await test("research notebook: an edit from an outdated tab is refused, not silently overwritten", async () => {
   const a = await page({ lang: "en" });
   const b = await a.context().newPage();
@@ -1445,7 +1985,7 @@ await test("live thesis: a stop and a condition raise alerts in the tab, on the 
   await p.reload();
   await p.getByRole("heading", { name: "Your plan and alerts" }).waitFor();
   assert((await p.locator("#thesis-status").count()) === 0, "an empty status box is shown before there's anything to watch");
-  await p.getByLabel("Stop").fill("250"); // the demo price is $240: the stop is already hit
+  await p.getByLabel("Stop", { exact: true }).fill("250"); // the demo price is $240: the stop is already hit
   // Before saving, the plan says what each level will do, and warns about a stop above the price.
   const preview = p.getByTestId("plan-preview");
   await preview.getByText(/Your stop is above the price: if you expect a rise, it counts as hit right away/).waitFor();
@@ -1511,9 +2051,71 @@ await test("live thesis: a stop and a condition raise alerts in the tab, on the 
   await p.context().close();
 });
 
+await test("health checks: Piotroski, Altman and Beneish from the 10-Ks, each part by year, and no made-up prices in the demo", async () => {
+  const p = await page({ lang: "en", secSample: true, width: 390, height: 844, touch: true });
+  const sec = p.locator("section[aria-labelledby=hl-scores]");
+  await p.goto(base + "/stock/NVDA?tab=business&view=highlights");
+  await sec.getByRole("heading", { name: "Health checks" }).waitFor();
+  await sec.getByText(/^\d of 9$/).waitFor();
+  // NVDA is a manufacturer: the original Z needs market prices, and the demo's are simulated.
+  await sec.getByText("The original Z needs real market prices. Demo prices are simulated, so it isn't calculated in the demo.").first().waitFor();
+  // Fast sales growth lifts the M-score past the line, and the page says that's what did it.
+  await sec.getByText(/^Above −1\.78: like the companies caught in the study$/).waitFor();
+  await sec.getByText("What lifts it most: Sales growth (SGI).").waitFor();
+  // Every part by year, each year linked to its 10-K.
+  await sec.getByText("Beneish M-score · Parts by year").click();
+  const table = sec.getByRole("region", { name: "Beneish M-score: parts by fiscal year" });
+  await table.waitFor();
+  const link = table.getByRole("link", { name: /^FY\d{4}: the 10-K on SEC\.gov$/ }).last();
+  const href = await link.getAttribute("href");
+  assert(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/1045810\/\d+\/[\d-]+-index\.htm$/.test(href), `10-K link ${href}`);
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll at 390 px");
+  await axe(p);
+  // ORCL isn't a manufacturer (Z″, no prices) and reports no gross profit: those scores say so.
+  await p.goto(base + "/stock/ORCL?tab=business&view=highlights");
+  await sec.getByText("Altman Z″-score", { exact: true }).waitFor();
+  await sec.getByText(/^\d+\.\d\d$/).first().waitFor();
+  await sec.getByText("Can't compute without gross profit.").first().waitFor();
+  // A bank gets none of them, and is told why.
+  await p.goto(base + "/stock/JPM?tab=business&view=highlights");
+  await sec.getByText(/These scores don't fit banks and insurers/).waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("live thesis: a business figure from the latest report breaks the line you set, with the filing linked", async () => {
+  const p = await page({ lang: "en", user: newUser(), secSample: true });
+  await p.goto(base + "/stock/ORCL?tab=research");
+  await p.getByRole("heading", { name: "More alerts" }).waitFor();
+  await p.getByRole("button", { name: "Add condition" }).click();
+  await p.getByLabel("Tell me if…").selectOption("kpi");
+  await p.getByLabel("Figure").selectOption("fcfMargin");
+  assert((await p.getByLabel("Must stay").inputValue()) === "above", "free cash flow margin defaults to staying above");
+  // The figure as the latest report has it, so the line is set against the real value.
+  const now = p.getByText(/^Now: −\d+(?:\.\d)?% in the 12 months to Q\d FY\d{4}/);
+  await now.waitFor();
+  await p.getByLabel("Line").fill("0");
+  // Already under the line: the form says so before saving.
+  await p.getByText(/^Free cash flow margin: −\d+(?:\.\d)?% in the 12 months to .*, under the 0% your thesis needs$/).waitFor();
+  await p.getByRole("button", { name: "Add condition" }).last().click();
+  await p.getByText("Free cash flow margin stays above 0%").waitFor();
+  await p.getByRole("button", { name: "Save" }).click();
+  const status = p.locator("#thesis-status");
+  await status.getByText("At risk").waitFor();
+  await status.getByText(/^Free cash flow margin: −\d+(?:\.\d)?% in the 12 months to Q\d FY\d{4}, under the 0% your thesis needs · 10-Q filed /).waitFor();
+  const link = status.getByRole("link", { name: "Open on SEC.gov" });
+  assert(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/1341439\/\d+\/[\d-]+-index\.htm$/.test(await link.getAttribute("href")), `filing link ${await link.getAttribute("href")}`);
+  await axe(p);
+  // The home page lists it among the theses.
+  await p.goto(base + "/");
+  await p.locator("#theses").getByText(/Free cash flow margin: −\d+(?:\.\d)?%/).waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
 await test("live thesis: when the check fails, the home page says so and offers a retry", async () => {
-  const p = await page({ lang: "en", watchlist: ["JPM"] });
-  await p.route(/\/api\/research$/, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-20T15:00:00Z", data: [{ symbol: "JPM", thesis: "", bull: "", bear: "", fairValue: null, entry: null, stop: 1, target: null, direction: "up", reviewBy: null, checks: [], opened: null, closed: null, log: [], updatedAt: "2026-11-20T10:00:00Z" }] })));
+  const p = await page({ lang: "en", watchlist: ["JPM"], user: newUser() });
+  await saveNote(p, "JPM", { stop: 1 });
   await p.route(/\/api\/theses$/, (r) => r.fulfill(json({ ok: false, error: "upstream" }, 502)));
   await p.goto(base + "/");
   await p.locator("#theses").getByRole("button", { name: /Try again|Retry/ }).waitFor();
@@ -1525,16 +2127,16 @@ await test("live thesis: when the check fails, the home page says so and offers 
 // ---- AI explanation (its endpoint answered with fixtures: no Claude calls in tests) ------------
 
 const explainFacts = [
-  { id: "F1", label: "Revenue · Q4 FY2026", value: "$102.5B (+8% vs Q4 FY2025)", source: "10-K filed on 2026-10-31", href: "https://www.sec.gov/Archives/edgar/data/320193/000032019326000105/" },
+  { id: "F1", label: "Revenue · Q4 FY2026", value: "$102.5B (+8% vs Q4 FY2025)", source: "10-K filed on 2026-10-31", href: "https://www.sec.gov/Archives/edgar/data/1341439/000134143926000105/" },
   { id: "F2", label: "Quality tests (Buffett) passed", value: "9 of 10 (good)", source: "10-K FY2025" },
   { id: "F3", label: "Today's multiple against its 5-year average", value: "34.2x / 27.1x (weak)", source: "price from Financial Modeling Prep and SEC figures" },
 ];
-const explainBase = { symbol: "AAPL", lang: "en", facts: explainFacts, explanation: null, generatedAt: null, model: null, canGenerate: true };
+const explainBase = { symbol: "ORCL", lang: "en", facts: explainFacts, explanation: null, generatedAt: null, model: null, canGenerate: true };
 
 await test("AI explanation: written on request, every sentence links to the facts it cites; off and empty states are plain", async () => {
   const p = await page({ lang: "en" });
   let posts = 0;
-  await p.route(/\/api\/explain\/AAPL/, (r) => {
+  await p.route(/\/api\/explain\/ORCL/, (r) => {
     if (r.request().method() === "POST") {
       posts++;
       return r.fulfill(json({ ok: true, fetchedAt: "2026-11-20T15:00:00Z", data: { ...explainBase, generatedAt: "2026-11-20T15:00:00Z", model: "claude-opus-5-5", explanation: {
@@ -1545,7 +2147,7 @@ await test("AI explanation: written on request, every sentence links to the fact
     }
     r.fulfill(json({ ok: true, fetchedAt: "2026-11-20T15:00:00Z", data: explainBase }));
   });
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   const panel = p.locator("#explain");
   await panel.getByText("There's no explanation yet for the latest figures.").waitFor();
   await panel.getByRole("button", { name: "Write the explanation" }).click();
@@ -1564,9 +2166,9 @@ await test("AI explanation: written on request, every sentence links to the fact
 
   // Not turned on here: no panel at all, rather than one that says it's off.
   const off = await page({ lang: "es" });
-  await off.route(/\/api\/explain\/AAPL/, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-20T15:00:00Z", data: { ...explainBase, lang: "es", canGenerate: false, why: "not_configured" } })));
-  const asked = off.waitForResponse((r) => /\/api\/explain\/AAPL/.test(r.url()));
-  await off.goto(base + "/stock/AAPL");
+  await off.route(/\/api\/explain\/ORCL/, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-20T15:00:00Z", data: { ...explainBase, lang: "es", canGenerate: false, why: "not_configured" } })));
+  const asked = off.waitForResponse((r) => /\/api\/explain\/ORCL/.test(r.url()));
+  await off.goto(base + "/stock/ORCL");
   await asked;
   await off.getByRole("heading", { name: "Último trimestre" }).waitFor();
   assert((await off.locator("#explain").count()) === 0, "panel shown while the feature is off");
@@ -1574,8 +2176,8 @@ await test("AI explanation: written on request, every sentence links to the fact
 
   // Too many requests: the writing fails plainly and can be tried later.
   const busy = await page({ lang: "en" });
-  await busy.route(/\/api\/explain\/AAPL/, (r) => (r.request().method() === "POST" ? r.fulfill(json({ ok: false, error: "rate_limited" }, 429)) : r.fulfill(json({ ok: true, fetchedAt: "x", data: explainBase }))));
-  await busy.goto(base + "/stock/AAPL");
+  await busy.route(/\/api\/explain\/ORCL/, (r) => (r.request().method() === "POST" ? r.fulfill(json({ ok: false, error: "rate_limited" }, 429)) : r.fulfill(json({ ok: true, fetchedAt: "x", data: explainBase }))));
+  await busy.goto(base + "/stock/ORCL");
   await busy.locator("#explain").getByRole("button", { name: "Write the explanation" }).click();
   await busy.locator("#explain").getByText(/You asked for several explanations in a row/).waitFor();
   await busy.context().close();
@@ -1647,21 +2249,21 @@ await test("screener: on a phone the results scroll inside their box, never the 
 await test("quarter in review: the latest quarter against a year ago and the quarter before, with its reports", async () => {
   const p = await page({ lang: "en" });
   const row = (key, now, yearAgo, prior, vsYearAgo, vsPrior) => ({ key, now, yearAgo, prior, vsYearAgo, vsPrior });
-  await p.route(/\/api\/sec\/quarter\//, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-08T07:00:00Z", data: { symbol: "AAPL", cik: 320193, review: {
+  await p.route(/\/api\/sec\/quarter\//, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-08T07:00:00Z", data: { symbol: "ORCL", cik: 1341439, review: {
     quarter: "2026-Q3", label: "Q4 FY2026", end: "2026-09-26", yearAgoLabel: "Q4 FY2025", priorLabel: "Q3 FY2026",
-    filing: { accn: "0000320193-26-000026", form: "10-K", filed: "2026-10-30" },
+    filing: { accn: "0001341439-26-000026", form: "10-K", filed: "2026-10-30" },
     rows: [row("revenue", 114.477e9, 102.466e9, 109.4e9, 0.1172, 0.0462), row("grossMargin", 0.4789, 0.4718, 0.5005, 0.0071, -0.0217), row("eps", null, null, 1.57, null, null)],
   } } })));
-  await p.route(/\/api\/sec\/filings\//, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-08T07:00:00Z", data: { cik: 320193, older: { available: false, loaded: false, from: null }, filings: [
-    { accn: "0000320193-26-000025", form: "8-K", filed: "2026-10-30", reportDate: "2026-10-30", primaryDocument: "aapl-8k.htm", description: "8-K", items: ["2.02", "9.01"], inlineXbrl: true },
+  await p.route(/\/api\/sec\/filings\//, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-08T07:00:00Z", data: { cik: 1341439, older: { available: false, loaded: false, from: null }, filings: [
+    { accn: "0001341439-26-000025", form: "8-K", filed: "2026-10-30", reportDate: "2026-10-30", primaryDocument: "orcl-8k.htm", description: "8-K", items: ["2.02", "9.01"], inlineXbrl: true },
   ] } })));
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   const card = p.locator("#quarter");
   await card.getByText("Revenue +11.7% versus the same quarter a year ago.").waitFor();
   await card.getByText("+0.7 pts").waitFor(); // margins in points
   assert((await card.getByRole("columnheader").allInnerTexts()).join("|").includes("vs. Q4 FY2025"), "year-ago column");
-  assert((await card.getByRole("link", { name: /10-K report/ }).getAttribute("href")).endsWith("/0000320193-26-000026-index.htm"), "10-K link");
-  assert((await card.getByRole("link", { name: /Earnings release/ }).getAttribute("href")).endsWith("/aapl-8k.htm"), "release link");
+  assert((await card.getByRole("link", { name: /10-K report/ }).getAttribute("href")).endsWith("/0001341439-26-000026-index.htm"), "10-K link");
+  assert((await card.getByRole("link", { name: /Earnings release/ }).getAttribute("href")).endsWith("/orcl-8k.htm"), "release link");
   await axe(p);
   await p.context().close();
 });
@@ -1676,7 +2278,7 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
     await p.goto(base + "/");
     await axe(p);
     const box = searchBox(p);
-    await box.fill("apple");
+    await box.fill("oracle");
     await p.getByRole("option").first().waitFor();
     await box.press("Enter");
     await p.waitForURL(/\/stock\//);
@@ -1697,7 +2299,7 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
 
 await test("language switch loads the other dictionary and keeps the page working", async () => {
   const p = await page();
-  await p.goto(base + "/stock/AAPL");
+  await p.goto(base + "/stock/ORCL");
   await p.getByRole("heading", { name: "Lo esencial" }).first().waitFor();
   await p.getByRole("button", { name: /^ES,/ }).click();
   await p.getByRole("heading", { name: "Highlights" }).first().waitFor();
@@ -1718,6 +2320,269 @@ await test("slow network: home shows search and skeletons before quotes arrive",
   await searchBox(p).waitFor();
   await p.getByText("$").first().waitFor({ timeout: 30_000 });
   await p.context().close();
+});
+
+await test("demo SEC sample: real statements for its companies, labeled; others and price-based views say why they're missing", async () => {
+  // No stubs: the demo server answers from demo/sec-sample (recorded SEC responses).
+  const fin = await (await fetch(base + "/api/sec/financials/MSFT")).json();
+  assert(fin.ok, "the sample has MSFT");
+  const last = fin.data.annual.periods.at(-1).label;
+  const revenue = (fin.data.annual.lines.revenue.at(-1).value / 1e9).toFixed(1);
+  const p = await page({ lang: "en", secSample: true });
+  await p.goto(base + "/stock/MSFT?tab=business&view=income");
+  await p.getByRole("note").getByText(/SEC figures for MSFT, NVDA, KO, JPM and ORCL are real, recorded/).waitFor();
+  const table = p.getByRole("region", { name: /^Income · Annual/ });
+  await table.getByRole("row", { name: /^Revenue/ }).waitFor();
+  assert((await table.innerText()).includes(last), `the latest fiscal year (${last}) is a column`);
+  assert((await table.getByRole("row", { name: /^Revenue/ }).innerText()).includes(revenue), `MSFT's ${last} revenue (${revenue}B) from the sample`);
+  await p.getByText(/^Source: SEC EDGAR/).first().waitFor();
+  // A bank's quality checks, from the same sample.
+  await p.goto(base + "/stock/JPM");
+  await p.getByRole("heading", { name: "Highlights" }).first().waitFor();
+  assert(!(await p.getByText("The data source isn't configured.").count()), "no 'not configured' on a sample company");
+  // A company outside the sample says so; it isn't "not found" or "not configured".
+  await p.goto(base + "/stock/HIMS?tab=business");
+  await p.getByText(/^Not in the demo's SEC sample\./).first().waitFor();
+  // Valuation needs real prices: it explains why it's off instead of mixing in simulated ones.
+  await p.goto(base + "/stock/MSFT?tab=valuation");
+  await p.getByText(/^This needs real market prices\. Demo prices are simulated/).first().waitFor();
+  // The screener runs over the sample's companies.
+  await p.goto(base + "/screener");
+  await p.getByRole("link", { name: /NVDA/ }).first().waitFor();
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("valuation history: the chart names its lines and shows its figures as a table", async () => {
+  // Demo prices are simulated, so the demo server answers demo_prices here; a stubbed payload
+  // (60 month-ends of a P/E between 20 and 32) stands in for a real one.
+  const monthly = Array.from({ length: 60 }, (_, i) => {
+    const d = new Date(Date.UTC(2021, 11 + i + 1, 0));
+    return { date: d.toISOString().slice(0, 10), pe: 26 + 6 * Math.sin(i / 6), evEbitda: null, ps: null, pb: null, fcfYield: null };
+  });
+  const multiples = ["pe", "evEbitda", "ps", "pb", "fcfYield"].map((key) => ({ key, applicable: key === "pe", higherIsCheaper: false, value: key === "pe" ? 28.4 : null, note: null, own: null }));
+  const payload = {
+    symbol: "MSFT",
+    businessType: "general",
+    price: 400,
+    marketCap: 3e12,
+    quoteAt: "2026-12-03T21:00:00.000Z",
+    ttm: null,
+    multiples,
+    monthly,
+    history: { issue: null, from: monthly[0].date },
+    maker: { issue: "notApplicable", ttmLabel: null, base: null, data: null, defaults: null, conventions: [], beta: null, rf: null, erp: null, ratesIssue: null },
+  };
+  for (const theme of ["dark", "light"]) {
+    const p = await page({ lang: "en", theme });
+    await p.route(/\/api\/valuation\/MSFT$/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, data: payload, fetchedAt: payload.quoteAt }) }));
+    await p.goto(base + "/stock/MSFT?tab=valuation&view=history");
+    const section = p.locator("#multiple-history");
+    await section.locator("canvas").first().waitFor();
+    const legend = await section.getByRole("listitem").allInnerTexts();
+    assert(legend.some((x) => x.includes("Median")) && legend.some((x) => x.includes("+1σ / −1σ")), `the legend names the median and the band: ${legend.join(" | ")}`);
+    await section.getByText("See the monthly data").click();
+    const table = section.getByRole("region", { name: /^P\/E/ });
+    await table.waitFor();
+    // Month-ends, then today (the quote over the latest TTM), plus the header row.
+    assert((await table.getByRole("row").count()) === monthly.length + 2, "one row per month and today, plus the header");
+    // The median and band are drawn in neutral ink, never in a status colour.
+    const colors = await p.evaluate(() => {
+      const s = getComputedStyle(document.documentElement);
+      return ["--chart-reference", "--chart-band", "--warn", "--info"].map((n) => s.getPropertyValue(n).trim());
+    });
+    assert(colors[0] && colors[1] && !colors.slice(2).includes(colors[0]) && !colors.slice(2).includes(colors[1]), `reference/band tokens: ${colors.join(", ")}`);
+    await axe(p);
+    assert(p.errors.length === 0, p.errors.join(" | "));
+    await p.context().close();
+  }
+});
+
+await test("DCF: bear, base and bull with probabilities, refused inputs explained, a sensitivity table, saved as my fair value", async () => {
+  // Demo prices are simulated, so the demo server answers demo_prices for valuation; this stub
+  // (made-up figures shaped like the real payload) stands in for it.
+  const g0 = 0.14;
+  const growth = [0, 1, 2, 3, 4].map((k) => Math.round((g0 + ((0.025 - g0) * k) / 5) * 1e4) / 1e4);
+  const capex = [1, 2, 3, 4, 5].map((k) => Math.round((0.2333 + ((0.1167 - 0.2333) * k) / 5) * 1e4) / 1e4);
+  const maker = {
+    issue: null,
+    ttmLabel: "Q1 FY2027",
+    base: { revenue0: 300e9, marketCap: 3.6e12, price: 480, debt: 60e9, cash: 80e9 },
+    data: { revenue: 300e9, ebit: 135e9, da: 35e9, capex: 70e9, incomeTax: 25e9, pretaxIncome: 140e9, interestExpense: 2.5e9, revenueCagr5: g0, rf: 0.042, erp: 0.046, beta: 0.95 },
+    defaults: {
+      growth, ebitMargin: Array(5).fill(0.45), daPct: Array(5).fill(0.1167), capexPct: capex, nwcPct: Array(5).fill(0),
+      taxRate: 0.1786, rf: 0.042, beta: 0.95, erp: 0.046, costOfDebt: 0.0417, waccOverride: null, terminal: "gordon", terminalGrowth: 0.025, exitMultiple: 21, midYear: true,
+    },
+    conventions: ["nwcPct"],
+    beta: { value: 0.95, months: 60 },
+    rf: { value: 0.042, date: "2026-12-03" },
+    erp: { value: 0.046, date: "2026-12-01" },
+    ratesIssue: null,
+    scenarioHistory: { growth: { min: { value: 0.07, label: "FY2023" }, max: { value: 0.18, label: "FY2022" } }, margin: { min: { value: 0.42, label: "FY2022" }, max: { value: 0.46, label: "FY2025" } }, from: "FY2021", to: "FY2025" },
+  };
+  const multiples = ["pe", "evEbitda", "ps", "pb", "fcfYield"].map((key) => ({ key, applicable: true, higherIsCheaper: key === "fcfYield", value: null, note: null, own: null }));
+  const payload = { symbol: "MSFT", businessType: "general", price: 480, marketCap: 3.6e12, quoteAt: "2026-12-03T21:00:00.000Z", ttm: null, multiples, monthly: [], history: { issue: "shortHistory", from: null }, maker };
+  const p = await page({ lang: "en", theme: "dark", user: newUser(), width: 390, height: 844, touch: true });
+  await p.route(/\/api\/valuation\/MSFT$/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, data: payload, fetchedAt: payload.quoteAt }) }));
+  await p.goto(base + "/stock/MSFT?tab=valuation&view=dcf");
+  const dcf = p.locator("#dcf");
+  await dcf.getByRole("heading", { name: "Your DCF: bear, base and bull" }).waitFor();
+  const table = dcf.getByRole("region", { name: "Scenario assumptions and values per share" });
+  const values = async () => (await table.getByRole("row").filter({ hasText: "Value per share" }).getByRole("cell").allInnerTexts()).map((x) => Number(x.replace(/[$,]/g, "")));
+  const [bear, mid, bull] = await values();
+  assert(bear > 0 && bear < mid && mid < bull, `bear < base < bull: ${bear}, ${mid}, ${bull}`);
+  // Probability-weighted: 25 % × bear + 50 % × base + 25 % × bull (each value rounded to cents on screen).
+  const weighted = Number((await dcf.locator("dt", { hasText: "Probability-weighted" }).locator("xpath=following-sibling::dd[1]").innerText()).replace(/[$,]/g, ""));
+  assert(Math.abs(weighted - (0.25 * bear + 0.5 * mid + 0.25 * bull)) < 0.02, `weighted ${weighted}`);
+  // The starting figures say where they come from.
+  await dcf.getByText("Where the starting figures come from").click();
+  await dcf.getByText("Bull growth: its fastest year of the last five, FY2022 (18%).").waitFor();
+
+  // Out of range, then at or above the WACC: refused, and said why.
+  const bullTerminal = table.getByLabel("Bull: Terminal growth");
+  await bullTerminal.fill("12");
+  await dcf.getByText("Bull: Terminal growth must be between −5% and 10%.").waitFor();
+  assert((await bullTerminal.getAttribute("aria-invalid")) === "true", "the field is marked invalid");
+  await bullTerminal.fill("9");
+  await dcf.getByText(/^Bull: terminal growth \(9%\) must be below the WACC \(8\.\d%\), or the formula has no value\.$/).waitFor();
+  await dcf.getByText("No weighted value while Bull can't be computed.").waitFor();
+  assert(await dcf.getByRole("button", { name: "Save as my fair value" }).isDisabled(), "nothing to save without a weighted value");
+  await bullTerminal.fill("3");
+  // Probabilities must add up to 100 %.
+  const bearProb = table.getByLabel("Bear: Probability");
+  await bearProb.fill("30");
+  await dcf.getByText("The probabilities add up to 105%; they must add up to 100% for a weighted value.").waitFor();
+  await bearProb.fill("25");
+
+  // WACC × terminal growth around the base, its middle cell the base value.
+  const sens = dcf.getByRole("region", { name: "Base value per share: terminal growth in rows, WACC in columns" });
+  assert((await sens.getByRole("row").count()) === 6, "five rows of terminal growth plus the header");
+  const middle = (await sens.getByRole("cell").filter({ hasText: "your base" }).innerText()).replace(/\s*\(your base\)/, "");
+  assert(Number(middle.replace(/[$,]/g, "")) === mid, `middle cell ${middle} vs base ${mid}`);
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll at 390 px");
+  await axe(p);
+
+  // Saved to the notebook as a DCF value, with the assumptions as a note.
+  await dcf.getByRole("button", { name: "Save as my fair value" }).click();
+  await p.getByText(/^Saved \$[\d,]+\.\d\d as your fair value for MSFT\./).waitFor();
+  const note = await p.evaluate(async () => (await (await fetch("/api/research/MSFT")).json()).data);
+  assert(Math.abs(note.fairValue - weighted) < 0.011, `fair value ${note.fairValue} vs ${weighted}`);
+  const logged = note.log.find((e) => e.kind === "fairValue");
+  assert(logged?.source === "dcf" && logged.price === 480, `logged as a DCF value at $480: ${JSON.stringify(logged)}`);
+  assert(note.log.some((e) => e.kind === "note" && /^DCF \(.*\): fair value \$[\d,.]+ \(probability-weighted\)\. Bear \$/.test(e.text)), "the assumptions are noted");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("position size: fixed share, ATR stop and Kelly, with refusals explained; on /size, in My research and as a canvas window", async () => {
+  const p = await page({ lang: "en", theme: "dark", user: newUser(), width: 390, height: 844, touch: true });
+  await p.goto(base + "/stock/KO?tab=research");
+  const box = p.locator("#size");
+  await box.getByRole("heading", { name: "Position size" }).waitFor();
+  const stat = async (name) => (await box.locator("dt", { hasText: name }).locator("xpath=following-sibling::dd[1]").innerText()).split("\n")[0];
+  await box.getByLabel("Money you invest with (USD)").fill("10000");
+  await box.getByLabel("Entry price").fill("50");
+  await box.getByText("Type a stop price.").waitFor();
+  await box.getByLabel("Stop price").fill("48");
+  // 1 % of 10,000 ÷ (50 − 48) = 50 shares.
+  await box.locator("dt", { hasText: "Shares" }).waitFor();
+  assert((await stat("Shares")) === "50", `shares ${await stat("Shares")}`);
+  assert((await stat("Position value")) === "$2,500.00", await stat("Position value"));
+  assert((await stat("Money at risk")) === "$100.00", await stat("Money at risk"));
+  assert((await stat("Share of your money")) === "25%", await stat("Share of your money"));
+  // A stop on the winning side is refused, and said why.
+  const expect = box.getByRole("group", { name: "What you expect" });
+  await expect.getByRole("button", { name: "It falls" }).click();
+  await box.getByText("If you expect a fall, the stop goes above the entry.").waitFor();
+  assert((await box.getByLabel("Stop price").getAttribute("aria-invalid")) === "true", "the stop is marked");
+  await expect.getByRole("button", { name: "It rises" }).click();
+
+  // Kelly from typed odds: Thorp's coin (60 % at even odds) is 20 %; half by default.
+  const rule = box.getByRole("group", { name: "How much of your money to risk" });
+  await rule.getByRole("button", { name: "Kelly" }).click();
+  const winRate = box.getByRole("textbox", { name: "Win rate", exact: true });
+  const payoff = box.getByRole("textbox", { name: "Payoff ratio", exact: true });
+  await winRate.fill("60");
+  await payoff.fill("1");
+  await box.getByText("Full Kelly: 20% of your money at risk on one idea. Half: 10%.").waitFor();
+  // 1,000 at risk ÷ 2 would be 500 shares; 10,000 pays for 200.
+  await box.getByText("Your money covers 200 shares: the risk you chose would allow more.").waitFor();
+  assert((await stat("Shares")) === "200", `half Kelly shares ${await stat("Shares")}`);
+  await box.getByText("That would be over a quarter of your money in a single company.").waitFor();
+  // Full Kelly on a fair coin paying 3 to 1 (33 %) warns.
+  await winRate.fill("50");
+  await payoff.fill("3");
+  await box.getByRole("group", { name: "Fraction of Kelly" }).getByRole("button", { name: "Full" }).click();
+  await box.getByText(/^That's more than a quarter of your money at risk on one idea: a loss at the stop would cost \$3,333\.33\./).waitFor();
+  // Odds that don't favour the idea size nothing.
+  await winRate.fill("40");
+  await payoff.fill("1");
+  await box.getByText(/^With a 40% win rate and a payoff of 1, Kelly is .20%: the odds don't favour the idea, so this rule sizes nothing\.$/).waitFor();
+  // Your own trades count from 20 closed ones.
+  await box.getByRole("group", { name: "Win rate and payoff" }).getByRole("button", { name: "My closed trades" }).click();
+  await box.getByText("Your own trades count once 20 are closed; you have 0. Type a win rate and payoff for now.").waitFor();
+  await rule.getByRole("button", { name: "A fixed share" }).click();
+
+  // ATR stop from the stock's price history: n × ATR below the entry.
+  await box.getByRole("group", { name: "How the stop is placed" }).getByRole("button", { name: "ATR from the entry" }).click();
+  const line = box.getByText(/^ATR \(average true range, 14 days\) \$[\d.]+ on .+ 2 × \$[\d.]+ = \$[\d.]+ below the entry: stop \$[\d.]+\.$/);
+  await line.waitFor();
+  const text = await line.innerText();
+  const atrValue = Number(text.match(/14 days\) \$([\d.]+)/)[1]);
+  const stopValue = Number(text.match(/stop \$([\d.]+)\.$/)[1]);
+  assert(Math.abs(stopValue - (50 - 2 * atrValue)) < 0.011, `ATR stop ${stopValue} vs 50 − 2 × ${atrValue}`);
+  await box.getByText(`If the price reaches $${stopValue.toFixed(2)}`, { exact: false }).waitFor();
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll at 390 px");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // On its own page (the palette's "size" / "tamaño"), without a company: entry and stop typed.
+  const q = await page({ lang: "es", theme: "light", user: newUser() });
+  await q.goto(base + "/size");
+  await q.getByRole("heading", { level: 1, name: "Calculadora del tamaño de la posición" }).waitFor();
+  // Nothing loads on this page: a toggle that answers says it's interactive before typing.
+  const falls = q.getByRole("group", { name: "Qué esperas" }).getByRole("button", { name: "Que baje" });
+  for (let i = 0; i < 40 && (await falls.getAttribute("aria-pressed")) !== "true"; i++) {
+    await falls.click();
+    await q.waitForTimeout(250);
+  }
+  assert((await falls.getAttribute("aria-pressed")) === "true", "the page never became interactive");
+  await q.getByRole("group", { name: "Qué esperas" }).getByRole("button", { name: "Que suba" }).click();
+  await q.getByLabel("Tu capital para invertir (USD)").fill("20000");
+  await q.getByLabel("Precio de entrada").fill("100");
+  await q.getByLabel("Precio del stop").fill("95");
+  // 1 % of 20,000 ÷ 5 = 40 shares.
+  await q.locator("dt", { hasText: "Acciones" }).waitFor();
+  assert((await q.locator("dt", { hasText: "Acciones" }).locator("xpath=following-sibling::dd[1]").innerText()).startsWith("40"), "40 shares");
+  await q.getByRole("group", { name: "Cómo se coloca el stop" }).getByRole("button", { name: "ATR desde la entrada" }).click();
+  await q.getByText("El ATR sale del historial de precios de una empresa: abre la calculadora desde su ficha.").waitFor();
+  await axe(q);
+  assert(q.errors.length === 0, q.errors.join(" | "));
+  await q.context().close();
+
+  // As a canvas window for the canvas's company, starting from its price.
+  const c = await page({ lang: "en", user: newUser() });
+  await c.goto(base + "/canvas?s=KO");
+  await c.getByTestId("start-symbol").getByText("KO").waitFor();
+  await c.getByRole("radio", { name: /Blank/ }).click();
+  await c.getByRole("button", { name: "Create canvas" }).click();
+  await c.waitForURL(/\/canvas\?c=c-/);
+  await c.getByRole("button", { name: "Add window" }).click();
+  const menu = c.getByRole("dialog", { name: "Add a window" });
+  if (await menu.getByRole("button", { name: /^Position size/ }).isDisabled()) await searchInside(menu, "KO");
+  await menu.getByRole("button", { name: /^Position size/ }).click();
+  const win = c.locator("[data-window]").filter({ has: c.getByRole("button", { name: /^Position size\. Move the window/ }) });
+  await win.getByLabel("Stop price").waitFor();
+  const entry = Number((await win.getByLabel("Entry price").inputValue()).replace(/,/g, ""));
+  assert(entry > 0, `the entry starts from KO's price: ${entry}`);
+  await win.getByLabel("Money you invest with (USD)").fill("10000");
+  await win.getByLabel("Stop price").fill(String(Math.floor(entry * 0.9)));
+  await win.locator("dt", { hasText: "Shares" }).waitFor();
+  await axe(c);
+  assert(c.errors.length === 0, c.errors.join(" | "));
+  await c.context().close();
 });
 
 await browser.close();

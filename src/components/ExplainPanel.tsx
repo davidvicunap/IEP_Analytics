@@ -110,7 +110,7 @@ function Section({ title, points, facts }: { title: string; points: ExplainPoint
   return (
     <section>
       <h3 className="text-sm font-semibold">{title}</h3>
-      <ul className="mt-2 space-y-2 text-[15px] leading-relaxed">
+      <ul className="mt-2 space-y-2 text-body leading-relaxed">
         {points.map((p, i) => (
           <li key={i} className="flex gap-2">
             <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-line-strong" aria-hidden="true" />
@@ -120,7 +120,7 @@ function Section({ title, points, facts }: { title: string; points: ExplainPoint
                 <a
                   key={id}
                   href={`#fact-${id}`}
-                  className="ml-0.5 inline-grid h-5 min-w-5 place-items-center rounded border border-line px-1 align-[1px] text-[11px] font-medium text-muted-foreground no-underline hover:border-line-strong hover:text-fg"
+                  className="ml-0.5 inline-grid h-5 min-w-5 place-items-center rounded border border-line px-1 align-[1px] text-2xs font-medium text-muted-foreground no-underline hover:border-line-strong hover:text-fg"
                   aria-label={fill(t.explain.cite, { n: factNumber(id), l: byId.get(id)?.label ?? id })}
                 >
                   {factNumber(id)}

@@ -27,7 +27,7 @@ export function FairValueLine({ symbol, price, onOpen }: { symbol: string; price
           · {up >= 0 ? fill(R.above, { p: signedPct(up, lang).replace("+", "") }) : fill(R.below, { p: signedPct(-up, lang).replace("+", "") })}
         </span>
       )}
-      <button type="button" onClick={onOpen} className="link text-[13px]">
+      <button type="button" onClick={onOpen} className="link text-ui">
         {R.open}
       </button>
     </p>
@@ -75,7 +75,7 @@ export function ResearchCard({ symbol, price, onOpen }: { symbol: string; price:
           )}
           {isWatched(note) && <CardAlert symbol={symbol} />}
           {lastNote && <p className="text-xs text-muted-foreground">{fill(R.lastNote, { d: fmtAsOf(lastNote.at, lang) })}</p>}
-          <button type="button" onClick={onOpen} className="link text-[13px]">
+          <button type="button" onClick={onOpen} className="link text-ui">
             {R.open}
           </button>
       </div>

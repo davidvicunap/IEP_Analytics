@@ -17,7 +17,7 @@ await ctx.route(/tradingview/, (r) => r.abort());
 const p = await ctx.newPage();
 const cdp = await ctx.newCDPSession(p);
 await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-await p.goto(base + "/stock/AAPL", { waitUntil: "load" });
+await p.goto(base + "/stock/ORCL", { waitUntil: "load" });
 await p.getByRole("heading", { level: 1 }).first().waitFor();
 await p.waitForTimeout(1500);
 const measure = async (name, act) => {
@@ -32,8 +32,15 @@ const measure = async (name, act) => {
   console.log(`${name.padEnd(28)} median ${Math.round(xs[2])} ms  max ${Math.round(xs[4])} ms`);
 };
 const btn = (re) => p.getByRole("button", { name: re }).first();
-await p.getByTestId("studies-menu").tap();
-await measure("saved indicator (RSI)", () => p.getByRole("checkbox", { name: "RSI", exact: true }).tap());
+// Our price chart (the stock page's default; TradingView is blocked here).
+const chart = p.locator("#price");
+await chart.getByRole("group", { name: /precios diarios/ }).waitFor();
+const periods = ["1 mes", "5 años", "1 año", "3 meses", "6 meses"];
+await measure("chart period", (i) => chart.getByRole("group", { name: "Periodo" }).getByRole("button", { name: periods[i] }).tap());
+await measure("chart style (velas/línea)", (i) => chart.getByRole("group", { name: "Estilo" }).getByRole("button", { name: i % 2 ? "Velas" : "Línea" }).tap());
+await chart.getByTestId("price-studies").tap();
+await measure("chart indicator (RSI)", () => p.getByRole("checkbox", { name: "RSI 14" }).tap());
+await measure("chart indicator (MMS 50)", () => p.getByRole("checkbox", { name: "MMS 50" }).tap());
 await p.keyboard.press("Escape");
 await measure("theme toggle", () => btn(/Tema|Theme/).tap());
 await measure("tab switch (Finanzas/Resumen)", (i) => p.getByRole("tab", { name: i % 2 ? /^Resumen$|^Overview$/ : /^Finanzas$|^Financials$/ }).tap());

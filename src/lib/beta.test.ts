@@ -66,7 +66,7 @@ describe("gate switch and redirects", () => {
   });
 
   it("only allows same-origin paths after login", () => {
-    expect(safeNextPath("/stock/AAPL?tab=chart")).toBe("/stock/AAPL?tab=chart");
+    expect(safeNextPath("/stock/ORCL?tab=chart")).toBe("/stock/ORCL?tab=chart");
     expect(safeNextPath(null)).toBe("/");
     expect(safeNextPath("//evil.com/x")).toBe("/");
     expect(safeNextPath("/\\evil.com")).toBe("/");

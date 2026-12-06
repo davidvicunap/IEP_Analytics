@@ -4,7 +4,7 @@
 // linking between windows, and the pan/zoom maths. The views live in components/canvas.
 import { SYMBOL } from "./watchlistShared";
 
-export const WIDGET_KINDS = ["chart", "technicals", "news", "glance", "plan", "financials", "ratios", "quarter", "valuation", "filings", "insiders", "note"] as const;
+export const WIDGET_KINDS = ["chart", "technicals", "news", "glance", "plan", "financials", "ratios", "quarter", "valuation", "filings", "insiders", "size", "note"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 const isKind = (v: unknown): v is WidgetKind => typeof v === "string" && (WIDGET_KINDS as readonly string[]).includes(v);
 
@@ -13,13 +13,17 @@ export const KIND_GROUPS: { key: "market" | "company" | "value" | "yours"; kinds
   { key: "market", kinds: ["chart", "technicals", "news"] },
   { key: "company", kinds: ["glance", "financials", "ratios", "quarter", "filings", "insiders"] },
   { key: "value", kinds: ["valuation"] },
-  { key: "yours", kinds: ["plan", "note"] },
+  { key: "yours", kinds: ["plan", "size", "note"] },
 ];
 
 /** Chart intervals offered (TradingView's codes). */
 export const INTERVALS = ["5", "15", "60", "240", "D", "W", "M"] as const;
 export type Interval = (typeof INTERVALS)[number];
-export const VALUATION_VIEWS = ["history", "comps"] as const;
+import type { ChartEngine } from "./priceChartPrefs";
+export type { ChartEngine };
+/** Our chart draws daily bars from the price store; intraday, weekly and monthly charts are TradingView's. */
+export const chartEngine = (w: Pick<Widget, "interval" | "engine">): ChartEngine => ((w.interval ?? "D") === "D" && w.engine !== "tv" ? "ours" : "tv");
+export const VALUATION_VIEWS = ["history", "comps", "dcf"] as const;
 export type ValuationView = (typeof VALUATION_VIEWS)[number];
 
 /** Symbol link groups: windows in the same group always show the same company. 0 = not linked. */
@@ -40,6 +44,8 @@ export interface Widget {
   symbol: string | null;
   link: Link;
   interval?: Interval; // chart, technicals
+  /** chart: TradingView's chart instead of ours on the daily interval (ours has daily bars only, so other intervals are TradingView's). */
+  engine?: ChartEngine;
   view?: ValuationView; // valuation
   /**
    * note: text typed before notes were saved to the company's notebook. Kept (and shown) as a
@@ -84,6 +90,7 @@ export const DEFAULT_SIZE: Record<WidgetKind, { w: number; h: number }> = {
   valuation: { w: 760, h: 560 },
   filings: { w: 560, h: 480 },
   insiders: { w: 520, h: 440 },
+  size: { w: 440, h: 640 },
   note: { w: 320, h: 240 },
 };
 export const MIN_SIZE = { w: 240, h: 160 };
@@ -122,6 +129,7 @@ function parseWidget(raw: unknown): Widget | null {
     link: symbol && (LINKS as readonly number[]).includes(r.link as number) ? (r.link as Link) : 0,
   };
   if (kind === "chart" || kind === "technicals") w.interval = (INTERVALS as readonly string[]).includes(r.interval as string) ? (r.interval as Interval) : "D";
+  if (kind === "chart" && r.engine === "tv") w.engine = "tv";
   if (kind === "valuation") w.view = (VALUATION_VIEWS as readonly string[]).includes(r.view as string) ? (r.view as ValuationView) : "history";
   if (kind === "note" && typeof r.text === "string" && r.text.trim()) w.text = r.text.slice(0, MAX_NOTE);
   return w;
@@ -255,7 +263,7 @@ export function addWidget(doc: CanvasDoc, input: { id: string; kind: WidgetKind;
   return { ok: true, doc: touch(doc, [...doc.widgets, widget], now), widget };
 }
 
-export function updateWidget(doc: CanvasDoc, id: string, patch: Partial<Pick<Widget, "x" | "y" | "w" | "h" | "interval" | "view" | "text">>, now: string): CanvasDoc {
+export function updateWidget(doc: CanvasDoc, id: string, patch: Partial<Pick<Widget, "x" | "y" | "w" | "h" | "interval" | "view" | "text" | "engine">>, now: string): CanvasDoc {
   return touch(
     doc,
     doc.widgets.map((w) => (w.id === id ? (parseWidget({ ...w, ...patch }) ?? w) : w)),
@@ -401,9 +409,10 @@ const LAYOUTS: Record<Exclude<Template, "blank">, Slot[]> = {
   ],
 };
 
-export function newCanvas(input: { id: string; name: string; template: Template; symbol: string; ids: () => string }, now: string): CanvasDoc {
-  const symbol = cleanSymbol(input.symbol) ?? "AAPL";
-  const slots = input.template === "blank" ? [] : LAYOUTS[input.template];
+/** A template needs a company: without one the canvas starts blank (there is no default ticker). */
+export function newCanvas(input: { id: string; name: string; template: Template; symbol: string | null; ids: () => string }, now: string): CanvasDoc {
+  const symbol = cleanSymbol(input.symbol);
+  const slots = input.template === "blank" || !symbol ? [] : LAYOUTS[input.template];
   const widgets = slots.map((s, i) => parseWidget({ ...s, id: input.ids(), z: i + 1, symbol, link: 1 })!);
   return { id: input.id, name: cleanName(input.name) || "Canvas", widgets, view: { x: 24, y: 24, zoom: 1 }, updatedAt: now };
 }

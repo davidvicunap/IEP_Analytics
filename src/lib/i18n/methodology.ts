@@ -20,7 +20,7 @@ const es: MethodologyText = {
   intro:
     "De dónde sale cada número de Investment Edge Platform (IEP) y cómo se calcula. La regla general: cada cifra muestra su fuente y su fecha, un fallo se muestra como fallo (nunca se rellena con datos inventados) y los datos de demostración nunca se mezclan con los reales. Es una herramienta educativa: describe, no recomienda comprar ni vender.",
   contents: "Contenido",
-  updated: "Refleja el funcionamiento de la app a noviembre de 2026.",
+  updated: "Refleja el funcionamiento de la app a diciembre de 2026.",
   sections: [
     {
       id: "sources",
@@ -58,6 +58,8 @@ const es: MethodologyText = {
         "La cotización se guarda en caché 15 minutos con el mercado abierto, 60 minutos cuando ya se usó el 80 % de las consultas del día y 6 horas con el mercado cerrado. Los históricos se guardan 1 hora; perfil, fechas de resultados y datos de empresa, 24 horas; tipos de interés, 12 horas.",
         "Si FMP no puede dar un precio (límite diario, acción fuera del plan), la ficha se abre igual y muestra, en este orden: el último precio guardado, el último cierre diario o «sin precio», siempre diciendo cuál es y por qué.",
         "Cuando FMP responde que se alcanzó el límite, la app deja de preguntar 10 minutos. Una acción fuera del plan se recuerda 24 horas y un símbolo inexistente 6 horas, para no gastar consultas repitiendo la misma pregunta.",
+        "Las líneas de 3 meses de tus empresas salen de los cierres diarios guardados: no gastan consultas, porque la actualización después del cierre renueva cada día las acciones que usas. Una acción que nunca se guardó se pide la primera vez (como mucho 4 por visita) y las demás muestran «—» hasta esa actualización.",
+        "Los mayores movimientos de todo el mercado (las acciones que más suben y más bajan según FMP) solo se piden al abrirlos y se guardan una hora: como mucho 2 consultas por hora. En el modo demo no se muestran, porque necesitan precios reales.",
       ],
     },
     {
@@ -107,6 +109,21 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "health-scores",
+      title: "Chequeos de salud: Piotroski, Altman y Beneish",
+      body: [
+        "En Finanzas › Lo esencial, tres puntuaciones clásicas de los últimos cinco ejercicios, calculadas con los 10-K. Cada una muestra sus componentes por año y enlaza el 10-K del que sale cada año. Señalan qué revisar; no son una recomendación. [lib/forensic.ts]",
+        {
+          list: [
+            "Piotroski F (Piotroski 2000), de 0 a 9: un punto por rentabilidad sobre activos positiva, flujo de caja operativo positivo, rentabilidad mayor que el año anterior, flujo de caja mayor que el beneficio, menos deuda a largo plazo sobre activos medios (o sin deuda), mayor ratio de liquidez, no más acciones diluidas, mayor margen bruto y mayor rotación de activos. Lo que mide es la mejora frente al año anterior; 8–9 es alta y 0–1 baja, como en el estudio.",
+            "Altman Z (Altman 1968) para fabricantes (SIC 2000–3999): 1,2 × capital circulante ÷ activos + 1,4 × beneficios retenidos ÷ activos + 3,3 × beneficio operativo ÷ activos + 0,6 × valor de mercado ÷ pasivo + 1,0 × ventas ÷ activos; por encima de 2,99 zona segura, por debajo de 1,81 zona de riesgo. El valor de mercado es el cierre del último día hábil del ejercicio (FMP, el mismo historial de 5 años que Valoración) × las acciones de la portada del 10-K o 10-Q, ajustadas por splits. Para el resto, Z″ (Altman, Hartzell y Peck 1995): 6,56, 3,26, 6,72 y 1,05 × patrimonio ÷ pasivo, sin ventas ni precios; por encima de 2,6 segura, por debajo de 1,1 de riesgo.",
+            "Beneish M (Beneish 1999, ocho variables): −4,84 + 0,92 DSRI + 0,528 GMI + 0,404 AQI + 0,892 SGI + 0,115 DEPI − 0,172 SGAI + 4,679 TATA − 0,327 LVGI. Por encima de −1,78 se parece a las empresas descubiertas manipulando en el estudio. Una empresa que crece muy deprisa puede pasar el umbral solo por sus ventas, por eso se dice qué componente la sube más. Los devengos son (beneficio neto − flujo de caja operativo) ÷ activo total (Beneish, Lee y Nichols 2013); la calidad de activos usa el activo corriente y el inmovilizado material neto.",
+          ],
+        },
+        "Una cifra que falta deja ese año en blanco y dice cuál es; nunca cuenta como cero. Si el informe no etiqueta el pasivo total, se calcula como activo total − patrimonio y se indica. No se calculan para bancos ni aseguradoras. En la demo no hay precios reales, así que la Z original de los fabricantes (NVDA, KO) dice que necesita precios. Las fórmulas se comprueban contra scripts/reference/forensic_reference.py, escrito aparte a partir de los artículos.",
+      ],
+    },
+    {
       id: "valuation",
       title: "Valoración",
       body: [
@@ -117,10 +134,27 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "dcf-scenarios",
+      title: "Tu DCF: pesimista, base y optimista",
+      body: [
+        "En Valoración › DCF, tres versiones de los próximos cinco años, cada una con su probabilidad. Cambias cinco cifras por escenario (crecimiento del año 1, margen operativo del año 5, tasa de reinversión, crecimiento terminal y probabilidad) y una tasa de descuento común; los valores se recalculan al momento en el navegador, sin llamadas nuevas. [lib/dcfScenarios.ts]",
+        {
+          list: [
+            "Cifras iniciales del base: el crecimiento anual de los ingresos de los últimos 5 años (con los límites del DCF inverso), el margen operativo TTM y la reinversión TTM = (capex − amortizaciones) ÷ beneficio operativo después de impuestos, entre 0 % y 100 %.",
+            "Pesimista y optimista: el año de menor y mayor crecimiento de los últimos cinco 10-K (entre −30 % y 60 %) y el menor y mayor margen operativo. Con menos de tres años, ±5 puntos de crecimiento y ±3 de margen, marcados como convención. El pesimista nunca supera al base y el optimista nunca queda por debajo.",
+            "Crecimiento terminal 2 %, 2,5 % y 3 %; probabilidades 25 %, 50 % y 25 %. Son convenciones, y se dice.",
+            "Cada año: el crecimiento baja en línea recta hasta el terminal en el año 5; el margen va en línea recta del de hoy al del año 5; flujo de caja libre = beneficio operativo × (1 − impuesto) × (1 − reinversión). Descuento al WACC a mitad de cada año y valor terminal de crecimiento perpetuo.",
+          ],
+        },
+        "No hay valor si el crecimiento terminal iguala o supera el WACC, si una cifra está fuera de rango o si las probabilidades no suman 100 %; se dice cuál y por qué, nunca se rellena. La tabla de sensibilidad mueve el WACC y el crecimiento terminal ±1 punto alrededor del escenario base. El motor se comprueba contra scripts/reference/dcf_reference.py: el DCF inverso y el directo coinciden, y un flujo constante da la fórmula cerrada de la perpetuidad. Guardar el valor ponderado lo escribe en tu cuaderno como valor razonable de tipo DCF, con los supuestos como nota.",
+      ],
+    },
+    {
       id: "earnings",
       title: "Próximos resultados",
       body: [
         "Próximos resultados: la fecha que lista FMP (puede ser provisional hasta que la empresa la anuncie). Si FMP no puede responder, se estima con la SEC: 52 semanas después de la publicación de resultados (8-K, apartado 2.02) del mismo trimestre del año anterior, y se indica como estimación.",
+        "En la página de inicio, «Hoy» muestra tus empresas con resultados en los próximos 14 días. La fecha de FMP solo se pide para las que la SEC sitúa a 21 días o menos (una consulta al día por empresa, la misma que usa su ficha); si FMP no la da, se muestra la estimación de la SEC, indicada como tal.",
       ],
     },
     {
@@ -128,6 +162,23 @@ const es: MethodologyText = {
       title: "El trimestre en resumen",
       body: [
         "El último trimestre se compara con el mismo trimestre del año anterior (lo justo en negocios estacionales) y con el trimestre anterior. Los márgenes cambian en puntos; las cifras en porcentaje, y solo entre dos cifras positivas: desde o hacia pérdidas se muestra «—», porque un porcentaje ahí no significa nada. Enlaza al informe y a la nota de resultados (el primer 8-K con apartado 2.02 en los 75 días siguientes al cierre).",
+      ],
+    },
+    {
+      id: "thesis-kpis",
+      title: "Cifras del negocio en una tesis",
+      body: [
+        "Una tesis puede vigilar una cifra del negocio y avisar cuando cruza el límite que pongas (debe mantenerse por encima o por debajo). Se calcula con los informes de la empresa a la SEC: los últimos 12 meses hasta el último 10-Q (la suma de cuatro trimestres seguidos), o el último año fiscal cuando ningún trimestre es más reciente (un 10-K). Se comprueba en cada revisión de tus tesis y cambia cuando la empresa presenta un informe nuevo; cada informe que cruza el límite da su propio aviso, con la cifra, tu límite, el periodo y un enlace al informe. [lib/kpis.ts]",
+        {
+          list: [
+            "Crecimiento de ingresos: ingresos de los últimos 12 meses ÷ los de los 12 meses un año antes − 1.",
+            "Margen bruto, operativo y de flujo de caja libre: beneficio bruto (o ingresos − coste de ventas), resultado operativo y flujo de caja operativo − inversión en activos, entre los ingresos.",
+            "ROIC: resultado operativo × (1 − 21 %) ÷ (patrimonio + deuda a largo plazo), igual que en Ratios.",
+            "Cambio en acciones diluidas: media ponderada de acciones diluidas del último trimestre (o año) frente al mismo periodo un año antes, ajustada por splits.",
+            "Deuda neta ÷ EBITDA: (deuda a largo plazo + deuda a corto plazo − caja − inversiones a corto plazo) ÷ (resultado operativo + amortizaciones). La deuda a largo plazo y la caja son obligatorias; las otras dos se suman cuando el informe las tiene.",
+          ],
+        },
+        "Si falta una cifra, o la base es cero o negativa (un EBITDA negativo, por ejemplo), no se rellena: la tesis dice qué falta y conserva el aviso anterior hasta el próximo informe. Los porcentajes se comparan con un decimal y los múltiplos con dos, como se muestran.",
       ],
     },
     {
@@ -183,6 +234,45 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "position-size",
+      title: "Calculadora del tamaño de la posición",
+      body: [
+        "En Mi análisis de cada acción, en una ventana del Trading Canvas y en /size: cuántas acciones da una regla, con el valor de la posición, el dinero en riesgo y la parte de tu dinero, en tu moneda. Usa las mismas fórmulas que el paso «Cuánto arriesgar» del plan guiado. [lib/sizer.ts]",
+        {
+          list: [
+            "Stop: un precio que eliges, o n veces el ATR (14 sesiones) desde la entrada, con n = 2 por defecto. El ATR sale del historial diario de 5 años que comparten Valoración y el plan guiado, y solo se pide al elegir esta regla.",
+            "Parte fija: el % de tu dinero que aceptas perder si se alcanza el stop.",
+            "Kelly: entero, medio (por defecto) o un cuarto, con la tasa de acierto y el ratio ganancia/pérdida que escribas, o con los de tus operaciones cerradas cuando haya al menos 20. Por encima de un 25 % de tu dinero en riesgo se avisa: Kelly toma esas probabilidades como exactas.",
+            "Si las probabilidades no favorecen la idea (Kelly ≤ 0), no dimensiona nada y lo dice. Una posición de más de una cuarta parte de tu dinero se señala como concentrada.",
+          ],
+        },
+        "Las fórmulas se comprueban con valores publicados: el ejemplo de la moneda de Thorp (60 % a la par: Kelly 20 %) y el ATR de referencia calculado aparte en Python. Es aritmética, no una recomendación.",
+      ],
+    },
+    {
+      id: "risk",
+      title: "Rentabilidad y riesgo",
+      body: [
+        "Estas fórmulas sostienen las herramientas de cartera, tamaño de posición y opciones. Son cálculos sobre precios pasados: describen lo que pasó, no predicen lo que pasará.",
+        {
+          list: [
+            "Rentabilidad de un periodo: precio ÷ precio anterior − 1. Tasa anual compuesta (CAGR): (valor final ÷ valor inicial)^(1 ÷ años) − 1.",
+            "Un año son 252 sesiones para acciones y ETF, y 365 días para criptomonedas, que cotizan todos los días.",
+            "Volatilidad anual: desviación típica muestral (n − 1) de las rentabilidades diarias × √252.",
+            "Sharpe: (rentabilidad media − tipo sin riesgo del periodo) ÷ su desviación típica × √252. Sortino: lo mismo, pero dividiendo por la desviación de los periodos por debajo del tipo sin riesgo (Sortino y Price, contando todos los periodos).",
+            "Caída máxima: la mayor caída desde un máximo anterior, y cuánto duró desde ese máximo hasta recuperarlo (o hasta hoy, si no se ha recuperado).",
+            "Beta: covarianza con el índice ÷ varianza del índice, en los mismos periodos. Correlación de Pearson, de −1 a 1.",
+            "Valor en riesgo (VaR) al 95 %: la pérdida que no se superó en el 95 % de los periodos. Histórico: el percentil 5 de las rentabilidades, interpolado como PERCENTILE.INC de Excel; necesita al menos 20 observaciones. Paramétrico: supone una distribución normal con la media y la desviación de la muestra. El VaR condicional (CVaR) es la pérdida media más allá del VaR.",
+            "Opciones: Black-Scholes-Merton para opciones europeas, con rentabilidad por dividendo continua. Theta se da por año y por día natural (÷ 365); vega y rho, por punto porcentual (÷ 100).",
+            "Tamaño de posición: fracción fija (cuenta × % en riesgo ÷ distancia de la entrada al stop, redondeado hacia abajo y nunca más de lo que la cuenta puede pagar); stop por ATR (entrada ∓ n × el rango verdadero medio de las últimas 14 sesiones); criterio de Kelly, f* = p − (1 − p) ÷ b.",
+            "Indicadores: media simple; media exponencial (α = 2 ÷ (n + 1), empezando por la media simple); RSI con el suavizado de Wilder.",
+            "Tu cartera frente a SPY y QQQ (el resumen de la página de inicio): tu resultado desde la primera operación es lo que tienes hoy, más lo que te dieron tus ventas, menos lo que costaron tus compras, con comisiones. Para compararlo se pone el mismo dinero en el fondo (el método de Long y Nickels): cada compra compra el fondo con los mismos dólares al cierre de ese día y cada venta vende los mismos dólares; si una venta saca más de lo que el fondo tenía entonces, o una operación es anterior a los 5 años de precios guardados, se dice y no se compara. Solo precios: los dividendos no se cuentan en ningún lado. El reparto por industria usa el código SIC de cada empresa en la SEC.",
+          ],
+        },
+        "Cuando un cálculo no tiene sentido (pocos datos, una serie que no se mueve, una entrada imposible) se dice por qué y no se muestra ningún número. Cada fórmula se comprueba contra valores publicados (por ejemplo, los ejemplos de Hull para Black-Scholes) o calculados aparte con la biblioteca estándar de Python.",
+      ],
+    },
+    {
       id: "limits",
       title: "Límites",
       body: [
@@ -197,7 +287,7 @@ const en: MethodologyText = {
   intro:
     "Where every number in Investment Edge Platform (IEP) comes from and how it's calculated. The general rule: every figure shows its source and time, a failure is shown as a failure (never filled with made-up data) and demo data is never mixed with real data. It's an educational tool: it describes, it doesn't recommend buying or selling.",
   contents: "Contents",
-  updated: "Describes how the app works as of November 2026.",
+  updated: "Describes how the app works as of December 2026.",
   sections: [
     {
       id: "sources",
@@ -235,6 +325,8 @@ const en: MethodologyText = {
         "A quote is cached for 15 minutes while the market is open, 60 minutes once 80% of the day's calls are used and 6 hours when the market is closed. Price history is kept for 1 hour; profile, earnings dates and company data for 24 hours; interest rates for 12 hours.",
         "If FMP can't give a price (daily limit, stock not in the plan), the page still opens and shows, in this order: the last saved price, the last daily close or “no price”, always saying which one and why.",
         "When FMP answers that the limit is reached, the app stops asking for 10 minutes. A stock outside the plan is remembered for 24 hours and an unknown symbol for 6 hours, so calls aren't spent asking the same question again.",
+        "The 3-month lines next to your companies come from the stored daily closes: they spend no calls, because the after-close refresh renews the stocks you use every day. A stock never stored is fetched the first time (at most 4 per visit) and the others show “—” until that refresh.",
+        "The whole market's biggest moves (the stocks up and down most, from FMP) are asked for only when you open them and kept for an hour: at most 2 calls an hour. Demo mode doesn't show them, because they need real prices.",
       ],
     },
     {
@@ -284,6 +376,21 @@ const en: MethodologyText = {
       ],
     },
     {
+      id: "health-scores",
+      title: "Health checks: Piotroski, Altman and Beneish",
+      body: [
+        "On Financials › Highlights, three classic scores for the last five fiscal years, computed from the 10-Ks. Each shows its parts by year and links the 10-K each year comes from. They point at what to look into; they aren't a recommendation. [lib/forensic.ts]",
+        {
+          list: [
+            "Piotroski F (Piotroski 2000), 0 to 9: a point each for positive return on assets, positive operating cash flow, return on assets up on the year before, cash flow above profit, lower long-term debt over average assets (or no debt), a higher current ratio, no more diluted shares, a higher gross margin and higher asset turnover. It measures improvement on the year before; 8–9 is high and 0–1 low, as in the study.",
+            "Altman Z (Altman 1968) for manufacturers (SIC 2000–3999): 1.2 × working capital ÷ assets + 1.4 × retained earnings ÷ assets + 3.3 × operating income ÷ assets + 0.6 × market value ÷ liabilities + 1.0 × sales ÷ assets; above 2.99 safe, below 1.81 distress. Market value is the close on the fiscal year's last trading day (FMP, the same 5-year history as Valuation) × the shares on the 10-K or 10-Q cover, adjusted for splits. For everyone else, Z″ (Altman, Hartzell and Peck 1995): 6.56, 3.26, 6.72 and 1.05 × equity ÷ liabilities, with no sales term and no prices; above 2.6 safe, below 1.1 distress.",
+            "Beneish M (Beneish 1999, eight variables): −4.84 + 0.92 DSRI + 0.528 GMI + 0.404 AQI + 0.892 SGI + 0.115 DEPI − 0.172 SGAI + 4.679 TATA − 0.327 LVGI. Above −1.78 resembles the companies caught manipulating in the study. A company growing very fast can cross the line on its sales alone, so the part that lifts it most is named. Accruals are (net income − operating cash flow) ÷ total assets (Beneish, Lee and Nichols 2013); asset quality uses current assets and net PP&E.",
+          ],
+        },
+        "A missing figure leaves that year blank and says which one; it never counts as zero. When the filing doesn't tag total liabilities, they're worked out as total assets − equity, and that's shown. Banks and insurers get none of these. The demo has no real prices, so the original Z for manufacturers (NVDA, KO) says it needs them. The formulas are checked against scripts/reference/forensic_reference.py, written separately from the papers.",
+      ],
+    },
+    {
       id: "valuation",
       title: "Valuation",
       body: [
@@ -294,10 +401,27 @@ const en: MethodologyText = {
       ],
     },
     {
+      id: "dcf-scenarios",
+      title: "Your DCF: bear, base and bull",
+      body: [
+        "On Valuation › DCF, three versions of the next five years, each with its probability. You change five figures per scenario (year-1 growth, year-5 operating margin, reinvestment rate, terminal growth and probability) and one shared discount rate; the values update as you type, in the browser, with no new calls. [lib/dcfScenarios.ts]",
+        {
+          list: [
+            "Base starting figures: the last 5 years' revenue growth rate (with the reverse DCF's limits), the TTM operating margin and TTM reinvestment = (capex − D&A) ÷ after-tax operating profit, between 0% and 100%.",
+            "Bear and bull: the slowest and fastest year of revenue growth in the last five 10-Ks (between −30% and 60%) and the lowest and highest operating margin. With fewer than three years, ±5 points of growth and ±3 of margin, flagged as a convention. Bear never beats the base and bull never trails it.",
+            "Terminal growth 2%, 2.5% and 3%; probabilities 25%, 50% and 25%. These are conventions, and say so.",
+            "Each year: growth fades in a straight line to terminal growth by year 5; the margin moves in a straight line from today's to year 5's; free cash flow = operating profit × (1 − tax) × (1 − reinvestment). Discounted at the WACC to the middle of each year, with a perpetual-growth terminal value.",
+          ],
+        },
+        "There's no value when terminal growth is at or above the WACC, a figure is out of range, or the probabilities don't add up to 100%; it says which and why, and never fills in. The sensitivity table moves the WACC and terminal growth ±1 point around the base scenario. The engine is checked against scripts/reference/dcf_reference.py: the reverse and forward DCF agree, and a constant cash flow gives the perpetuity's closed form. Saving the weighted value writes it to your notebook as a DCF fair value, with the assumptions as a note.",
+      ],
+    },
+    {
       id: "earnings",
       title: "Next results",
       body: [
         "Next results: the date FMP lists (it may be provisional until the company announces it). If FMP can't answer, it's estimated from the SEC: 52 weeks after last year's results release (8-K, item 2.02) for the same quarter, and labelled as an estimate.",
+        "On the home page, “Today” lists your companies with results in the next 14 days. FMP's date is asked only for those the SEC places 21 days away or less (one call a day per company, the same one its stock page uses); when FMP doesn't give it, the SEC estimate is shown, labelled as such.",
       ],
     },
     {
@@ -305,6 +429,23 @@ const en: MethodologyText = {
       title: "Quarter in review",
       body: [
         "The latest quarter is compared with the same quarter a year earlier (the fair comparison for seasonal businesses) and with the quarter before. Margins change in points; amounts in percent, and only between two positive figures: from or into a loss it's “—”, because a percentage there means nothing. It links to the report and to the results release (the first 8-K with item 2.02 in the 75 days after the quarter ended).",
+      ],
+    },
+    {
+      id: "thesis-kpis",
+      title: "Business figures in a thesis",
+      body: [
+        "A thesis can watch a business figure and tell you when it crosses the line you set (it must stay above or below it). It's computed from the company's SEC reports: the last 12 months to the latest 10-Q (four consecutive quarters added up), or the latest fiscal year when no quarter is newer (a 10-K). It's checked each time your theses are, and changes when the company files a new report; each report that crosses the line raises its own alert, with the figure, your line, the period and a link to the filing. [lib/kpis.ts]",
+        {
+          list: [
+            "Revenue growth: revenue over the last 12 months ÷ revenue over the 12 months a year earlier − 1.",
+            "Gross, operating and free cash flow margin: gross profit (or revenue − cost of revenue), operating income, and operating cash flow − capital spending, over revenue.",
+            "ROIC: operating income × (1 − 21%) ÷ (equity + long-term debt), as on Ratios.",
+            "Change in diluted shares: the weighted average diluted share count of the latest quarter (or year) against the same period a year earlier, adjusted for splits.",
+            "Net debt ÷ EBITDA: (long-term debt + debt due within a year − cash − short-term investments) ÷ (operating income + depreciation and amortization). Long-term debt and cash are required; the other two are added when the report has them.",
+          ],
+        },
+        "A missing figure, or a base that is zero or negative (a negative EBITDA, for example), is never filled in: the thesis says what's missing and keeps the earlier alert until the next report. Percentages are compared at one decimal and multiples at two, as shown.",
       ],
     },
     {
@@ -357,6 +498,45 @@ const en: MethodologyText = {
             "Kept in each browser: recently viewed stocks and chosen comps peers.",
           ],
         },
+      ],
+    },
+    {
+      id: "position-size",
+      title: "Position size calculator",
+      body: [
+        "In each stock's My research, in a Trading Canvas window and at /size: how many shares a rule gives, with the position value, the money at risk and the share of your money, in your currency. It uses the same formulas as the guided plan's \"How much to risk\" step. [lib/sizer.ts]",
+        {
+          list: [
+            "Stop: a price you choose, or n times the ATR (14 sessions) from the entry, n = 2 by default. The ATR comes from the 5-year daily history shared with Valuation and the guided plan, and is asked for only when you pick that rule.",
+            "Fixed share: the % of your money you accept to lose if the stop is reached.",
+            "Kelly: full, half (the default) or a quarter, from a win rate and payoff ratio you type, or from your closed trades once there are at least 20. Above 25% of your money at risk it warns: Kelly takes those odds as exact.",
+            "When the odds don't favour the idea (Kelly ≤ 0), it sizes nothing and says so. A position worth more than a quarter of your money is flagged as concentrated.",
+          ],
+        },
+        "The formulas are checked against published values: Thorp's coin example (60% at even odds: Kelly 20%) and the reference ATR computed separately in Python. It's arithmetic, not a recommendation.",
+      ],
+    },
+    {
+      id: "risk",
+      title: "Return and risk",
+      body: [
+        "These formulas sit under the portfolio, position-sizing and options tools. They're calculations on past prices: they describe what happened, not what will.",
+        {
+          list: [
+            "A period's return: price ÷ previous price − 1. Compound annual growth (CAGR): (end value ÷ start value)^(1 ÷ years) − 1.",
+            "A year is 252 sessions for stocks and ETFs, and 365 days for crypto, which trades every day.",
+            "Annual volatility: the sample standard deviation (n − 1) of daily returns × √252.",
+            "Sharpe: (mean return − the period's risk-free rate) ÷ its standard deviation × √252. Sortino: the same, divided by the deviation of the periods below the risk-free rate instead (Sortino and Price, counting every period).",
+            "Maximum drawdown: the largest fall from an earlier peak, and how long it lasted from that peak until it was regained (or until today, if it hasn't been).",
+            "Beta: covariance with the index ÷ the index's variance, over the same periods. Pearson correlation, from −1 to 1.",
+            "Value at risk (VaR) at 95 %: the loss not exceeded in 95 % of the periods. Historical: the 5th percentile of the returns, interpolated like Excel's PERCENTILE.INC; it needs at least 20 observations. Parametric: assumes a normal distribution with the sample's mean and deviation. Conditional VaR (CVaR) is the average loss beyond the VaR.",
+            "Options: Black–Scholes–Merton for European options, with a continuous dividend yield. Theta is given per year and per calendar day (÷ 365); vega and rho per percentage point (÷ 100).",
+            "Position size: fixed fraction (account × % at risk ÷ the distance from entry to stop, rounded down and never more than the account can pay for); ATR stop (entry ∓ n × the average true range of the last 14 sessions); Kelly criterion, f* = p − (1 − p) ÷ b.",
+            "Indicators: simple moving average; exponential moving average (α = 2 ÷ (n + 1), starting from the simple average); RSI with Wilder's smoothing.",
+            "Your portfolio against SPY and QQQ (the summary on the home page): your result since the first trade is what you hold today, plus what your sales brought in, less what your buys cost, fees included. To compare it, the same money goes into the fund (Long and Nickels' method): each buy buys the fund with the same dollars at that day's close and each sale sells the same dollars of it; when a sale takes out more than the fund held then, or a trade is older than the 5 years of stored prices, we say so and don't compare. Prices only: dividends aren't counted on either side. The industry split uses each company's SIC code at the SEC.",
+          ],
+        },
+        "When a calculation has no meaning (too little data, a series that doesn't move, an impossible input), we say why and show no number. Every formula is checked against published values (Hull's Black–Scholes examples, for instance) or values computed separately with Python's standard library.",
       ],
     },
     {

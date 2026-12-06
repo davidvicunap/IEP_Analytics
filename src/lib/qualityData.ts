@@ -1,8 +1,8 @@
 // Server-side: long-term quality, growth and 10-year trends for a ticker, from SEC annual
 // statements (public domain, so this is served outside the beta gate).
 import { unstable_cache } from "next/cache";
-import { getDb } from "@/db/client";
 import { getFinancials, type FinancialsPayload } from "./financials";
+import { liveCached, secDb } from "./secSample";
 import { ensureSic } from "./peers";
 import {
   assessQuality, bookValuePerShareOf, fcfMarginOf, grossMarginOf, netMarginOf, operatingMarginOf, roaOf, roeOf, roicOf,
@@ -83,7 +83,7 @@ export function qualityPayload(
 }
 
 async function buildQuality(symbol: string): Promise<{ data: QualityPayload; fetchedAt: string }> {
-  const db = getDb();
+  const db = await secDb();
   if (!db) throw new QualityError("not_configured");
   const fin = await getFinancials(symbol);
   if (!fin.ok) throw new QualityError(fin.error);
@@ -99,10 +99,9 @@ async function buildQuality(symbol: string): Promise<{ data: QualityPayload; fet
 }
 
 // Only successful payloads are cached; errors are thrown out of the cache and retried.
-const cachedQuality = unstable_cache(buildQuality, ["sec-quality-v2"], { revalidate: 21_600, tags: ["sec"] });
+const cachedQuality = liveCached(buildQuality, unstable_cache(buildQuality, ["sec-quality-v2"], { revalidate: 21_600, tags: ["sec"] }));
 
 export async function getQuality(symbol: string): Promise<Result<QualityPayload>> {
-  if (!getDb()) return { ok: false, error: "not_configured" };
   try {
     const { data, fetchedAt } = await cachedQuality(symbol);
     return { ok: true, data, fetchedAt };

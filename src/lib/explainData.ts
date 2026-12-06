@@ -16,6 +16,7 @@ import { getSecurity } from "./securities";
 import { providerCallsToday, providerDailyLimit, recordProviderCall } from "./quota";
 import type { DataIssue, Result } from "./types";
 import { getVerdict } from "./verdictData";
+import { secDb } from "./secSample";
 
 export const EXPLAIN_MODEL = "claude-opus-5-5";
 
@@ -84,7 +85,7 @@ export function explainStore(): ExplainStore | null {
 
 /** The facts for a stock, from SEC data (never from demo prices). */
 async function loadFacts(symbol: string, lang: Lang): Promise<Result<{ facts: Fact[]; name: string | null }>> {
-  const db = getDb();
+  const db = await secDb().catch(() => null);
   const [verdict, fin, security] = await Promise.all([getVerdict(symbol), getFinancials(symbol), db ? getSecurity(db, symbol).catch(() => null) : null]);
   if (!verdict.ok && !fin.ok) return { ok: false, error: fin.error };
   const quarter = fin.ok ? quarterReview(fin.data.quarterly, fin.data.shares.splits) : null;

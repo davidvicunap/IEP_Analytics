@@ -46,7 +46,7 @@ export function Panel({
       <section className={className}>
         {(action || description) && (
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            {description ? <p className="max-w-[68ch] text-[13px] leading-relaxed text-muted-foreground">{description}</p> : <span />}
+            {description ? <p className="max-w-[68ch] text-ui leading-relaxed text-muted-foreground">{description}</p> : <span />}
             {action}
           </div>
         )}
@@ -64,7 +64,7 @@ export function Panel({
             </h2>
             {action}
           </div>
-          {description && <p className="mt-0.5 max-w-[68ch] text-[13px] leading-relaxed text-muted-foreground">{description}</p>}
+          {description && <p className="mt-0.5 max-w-[68ch] text-ui leading-relaxed text-muted-foreground">{description}</p>}
         </div>
       )}
       {children}
@@ -126,7 +126,7 @@ export function Segmented<T extends string>({
           title={o.title}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-11 min-w-11 rounded-md px-3 text-[13px] font-medium transition-colors sm:h-8 sm:min-w-9",
+            "h-11 min-w-11 rounded-md px-3 text-ui font-medium transition-colors sm:h-8 sm:min-w-9",
             value === o.value ? "bg-card text-foreground ring-1 ring-border-strong" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -150,7 +150,7 @@ const TONE: Record<Tone, string> = {
 
 export function Badge({ tone = "neutral", children, className = "" }: { tone?: Tone; children: React.ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex h-5 w-fit shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium whitespace-nowrap [&>svg]:size-3", TONE[tone], className)}>
+    <span className={cn("inline-flex h-5 w-fit shrink-0 items-center gap-1 rounded-full px-2 text-2xs font-medium whitespace-nowrap [&>svg]:size-3", TONE[tone], className)}>
       {children}
     </span>
   );
@@ -345,7 +345,7 @@ export function Explain({ children, label, className = "mt-2" }: { children: Rea
       <summary className="cursor-pointer select-none text-muted-foreground hover:text-fg text-xs inline-flex items-center gap-1 min-h-7 rounded underline decoration-dotted decoration-line-strong underline-offset-4">
         {label ?? t.chart.whatIs}
       </summary>
-      <div className="mt-1.5 text-[13px] text-muted-foreground leading-relaxed">{children}</div>
+      <div className="mt-1.5 text-ui text-muted-foreground leading-relaxed">{children}</div>
     </details>
   );
 }

@@ -13,6 +13,8 @@ export type FilingRef = Pick<Filing, "accn" | "form" | "filed" | "reportDate" | 
 export interface SnapshotPayload {
   symbol: string;
   cik: number;
+  /** The SEC's industry for the company (its SIC description, in capitals as filed); null when the SEC gives none. Missing in summaries cached before it was added. */
+  industry?: string | null;
   filings: Part<{
     /** The newest periodic report (a holding's "report filed" reason). */
     report: FilingRef | null;
@@ -52,4 +54,44 @@ export function pickFilings(filings: Filing[], today = new Date().toISOString().
 /** A summary worth caching: the filings answered (a failure is asked for again next time). */
 export function settled(s: SnapshotPayload): boolean {
   return s.filings.ok;
+}
+
+// ---- Several rows in one request (the hub asks for its whole list at once) ----
+
+/** Most summaries one request may ask for; the browser splits longer lists. */
+export const MAX_SNAPSHOT_BATCH = 40;
+
+export type SnapshotItem = { ok: true; data: SnapshotPayload; fetchedAt: string } | { ok: false; error: DataIssue };
+/** /api/sec/snapshots: each symbol's own answer, so one company's failure doesn't hide the rest. */
+export type SnapshotBatch = { items: Record<string, SnapshotItem> };
+
+/** Sorted, so the same list is the same address (and the CDN's copy serves it). */
+export const snapshotsUrl = (symbols: string[]) => `/api/sec/snapshots?s=${[...symbols].sort().map(encodeURIComponent).join(",")}`;
+
+/**
+ * The symbols a batch request asks for: cleaned with `normalize`, without repeats. Null when
+ * there are none, one isn't a symbol, or there are more than a request may carry.
+ */
+export function batchSymbols(raw: string | null, normalize: (s: string) => string | null, max = MAX_SNAPSHOT_BATCH): string[] | null {
+  const parts = (raw ?? "").split(",").filter((x) => x.trim() !== "");
+  if (parts.length === 0 || parts.length > max) return null;
+  const out = new Set<string>();
+  for (const p of parts) {
+    const s = normalize(p);
+    if (!s) return null;
+    out.add(s);
+  }
+  return [...out];
+}
+
+/** A batch the CDN may keep: every row answered and its filings with it. */
+export function batchSettled(b: SnapshotBatch): boolean {
+  return Object.values(b.items).every((i) => i.ok && settled(i.data));
+}
+
+/** Splits a list into requests of at most `size` symbols. */
+export function chunk<T>(list: T[], size = MAX_SNAPSHOT_BATCH): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
 }

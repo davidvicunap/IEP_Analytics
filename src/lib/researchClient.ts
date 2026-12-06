@@ -9,9 +9,10 @@ import type { StoredAlert } from "./thesis";
 import type { ThesesPayload, ThesisView } from "./thesesData";
 import { sharedLoader, toViewResult, type ViewIssue } from "./resource";
 import { useResource } from "./useResource";
+import { NOTES_URL } from "./apiUrls";
 
 export const noteUrl = (symbol: string) => `/api/research/${encodeURIComponent(symbol)}`;
-export const NOTES_URL = "/api/research";
+export { NOTES_URL };
 export const THESES_URL = "/api/theses";
 export const thesisUrl = (symbol: string) => `/api/theses/${encodeURIComponent(symbol)}`;
 

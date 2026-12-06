@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { DeepI18n, fill, useI18n } from "@/lib/i18n";
-import { fmtAsOf, fmtNum, fmtPrice } from "@/lib/format";
+import { fmtAsOf, fmtNum, fmtPrice, fmtSignedPct } from "@/lib/format";
 import { fairValueHistory, rebaseForm, upside, type ResearchNote } from "@/lib/research";
 import { saveNote, useNote, type SaveIssue } from "@/lib/researchClient";
 import { useTrades } from "@/lib/tradesClient";
@@ -15,10 +15,12 @@ import { NumberField } from "../valuation/fields";
 import { PlanControls, PlanPreview, ThesisHistory, ThesisSummary, WatchEditor, type DraftCheck, type WatchValue } from "./Thesis";
 import { isWatched } from "@/lib/thesis";
 import type { Direction } from "@/lib/thesis";
+import { DataTable, Td, Th } from "../ui/table";
 
 // The guided plan loads with its text (deep dictionary) only when it's shown.
 const PlanBuilder = dynamic(() => import("./PlanBuilder"), { loading: () => <Skeleton className="h-96 w-full rounded-lg" /> });
 const TradesPanel = dynamic(() => import("./TradesPanel"), { loading: () => <Skeleton className="h-40 w-full rounded-lg" /> });
+const SizeCalculator = dynamic(() => import("../SizeCalculator"), { loading: () => <Skeleton className="h-96 w-full rounded-lg" /> });
 
 /** The trades logged for this stock, with its text from the deep dictionary. */
 function Trades(props: { symbol: string; price: number | null; note: ResearchNote }) {
@@ -26,6 +28,17 @@ function Trades(props: { symbol: string; price: number | null; note: ResearchNot
     <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}>
       <DeepI18n>
         <TradesPanel {...props} />
+      </DeepI18n>
+    </Suspense>
+  );
+}
+
+/** The position-size calculator, starting from the notebook's entry, stop and direction. */
+function Size({ symbol, price, note }: { symbol: string; price: number | null; note: ResearchNote }) {
+  return (
+    <Suspense fallback={<Skeleton className="h-96 w-full rounded-lg" />}>
+      <DeepI18n>
+        <SizeCalculator symbol={symbol} price={price} initial={{ entry: note.entry, stop: note.stop, direction: note.direction }} />
       </DeepI18n>
     </Suspense>
   );
@@ -62,7 +75,7 @@ const formOf = (n: ResearchNote): Form => ({
 });
 const same = (a: Form, b: Form) => (Object.keys(a) as (keyof Form)[]).every((k) => (k === "checks" ? JSON.stringify(a[k]) === JSON.stringify(b[k]) : a[k] === b[k]));
 
-export const signedPct = (v: number, lang: Lang) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtNum(Math.abs(v) * 100, lang, 1)}%`;
+export const signedPct = (v: number, lang: Lang) => fmtSignedPct(v, lang);
 
 /** "My research" tab: thesis, bull and bear points, fair value and plan, dated notes. */
 export default function ResearchPanel({ symbol, price }: { symbol: string; price: number | null }) {
@@ -181,6 +194,7 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
             />
           </DeepI18n>
         </Suspense>
+        <Size symbol={symbol} price={price} note={note} />
         {started && <Trades symbol={symbol} price={price} note={note} />}
         {started && <DatedNotes symbol={symbol} note={note} />}
         <p className="text-xs text-muted-foreground">{R.disclaimer}</p>
@@ -245,7 +259,7 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
           <PlanSummary form={form} price={price} lang={lang} />
         </Panel>
 
-        <WatchEditor value={{ direction: form.direction, reviewBy: form.reviewBy, checks: form.checks }} onChange={(w: WatchValue) => setForm((f) => ({ ...f, ...w }))} />
+        <WatchEditor symbol={symbol} value={{ direction: form.direction, reviewBy: form.reviewBy, checks: form.checks }} onChange={(w: WatchValue) => setForm((f) => ({ ...f, ...w }))} />
 
         <div className="sticky bottom-16 md:bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3 shadow-pop">
           <button type="submit" disabled={!dirty || status.kind === "saving"} className={buttonClass("primary", true)} aria-keyshortcuts="Control+S Meta+S">
@@ -272,6 +286,7 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
         </div>
       </form>
 
+      <Size symbol={symbol} price={price} note={note} />
       {started && <Trades symbol={symbol} price={price} note={note} />}
       {started && <DatedNotes symbol={symbol} note={note} />}
       <ThesisHistory symbol={symbol} note={note} />
@@ -311,34 +326,32 @@ function FairValueHistory({ note, lang }: { note: ResearchNote; lang: Lang }) {
   if (rows.length === 0) return null;
   return (
     <Panel title={R.history}>
-      <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={R.history}>
-        <table className="num w-full text-sm">
-          <thead>
-            <tr className="text-xs text-muted-foreground">
-              <th scope="col" className="py-1.5 pr-3 text-left font-normal">{R.historyCols.date}</th>
-              <th scope="col" className="py-1.5 px-2 text-right font-normal">{R.historyCols.value}</th>
-              <th scope="col" className="py-1.5 px-2 text-right font-normal">{R.historyCols.price}</th>
-              <th scope="col" className="py-1.5 pl-2 text-left font-normal">{R.historyCols.source}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((e) => {
-              const gap = upside(e.value, e.price);
-              return (
-                <tr key={e.id} className="border-t border-line">
-                  <td className="py-2 pr-3 text-muted-foreground">{fmtAsOf(e.at, lang)}</td>
-                  <td className="py-2 px-2 text-right font-medium">{e.value === null ? R.cleared : fmtPrice(e.value, lang)}</td>
-                  <td className="py-2 px-2 text-right">
-                    {e.price === null ? "—" : fmtPrice(e.price, lang)}
-                    {gap !== null && <span className="ml-1.5 text-xs text-muted-foreground">({signedPct(gap, lang)})</span>}
-                  </td>
-                  <td className="py-2 pl-2 text-muted-foreground">{R.sources[e.source]}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable label={R.history}>
+        <thead>
+          <tr>
+            <Th>{R.historyCols.date}</Th>
+            <Th num>{R.historyCols.value}</Th>
+            <Th num>{R.historyCols.price}</Th>
+            <Th>{R.historyCols.source}</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((e) => {
+            const gap = upside(e.value, e.price);
+            return (
+              <tr key={e.id}>
+                <Td className="text-muted-foreground">{fmtAsOf(e.at, lang)}</Td>
+                <Td num className="font-medium">{e.value === null ? R.cleared : fmtPrice(e.value, lang)}</Td>
+                <Td num>
+                  {e.price === null ? "—" : fmtPrice(e.price, lang)}
+                  {gap !== null && <span className="ml-1.5 text-xs text-muted-foreground">({signedPct(gap, lang)})</span>}
+                </Td>
+                <Td className="text-muted-foreground">{R.sources[e.source]}</Td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </DataTable>
     </Panel>
   );
 }
