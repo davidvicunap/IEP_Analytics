@@ -28,6 +28,7 @@ const FinancialStatements = dynamic(() => import("./FinancialStatements"), { loa
 const FinancialHighlights = dynamic(() => import("./FinancialHighlights"), { loading: tabLoading });
 const FilingsPanel = dynamic(() => import("./FilingsPanel"), { loading: tabLoading });
 const InsidersPanel = dynamic(() => import("./InsidersPanel"), { loading: tabLoading });
+const InstitutionsPanel = dynamic(() => import("./InstitutionsPanel"), { loading: tabLoading });
 const NewsPanel = dynamic(() => import("./NewsPanel"), { loading: tabLoading });
 const ResearchPanel = dynamic(() => import("./research/ResearchPanel"), { loading: tabLoading });
 const CoinOverview = dynamic(() => import("./crypto/CoinOverview"), { loading: tabLoading });
@@ -37,9 +38,9 @@ const TABS: Tab[] = ["overview", "business", "valuation", "filings", "research"]
 /** A coin has no company: its price and your research only (lib/crypto.ts). */
 const COIN_TABS: Tab[] = ["overview", "research"];
 type BusinessView = "highlights" | "income" | "balance" | "cashflow";
-type FilingsView = "filings" | "insiders" | "news";
+type FilingsView = "filings" | "insiders" | "institutions" | "news";
 const BUSINESS_VIEWS: BusinessView[] = ["highlights", "income", "balance", "cashflow"];
-const FILINGS_VIEWS: FilingsView[] = ["filings", "insiders", "news"];
+const FILINGS_VIEWS: FilingsView[] = ["filings", "insiders", "institutions", "news"];
 type ValuationView = "comps" | "history" | "dcf";
 const VALUATION_VIEWS: ValuationView[] = ["comps", "history", "dcf"];
 
@@ -289,6 +290,10 @@ export default function StockView({
           ) : filingsView === "insiders" ? (
             <Deep>
               <InsidersPanel symbol={symbol} />
+            </Deep>
+          ) : filingsView === "institutions" ? (
+            <Deep>
+              <InstitutionsPanel symbol={symbol} />
             </Deep>
           ) : (
             <NewsPanel symbol={symbol} exchange={identity.exchange} onSeeAllFilings={() => setView("filings")} />

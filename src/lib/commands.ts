@@ -19,6 +19,7 @@ export const SECTIONS = {
   dcf: { words: ["dcf", "descontado", "discounted", "expectativas", "expectations", "implied", "implicito"], path: "?tab=valuation" },
   filings: { words: ["filings", "informes", "presentaciones", "sec"], path: "?tab=filings" },
   insiders: { words: ["insiders", "directivos", "form4"], path: "?tab=filings&view=insiders" },
+  institutions: { words: ["institutions", "institucionales", "instituciones", "13f", "holders", "tenedores", "inversores"], path: "?tab=filings&view=institutions" },
   news: { words: ["noticias", "news"], path: "?tab=filings&view=news" },
   research: { words: ["analisis", "research", "tesis", "thesis", "notas", "notes"], path: "?tab=research" },
   report: { words: ["10-k", "10k", "informe", "report", "lector", "reader", "leer", "read"], path: "/report" },

@@ -274,3 +274,52 @@ export const events = pgTable(
   },
   (t) => [index("events_at_idx").on(t.at), index("events_owner_idx").on(t.owner, t.name)],
 );
+
+/**
+ * Tickers' CUSIPs, read from the SEC's fails-to-deliver files (public data) to find a company in
+ * the 13F data sets. A ticker not found has no CUSIP and is looked for again a week later.
+ */
+export const cusips = pgTable("cusips", {
+  symbol: text("symbol").primaryKey(),
+  cusip: text("cusip"),
+  seenOn: date("seen_on", { mode: "string" }), // the settlement date it was last listed with
+  source: text("source"), // the fails-to-deliver file
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+});
+
+/** Each quarter loaded from the SEC's Form 13F data sets, or the reason it couldn't be. */
+export const instQuarters = pgTable("inst_quarters", {
+  period: date("period", { mode: "string" }).primaryKey(), // the quarter-end the reports are for
+  file: text("file").notNull(),
+  receivedFrom: date("received_from", { mode: "string" }).notNull(),
+  receivedTo: date("received_to", { mode: "string" }).notNull(),
+  publishedAt: timestamp("published_at", { withTimezone: true }), // the data set's Last-Modified
+  managers: integer("managers"), // managers with a holdings report for the quarter
+  status: text("status").notNull(), // "ok" or "failed"
+  reason: text("reason"),
+  processedAt: timestamp("processed_at", { withTimezone: true }).notNull(),
+});
+
+/** The CUSIPs a quarter has been read for: none held is then an answer, not a gap. */
+export const instCoverage = pgTable(
+  "inst_coverage",
+  {
+    period: date("period", { mode: "string" }).notNull(),
+    cusip: text("cusip").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.period, t.cusip] })],
+);
+
+/** Shares each manager reports in a security at a quarter's end (options and bonds left out). */
+export const instPositions = pgTable(
+  "inst_positions",
+  {
+    period: date("period", { mode: "string" }).notNull(),
+    cusip: text("cusip").notNull(),
+    cik: integer("cik").notNull(),
+    name: text("name").notNull(),
+    shares: doublePrecision("shares").notNull(),
+    value: doublePrecision("value").notNull(), // US dollars
+  },
+  (t) => [primaryKey({ columns: [t.period, t.cusip, t.cik] }), index("inst_positions_cusip_idx").on(t.cusip, t.period)],
+);

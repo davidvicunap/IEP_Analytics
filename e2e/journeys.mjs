@@ -2255,6 +2255,57 @@ await test("crypto: Bitcoin found by name; its page has the price, our chart and
   await m.context().close();
 });
 
+await test("institutions: a company's 13F holders on the SEC sample, the quarter and its 45-day lag first; each holder's part worked out again from the shares; reached from the Filings tab; outside the sample said so; 320 px in Spanish", async () => {
+  const p = await page({ lang: "en", theme: "dark", colorScheme: "dark", secSample: true });
+  await p.goto(base + "/stock/KO?tab=filings");
+  const view = p.getByRole("button", { name: "Institutions", exact: true });
+  await until(async () => {
+    if ((await view.getAttribute("aria-pressed")) !== "true") await view.click();
+    return (await view.getAttribute("aria-pressed")) === "true";
+  }, "Institutions never opened");
+  await p.waitForURL(/view=institutions/);
+  const rows = p.getByTestId("inst-top").locator("tr");
+  await rows.first().waitFor();
+  await p.getByTestId("inst-quarter").getByText("(45 days)", { exact: false }).waitFor();
+
+  // The page shows what the API answers, and each holder's part is its shares over all 13F shares.
+  const r = await p.context().request.get(`${base}/api/sec/institutions/KO`);
+  const { data } = await r.json();
+  assert(data.kind === "report" && data.quarter.due > data.quarter.period, `answer ${data.kind}`);
+  const o = data.ownership;
+  const n = (s) => Number(s.replace(/[,%]/g, ""));
+  assert(n(await p.getByTestId("inst-holders").innerText()) === o.holders, "holders");
+  assert((await rows.count()) === o.top.length && o.top.length === 10, `rows ${await rows.count()}`);
+  const total = o.shares;
+  for (let i = 0; i < 3; i++) {
+    const cells = await rows.nth(i).locator("td").allInnerTexts();
+    assert(n(cells[0]) === o.top[i].shares, `shares row ${i}`);
+    assert(Math.abs(n(cells[1]) - (o.top[i].shares / total) * 100) <= 0.051, `part row ${i}: ${cells[1]}`);
+    if (o.top[i].previous === 0) assert(cells[2] === "New", `change row ${i}`);
+  }
+  // Holders rank by shares.
+  assert(o.top.every((t, i) => i === 0 || o.top[i - 1].shares >= t.shares), "ranked");
+  await p.getByTestId("institutions").getByText("How it's calculated").click();
+  await p.getByText("can count the same shares twice", { exact: false }).waitFor();
+  await axe(p);
+
+  // A company outside the demo's sample.
+  await p.goto(base + "/stock/TSLA?tab=filings&view=institutions");
+  await p.getByTestId("institutions").getByText("Not in the demo's SEC sample", { exact: false }).waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  const m = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await m.goto(base + "/stock/NVDA?tab=filings&view=institutions");
+  await m.getByTestId("inst-top").locator("tr").first().waitFor();
+  await m.getByTestId("inst-quarter").getByText("(45 días)", { exact: false }).waitFor();
+  await axe(m);
+  const wide = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(wide <= 0, `the page scrolls ${wide} px sideways at 320`);
+  assert(m.errors.length === 0, m.errors.join(" | "));
+  await m.context().close();
+});
+
 await test("trading canvas: a template, linked windows, notes and a plan written on the canvas land in the company's notebook, a window moved by keyboard and by drag, close and undo, maximize, saved across reloads; a sheet on phones", async () => {
   const p = await page({ lang: "en" });
   await p.route(/\/api\/search\?q=/, (r) => {

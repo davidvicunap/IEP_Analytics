@@ -13,6 +13,7 @@ describe("reading a line", () => {
     expect(parse("orcl valoración")).toMatchObject({ section: "valuation", rest: "orcl" });
     expect(parse("dcf msft")).toMatchObject({ section: "dcf", rest: "msft" });
     expect(parse("insiders oracle")).toMatchObject({ section: "insiders", rest: "oracle" });
+    expect(parse("13f ko")).toMatchObject({ section: "institutions", rest: "ko" });
     expect(parse("NVDA estados")).toMatchObject({ section: "statements", rest: "nvda" });
     expect(parse("seguir ko")).toMatchObject({ action: "follow", rest: "ko" });
     expect(parse("orcl")).toMatchObject({ section: null, action: null, rest: "orcl" });

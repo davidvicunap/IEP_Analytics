@@ -49,6 +49,8 @@ describe("where an error happened", () => {
   it("names SEC requests by the kind of file, never the company", () => {
     expect(secEndpoint("https://data.sec.gov/submissions/CIK0000789019.json")).toBe("submissions");
     expect(secEndpoint("https://data.sec.gov/api/xbrl/companyfacts/CIK0000021344.json")).toBe("companyfacts");
+    expect(secEndpoint("https://www.sec.gov/files/structureddata/data/form-13f-data-sets/01mar2026-31may2026_form13f.zip")).toBe("13f-data-sets");
+    expect(secEndpoint("https://www.sec.gov/data-research/sec-markets-data/fails-deliver-data")).toBe("fails-to-deliver");
     expect(secEndpoint("https://data.sec.gov/api/xbrl/frames/us-gaap/Revenues/USD/CY2025.json")).toBe("frames");
     expect(secEndpoint("https://www.sec.gov/Archives/edgar/data/1341439/000134143926000099/wk-form4_1.xml")).toBe("archives-xml");
     expect(secEndpoint("https://www.sec.gov/Archives/edgar/data/1341439/000134143926000099/index.json")).toBe("archives-index");

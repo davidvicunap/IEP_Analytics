@@ -334,6 +334,22 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "institutions",
+      title: "Inversores institucionales (13F)",
+      body: [
+        "Informes SEC › Instituciones muestra quién tiene la acción según los conjuntos de datos del Formulario 13F de la SEC (dominio público). Todo gestor con 100 millones de dólares o más en acciones cotizadas en EE. UU. declara lo que tenía al cierre de cada trimestre, en 45 días. La SEC publica lo recibido en periodos de tres meses (del 1 de junio al 31 de agosto están las posiciones al 30 de junio), unas semanas después de cerrar cada periodo: las cifras llegan con meses de retraso y la página dice de qué trimestre son, cuándo vencía el plazo y cuándo se publicó el conjunto. [lib/thirteenF.ts, lib/institutionsData.ts]",
+        {
+          list: [
+            "Qué declaraciones cuentan: para cada gestor, su última declaración completa del trimestre (una enmienda de tipo «restatement» la reemplaza) más las enmiendas que añaden posiciones presentadas después. Los avisos (13F-NT) no tienen posiciones. Las declaraciones tardías de un trimestre que llegan en el periodo siguiente no se incluyen.",
+            "Qué se suma: acciones (SH) tal como se declaran, sin opciones (put o call) ni importes de principal (bonos); varias líneas de un gestor para el mismo valor se suman. Gestores que comparten decisiones sobre una posición pueden declararla cada uno, así que los totales pueden contar dos veces las mismas acciones; por eso no damos un porcentaje de las acciones en circulación.",
+            "Cambios: frente al trimestre anterior, gestores que entraron (no la tenían), que salieron (ya no declaran ninguna), que subieron o bajaron su número de acciones. Un gestor nuevo entre los mayores aparece como «Nueva». Si el trimestre anterior no está cargado, no se muestra ningún cambio.",
+            "CUSIP: las declaraciones identifican los valores por CUSIP, no por ticker. Lo tomamos de las listas de entregas fallidas (fails-to-deliver) de la SEC, que dan los dos; un ticker que no aparece en las últimas no se puede buscar, y la página lo dice.",
+            "Carga: un proceso diario lee el conjunto de datos de la SEC por partes (su índice, las dos tablas pequeñas y la de posiciones descomprimida al vuelo) y guarda solo las empresas que alguien sigue, tiene o analiza; un trimestre por ejecución. Si un conjunto no se puede leer, el trimestre queda marcado como no disponible y la página lo dice en vez de presentar el anterior como el último. No gasta llamadas a FMP.",
+          ],
+        },
+      ],
+    },
+    {
       id: "crypto",
       title: "Criptomonedas (BTC y ETH)",
       body: [
@@ -675,6 +691,22 @@ const en: MethodologyText = {
           ],
         },
         "The engine is checked against a trade worked by hand with commissions and slippage (verified in Python), a test that tries to read the next day and must fail, and that adding days after a date changes nothing before it. Past results don't predict future results. FMP cost: none once the series are stored; at most 4 first fills per request for a company never stored.",
+      ],
+    },
+    {
+      id: "institutions",
+      title: "Institutional holders (13F)",
+      body: [
+        "Filings › Institutions shows who holds the stock according to the SEC's Form 13F data sets (public domain). Every manager with $100 million or more in US-listed shares reports what it held at the end of each quarter, within 45 days. The SEC publishes what it received in three-month windows (1 June to 31 August holds the positions on 30 June), a few weeks after each window closes: the figures are months old and the page says which quarter they're for, when reports were due and when the data set came out. [lib/thirteenF.ts, lib/institutionsData.ts]",
+        {
+          list: [
+            "Which reports count: for each manager, its latest full report for the quarter (a restatement amendment replaces it) plus amendments filed after it that add holdings. Notices (13F-NT) carry no holdings. Late reports for a quarter that arrive in the next window aren't included.",
+            "What's added up: shares (SH) as reported, without options (puts and calls) or principal amounts (bonds); a manager's several lines for one security are added together. Managers that share decisions over a holding can each report it, so totals can count the same shares twice; that's why there's no percentage of shares outstanding.",
+            "Changes: against the quarter before, managers that started (held none), left (report none now), and added or cut shares. A new holder among the largest shows as New. If the quarter before isn't loaded, no change is shown.",
+            "CUSIP: reports name securities by CUSIP, not ticker. We take it from the SEC's fails-to-deliver lists, which give both; a ticker missing from the latest lists can't be looked up, and the page says so.",
+            "Loading: a daily job reads the SEC's data set in pieces (its directory, the two small tables and the holdings table inflated as it streams) and keeps only the companies someone follows, holds or researches, one quarter a run. If a data set can't be read, that quarter is marked as missing and the page says so rather than showing the one before as the latest. It spends no FMP calls.",
+          ],
+        },
       ],
     },
     {
