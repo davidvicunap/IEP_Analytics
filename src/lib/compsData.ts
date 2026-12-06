@@ -46,7 +46,8 @@ const coverShares = unstable_cache(
   { revalidate: 86_400, tags: ["sec"] },
 );
 
-async function coverOf(cik: number): Promise<CoverShares | null> {
+/** The latest cover-page share count, or null when there is none or it can't be read now (logged). */
+export async function coverOf(cik: number): Promise<CoverShares | null> {
   try {
     return await coverShares(cik);
   } catch (e) {

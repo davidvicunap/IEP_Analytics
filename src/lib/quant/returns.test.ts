@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import ref from "../__fixtures__/quant-reference.json";
 import { must } from "./result";
-import { annualizedReturn, cagr, cagrOfSeries, growthOf, logReturns, PERIODS_PER_YEAR, simpleReturns, totalReturn, yearsBetween } from "./returns";
+import { annualizedReturn, cagr, cagrOfSeries, growthOf, logReturns, momentum, PERIODS_PER_YEAR, simpleReturns, totalReturn, yearsBetween } from "./returns";
 
 describe("returns", () => {
   it("hand-checked: 100 → 110 → 99 is +10 % then −10 %, −1 % overall", () => {
@@ -42,5 +42,22 @@ describe("returns", () => {
     expect(cagr(0, 100, 1)).toEqual({ ok: false, reason: "invalid_input" });
     expect(cagr(100, 120, 0)).toEqual({ ok: false, reason: "invalid_input" });
     expect(totalReturn([-1.5])).toEqual({ ok: false, reason: "invalid_input" });
+  });
+});
+
+describe("momentum, 12 minus 1", () => {
+  it("is the return from a year ago to a month ago, the last month left out", () => {
+    // 253 closes: 100 a year ago (index 0), 130 a month ago (index 231), then a fall to 90 today.
+    const xs = Array.from({ length: 253 }, (_, i) => (i === 0 ? 100 : i === 231 ? 130 : i > 231 ? 90 : 110));
+    expect(must(momentum(xs))).toBeCloseTo(0.3, 12);
+    // Longer series read only their last year.
+    expect(must(momentum([50, 60, ...xs]))).toBeCloseTo(0.3, 12);
+    expect(must(momentum([10, 20, 30, 40], 3, 1))).toBeCloseTo(30 / 10 - 1, 12);
+  });
+
+  it("refuses a series shorter than a year and impossible prices", () => {
+    expect(momentum(Array.from({ length: 252 }, () => 10))).toEqual({ ok: false, reason: "too_short" });
+    expect(momentum([10, 0, 12], 2, 1)).toEqual({ ok: false, reason: "invalid_input" });
+    expect(momentum([10, 11, 12], 1, 1)).toEqual({ ok: false, reason: "invalid_input" });
   });
 });

@@ -2457,9 +2457,12 @@ await test("AI explanation: written on request, every sentence links to the fact
 
 // ---- Screener and quarter in review (SEC endpoints answered with fixtures) ----------------------
 
-const screenRow = (symbol, rank, industry, ratios) => ({
+const MEASURES = { quality: ["roic", "grossMargin", "operatingMargin", "piotroski"], growth: ["revenueGrowth", "epsGrowth", "fcfGrowth"], health: ["debtToEquity", "altmanZ"] };
+const noMeasures = () => Object.fromEntries(Object.values(MEASURES).flat().map((m) => [m, null]));
+const screenRow = (symbol, rank, industry, ratios, factors = { quality: null, growth: null, health: null }) => ({
   symbol, name: `${symbol} Inc.`, cik: rank, rank, sic: 7372, industry, type: "general", revenue: 1e9 * (10 - rank),
   ratios: { revenueGrowth: null, grossMargin: null, operatingMargin: null, netMargin: null, fcfMargin: null, roic: null, roe: null, debtToEquity: null, epsGrowth: null, ...ratios },
+  factors, composite: null, detail: { group: null, values: noMeasures(), pct: noMeasures() },
 });
 
 await test("screener: quick screens, filters and sorting drive the request; results link to stocks", async () => {
@@ -2474,10 +2477,9 @@ await test("screener: quick screens, filters and sorting drive the request; resu
   });
   await p.goto(base + "/screener");
   await p.getByText("2 of 4,821 companies match").waitFor();
-  await p.getByRole("button", { name: "Quality" }).click();
+  await p.getByRole("button", { name: "Quality", exact: true }).click();
   await p.waitForURL(/roic=15/);
-  await p.waitForFunction(() => true);
-  await p.getByRole("button", { name: "Quality" }).and(p.locator("[aria-pressed=true]")).waitFor();
+  await p.getByRole("button", { name: "Quality", exact: true }).and(p.locator("[aria-pressed=true]")).waitFor();
   assert(asked.some((q) => q.includes("roic=15") && q.includes("gm=40") && q.includes("de=0.5")), `requests ${asked.join(" | ")}`);
   // A threshold typed by hand, then a sort on a column.
   await p.getByLabel("Revenue growth (min)").fill("10");
@@ -2516,6 +2518,136 @@ await test("screener: on a phone the results scroll inside their box, never the 
   await p.locator("#screener-more").getByText("Sector").first().waitFor();
   await axe(p);
   await p.context().close();
+});
+
+// The screener's percentile rule, written again here: the narrowest SIC group (4, 3, then 2 digits)
+// with 10 companies; a measure needs 5 values in it; ties count half; lower debt ranks higher; a
+// factor is the mean of at least half its measures; the composite is the weighted mean.
+function expectedScores(rows, weights = { quality: 1, growth: 1, health: 1 }) {
+  const code = (sic, level) => Math.floor(sic / 10 ** (4 - level));
+  const inGroup = (sic, level, c) => sic && code(sic, level) === c;
+  return rows.map((r) => {
+    let group = null;
+    for (const level of [4, 3, 2]) {
+      const size = r.sic ? rows.filter((x) => inGroup(x.sic, level, code(r.sic, level))).length : 0;
+      if (size >= 10) { group = { level, code: code(r.sic, level), size }; break; }
+    }
+    const pct = (m) => {
+      const v = r.detail.values[m];
+      if (!group || v === null) return null;
+      const vals = rows.filter((x) => inGroup(x.sic, group.level, group.code)).map((x) => x.detail.values[m]).filter((x) => x !== null);
+      if (vals.length < 5) return null;
+      const p = Math.round(((vals.filter((x) => x < v).length + vals.filter((x) => x === v).length / 2) / vals.length) * 100);
+      return m === "debtToEquity" ? 100 - p : p;
+    };
+    const factors = {};
+    for (const [f, ms] of Object.entries(MEASURES)) {
+      const got = ms.map(pct).filter((x) => x !== null);
+      factors[f] = got.length >= Math.ceil(ms.length / 2) ? got.reduce((a, b) => a + b, 0) / got.length : null;
+    }
+    const on = Object.keys(MEASURES).filter((f) => weights[f] > 0);
+    const composite = on.length && on.every((f) => factors[f] !== null) ? on.reduce((a, f) => a + weights[f] * factors[f], 0) / on.reduce((a, f) => a + weights[f], 0) : null;
+    return { symbol: r.symbol, group, factors, composite };
+  });
+}
+
+await test("screener factors: percentiles within the industry and a weighted composite, on the SEC sample", async () => {
+  let step = "scores";
+  try {
+  // Every company in the sample, scored by the server; the same rule recomputed here must agree.
+  const all = (await (await fetch(base + "/api/sec/screener?size=all")).json()).data;
+  assert(all.rows.length === all.total, `all ${all.total} companies in one answer`);
+  const want = expectedScores(all.rows);
+  for (const [i, r] of all.rows.entries()) {
+    const e = want[i];
+    assert(JSON.stringify(r.detail.group) === JSON.stringify(e.group), `${r.symbol}: group ${JSON.stringify(r.detail.group)} vs ${JSON.stringify(e.group)}`);
+    for (const f of Object.keys(MEASURES)) assert(r.factors[f] === e.factors[f], `${r.symbol}: ${f} ${r.factors[f]} vs ${e.factors[f]}`);
+    assert(r.composite === e.composite, `${r.symbol}: composite ${r.composite} vs ${e.composite}`);
+  }
+  assert(all.rows.filter((r) => r.composite !== null).length >= 20, "most of the sample has a composite");
+  assert(all.rows.filter((r) => r.type === "bank").every((r) => r.composite === null), "banks have no factor scores");
+
+  const p = await page({ lang: "en", secSample: true, user: newUser() });
+  const asked = [];
+  p.on("request", (r) => r.url().includes("/api/sec/screener") && asked.push(new URL(r.url()).search));
+  await p.goto(base + "/screener?size=all&sort=composite");
+  const rows = p.locator("table tbody tr:not([hidden])");
+  const best = [...want].filter((r) => r.composite !== null).sort((a, b) => b.composite - a.composite || a.symbol.localeCompare(b.symbol))[0];
+  await rows.first().getByRole("link", { name: new RegExp(`^${best.symbol}`) }).waitFor();
+  assert((await rows.first().innerText()).includes(String(Math.round(best.composite))), `top composite ${Math.round(best.composite)} shown`);
+
+  step = "growth off";
+  // Growth off: the composite is quality and health only, and the order follows.
+  await p.getByRole("group", { name: "Growth: Weight in the composite" }).getByRole("button", { name: "Off" }).click();
+  await p.waitForURL(/w=1-0-1/);
+  await p.waitForFunction(() => !document.querySelector("[aria-busy=true]"));
+  const noGrowth = expectedScores(all.rows, { quality: 1, growth: 0, health: 1 }).filter((r) => r.composite !== null).sort((a, b) => b.composite - a.composite || a.symbol.localeCompare(b.symbol));
+  await rows.first().getByRole("link", { name: new RegExp(`^${noGrowth[0].symbol}`) }).waitFor();
+  assert(asked.some((q) => q.includes("w=1-0-1")), `requests ${asked.join(" | ")}`);
+
+  step = "quality minimum";
+  // A minimum on quality: every row shown meets it.
+  await p.getByTestId("factor-quality").getByLabel("Minimum percentile").fill("70");
+  await p.waitForURL(/fq=70/);
+  await p.waitForFunction(() => !document.querySelector("[aria-busy=true]"));
+  const minWant = expectedScores(all.rows, { quality: 1, growth: 0, health: 1 }).filter((r) => r.factors.quality !== null && r.factors.quality >= 70);
+  await p.getByText(`${minWant.length} of ${all.total} companies match`).waitFor();
+
+  step = "out of range";
+  // A percentile over 100 is marked and not applied.
+  await p.getByLabel("Composite: minimum").fill("150");
+  await p.getByRole("alert").getByText("Type a percentile from 0 to 100. This one isn't applied.").waitFor();
+  await p.waitForTimeout(400);
+  assert(!p.url().includes("fc="), `applied: ${p.url()}`);
+  await p.getByLabel("Composite: minimum").fill("");
+
+  step = "detail";
+  // What's behind a score: its industry, each measure's figure and percentile.
+  const first = minWant.sort((a, b) => a.symbol.localeCompare(b.symbol))[0];
+  const open = p.getByRole("button", { name: new RegExp(`What's behind ${first.symbol}'s scores`) });
+  await open.click();
+  assert((await open.getAttribute("aria-expanded")) === "true", "expanded");
+  const detail = p.locator(`#${await open.getAttribute("aria-controls")}`);
+  await detail.getByText(/^Compared with the \d+ companies/).waitFor();
+  assert((await detail.innerText()).includes(`Quality ${Math.round(first.factors.quality)}`), "quality score in the detail");
+  await detail.getByRole("rowheader", { name: "Piotroski F" }).waitFor();
+  await axe(p);
+
+  step = "saved screen";
+  // Saved with its factors and weights, cleared, reopened.
+  await p.getByRole("button", { name: "Save screen" }).click();
+  await p.getByLabel("Screen name").fill("Quality, no growth");
+  await p.getByLabel("Screen name").press("Enter");
+  await p.getByRole("button", { name: "Clear filters" }).click();
+  await p.waitForURL((u) => !u.search.includes("fq="));
+  assert(p.url().includes("w=1-0-1"), "clearing filters keeps your weights");
+  await p.getByRole("button", { name: "Top quarter of their industry" }).click();
+  await p.waitForURL(/fc=75/);
+  await p.getByRole("button", { name: "Quality, no growth", exact: true }).click();
+  await p.waitForURL((u) => u.search.includes("fq=70") && u.search.includes("w=1-0-1") && !u.search.includes("fc="));
+
+  step = "value and momentum";
+  // Value and momentum need real prices: the demo says so rather than set simulated prices against real filings.
+  const yours = p.locator("#your-value-momentum");
+  await yours.getByRole("heading", { name: "Value and momentum: your companies" }).waitFor();
+  await yours.getByText("This needs real market prices. Demo prices are simulated, so it isn't calculated in the demo.").waitFor();
+  const api = await fetch(base + "/api/screener/yours?s=KO");
+  assert(api.status === 503 && (await api.json()).error === "demo_prices", `yours: ${api.status}`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  step = "phone";
+  // Spanish, on a phone: the factor controls wait behind "More filters"; nothing scrolls sideways.
+  const m = await page({ lang: "es", secSample: true, width: 320, height: 720, touch: true });
+  await m.goto(base + "/screener?sort=composite");
+  await m.getByRole("button", { name: /^Más filtros: factores/ }).click();
+  await m.getByRole("group", { name: "Calidad: Peso en la compuesta" }).waitFor();
+  assert((await m.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, "horizontal overflow at 320 px");
+  await axe(m);
+  await m.context().close();
+  } catch (e) {
+    throw new Error(`${step}: ${e.message}`);
+  }
 });
 
 await test("quarter in review: the latest quarter against a year ago and the quarter before, with its reports", async () => {

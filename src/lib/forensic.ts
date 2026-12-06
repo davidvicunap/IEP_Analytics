@@ -12,8 +12,8 @@
 //    Companies: Revisiting the Z-Score and ZETA Models") for everyone else.
 //  - Beneish M: M. D. Beneish (1999), "The Detection of Earnings Manipulation", Financial
 //    Analysts Journal 55(5), 24–36. The eight-variable model and its −1.78 cut-off.
-import type { BusinessType } from "./ratios";
-import type { LineKey, Period, SharesHistory, StatementSet } from "./secFinancials";
+import type { BusinessType, RatioInputs } from "./ratios";
+import type { Cell, LineKey, Period, SharesHistory, StatementSet } from "./secFinancials";
 import type { Candle } from "./types";
 import { adjustedShares, sharesAt } from "./valuation";
 
@@ -377,6 +377,41 @@ export function forensicScores(annual: StatementSet, type: BusinessType, sic: nu
     altman: set(scoredYears(annual, 0), (i) => altmanYear(annual, i, r, model), { model }),
     beneish: set(scoredYears(annual, 1), (i) => beneishYear(annual, i, r)),
   };
+}
+
+// ---- From yearly SEC frames (the screener) ------------------------------------------------------
+
+/**
+ * Piotroski F and Altman Z″ for the screener, from yearly frames (lib/secFrames.ts): `cur` is the
+ * year, `prior` the one before; `assetsPrev` gives the assets a year earlier still. The same
+ * formulas as the stock page on those three year ends. Altman is Z″ for everyone (book equity):
+ * the screener has no share prices, where the stock page uses the original Z for manufacturers.
+ */
+export function frameScores(cur: RatioInputs, prior: RatioInputs | null, type: BusinessType): { piotroski: number | null; altmanZ: number | null } {
+  if (type === "bank" || type === "insurance") return { piotroski: null, altmanZ: null };
+  const p = prior ?? {};
+  const line = (now: number | undefined, before?: number, earlier?: number): Cell[] => [earlier, before, now].map((v) => ({ value: typeof v === "number" && Number.isFinite(v) ? v : null }));
+  const set: StatementSet = {
+    periods: [0, 1, 2].map((k) => ({ end: `${2000 + k}-12-31`, label: `Y${k}` })),
+    lines: {
+      totalAssets: line(cur.assets, cur.assetsPrev ?? p.assets, p.assetsPrev),
+      netIncome: line(cur.netIncome, p.netIncome),
+      operatingCashFlow: line(cur.ocf, p.ocf),
+      longTermDebt: line(cur.longTermDebt, p.longTermDebt),
+      currentAssets: line(cur.currentAssets, p.currentAssets),
+      currentLiabilities: line(cur.currentLiabilities, p.currentLiabilities),
+      dilutedShares: line(cur.dilutedShares, p.dilutedShares),
+      revenue: line(cur.revenue, p.revenue ?? cur.revenuePrev),
+      grossProfit: line(cur.grossProfit, p.grossProfit),
+      costOfRevenue: line(cur.costOfRevenue, p.costOfRevenue),
+      operatingIncome: line(cur.operatingIncome),
+      retainedEarnings: line(cur.retainedEarnings),
+      totalLiabilities: line(cur.totalLiabilities),
+      equity: line(cur.equity),
+    },
+  };
+  const r = new Reader(set, () => null);
+  return { piotroski: piotroskiYear(set, 2, r).value, altmanZ: altmanYear(set, 2, r, "z2").value };
 }
 
 // ---- Market value at each fiscal year end (original Z) -----------------------------------------

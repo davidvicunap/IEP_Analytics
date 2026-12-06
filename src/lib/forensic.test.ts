@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import ref from "./__fixtures__/forensic-reference.json";
-import { BENEISH, beneishDriver, forensicScores, isManufacturer, yearEndValues, type ScoreSet, type YearScore } from "./forensic";
+import { BENEISH, beneishDriver, forensicScores, frameScores, isManufacturer, yearEndValues, type ScoreSet, type YearScore } from "./forensic";
 import type { LineKey, Period, StatementSet } from "./secFinancials";
 
 // The made-up manufacturer of scripts/reference/forensic_reference.py, whose values are
@@ -184,5 +184,33 @@ describe("market value at a fiscal year end", () => {
 
   it("leaves out a year with no close in the week before it, or no share count yet", () => {
     expect(yearEndValues(candles, shares, ["2025-06-30", "2024-12-31", "2023-12-31"])).toEqual([]);
+  });
+});
+
+describe("the screener's scores from yearly SEC frames", () => {
+  // Worked by hand. The year before: assets 90 → 100; this year 100 → 110.
+  const prior = { netIncome: 8, assets: 100, assetsPrev: 90, ocf: 10, longTermDebt: 30, currentAssets: 40, currentLiabilities: 25, dilutedShares: 50, revenue: 80, grossProfit: 32 };
+  const cur = {
+    netIncome: 12, assets: 110, assetsPrev: 100, ocf: 15, longTermDebt: 28, currentAssets: 48, currentLiabilities: 26, dilutedShares: 49, revenue: 95, grossProfit: 40,
+    operatingIncome: 16, retainedEarnings: 35, totalLiabilities: 60, equity: 50,
+  };
+
+  it("Piotroski F: all nine signals improve", () => {
+    // ROA 12/100 > 0; CFO 15/100 > 0; ROA 0.12 vs 8/90; accruals (12 − 15)/100 < 0; leverage
+    // 28/105 vs 30/95; current ratio 48/26 vs 40/25; shares 49 vs 50; gross margin 40/95 vs 32/80;
+    // turnover 95/100 vs 80/90.
+    expect(frameScores(cur, prior, "general").piotroski).toBe(9);
+    expect(frameScores({ ...cur, dilutedShares: 52 }, prior, "general").piotroski).toBe(8);
+    expect(frameScores(cur, null, "general").piotroski).toBeNull(); // needs the year before
+  });
+
+  it("Altman Z″ with Altman's published weights, for every company (no share price)", () => {
+    const z = 6.56 * ((48 - 26) / 110) + 3.26 * (35 / 110) + 6.72 * (16 / 110) + 1.05 * (50 / 60);
+    expect(frameScores(cur, prior, "general").altmanZ).toBeCloseTo(z, 12);
+    expect(z).toBeCloseTo(4.2017, 4);
+    // Total liabilities not tagged: assets − equity (110 − 50, the same 60), as on the stock page.
+    expect(frameScores({ ...cur, totalLiabilities: undefined }, prior, "general").altmanZ).toBeCloseTo(z, 12);
+    expect(frameScores(cur, prior, "bank")).toEqual({ piotroski: null, altmanZ: null });
+    expect(frameScores({ ...cur, retainedEarnings: undefined }, prior, "general").altmanZ).toBeNull();
   });
 });
