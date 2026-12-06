@@ -201,6 +201,28 @@ const es = {
     sourceValuation: "Valoración con el precio de {d} frente a su historia desde {from}.",
     how: "Cómo se calcula",
   },
+  crypto: {
+    label: "Criptomoneda",
+    industry: "Criptomonedas",
+    none: {
+      title: "No hay una empresa detrás",
+      body: "{name} no es una empresa: no tiene estados financieros, informes a la SEC, fechas de resultados ni múltiplos de valoración, así que esas pestañas no están. Aquí tienes su precio, su gráfico, cuánto se ha movido y tu propio análisis.",
+    },
+    figures: {
+      title: "Cuánto se ha movido",
+      oneYear: "Último año",
+      oneYearMeta: "Desde el {d}",
+      volatility: "Volatilidad",
+      volatilityMeta: "Un año de movimientos diarios, sobre 365 días",
+      worstFall: "Peor caída",
+      worstFallMeta: "Del {from} al {to}",
+      recovered: "recuperada el {d}",
+      notRecovered: "aún sin recuperar",
+      worstDay: "Peor día",
+      source: "Cierres diarios: {src}, del {from} al {to}. Una moneda cotiza todos los días, también los fines de semana: un año son 365 movimientos diarios, y su día termina a medianoche UTC.",
+      na: { too_short: "Menos de un año guardado", other: "—" },
+    },
+  },
   stock: {
     earnings: {
       listed: "Próximos resultados: {d}",

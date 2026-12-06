@@ -201,6 +201,28 @@ const en: CoreDict = {
     sourceValuation: "Valuation at the price of {d} against its history since {from}.",
     how: "How it's calculated",
   },
+  crypto: {
+    label: "Cryptocurrency",
+    industry: "Crypto",
+    none: {
+      title: "No company behind it",
+      body: "{name} isn't a company: it has no financial statements, SEC filings, results dates or valuation multiples, so those tabs aren't here. What's here is its price, its chart, how much it has moved and your own research.",
+    },
+    figures: {
+      title: "How it has moved",
+      oneYear: "Past year",
+      oneYearMeta: "From {d}",
+      volatility: "Volatility",
+      volatilityMeta: "A year of daily moves, over 365 days",
+      worstFall: "Worst fall",
+      worstFallMeta: "{from} to {to}",
+      recovered: "back by {d}",
+      notRecovered: "not back yet",
+      worstDay: "Worst day",
+      source: "Daily closes: {src}, {from} to {to}. A coin trades every day, weekends too: a year is 365 daily moves, and its day ends at midnight UTC.",
+      na: { too_short: "Under a year stored", other: "—" },
+    },
+  },
   stock: {
     earnings: {
       listed: "Next results: {d}",

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { FUNDS, MAX_BACKTEST, UNIVERSES, type Universe } from "@/lib/backtestLab";
 import { getBacktestPrices } from "@/lib/backtestData";
 import { hubSymbols } from "@/lib/companies";
+import { isCrypto } from "@/lib/crypto";
 import { dataSource, isDemo, normalizeSymbol, priceStoreDeps } from "@/lib/data";
 import { notebookOwner, researchStore } from "@/lib/researchServer";
 import { parseScreen, runScreen } from "@/lib/screener";
@@ -35,6 +36,7 @@ export async function GET(req: Request) {
 
   let symbols: string[];
   let matched: number | undefined;
+  let coins: string[] = [];
   if (universe === "funds") symbols = [...FUNDS];
   else if (universe === "screen") {
     const q = params.get("q");
@@ -59,11 +61,15 @@ export async function GET(req: Request) {
         return fail("upstream", 502);
       }
     }
-    symbols = hubSymbols({ notes, trades, followed }).slice(0, MAX_BACKTEST);
+    const all = hubSymbols({ notes, trades, followed });
+    // Coins trade every day: the rules here run on the market's days, so they're named and left out.
+    coins = all.filter(isCrypto);
+    symbols = all.filter((x) => !isCrypto(x)).slice(0, MAX_BACKTEST);
   }
 
   try {
-    const data = await getBacktestPrices({ universe, symbols, matched }, deps, fills, dataSource());
+    const priced = await getBacktestPrices({ universe, symbols, matched }, deps, fills, dataSource());
+    const data = { ...priced, leftOut: [...priced.leftOut, ...coins.map((symbol) => ({ symbol, reason: "crypto" }))] };
     return NextResponse.json({ ok: true, data, fetchedAt: data.pricesAt ?? new Date().toISOString() }, { headers: { "Cache-Control": "private, max-age=60" } });
   } catch (e) {
     logError("build", e);

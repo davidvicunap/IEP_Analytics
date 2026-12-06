@@ -1229,6 +1229,7 @@ const enDeep: DeepDict = {
       horizon: { "1": "1 day", "10": "10 days" },
     },
     notes: {
+      crypto: "Only coins: they trade every day, so a year is 365 daily moves and the year ahead is 12 months of 30 days.",
       short: "{s}'s prices start on {d}: every figure uses the {n} your holdings share.",
       leftOut: "Left out of every figure, with no stored prices yet: {list}. The after-close refresh stores them.",
       years: "{n} years",
@@ -1245,6 +1246,7 @@ const enDeep: DeepDict = {
       tooShort: "{s}'s prices start on {d}: your holdings share {n} market days, and these figures need at least {min}.",
     },
     source: "Daily closes from {q}, in today's terms after splits, without dividends. {from} to {to}: {n} market days.",
+    sourceCoins: "Daily closes from {q}, a coin's day ending at midnight UTC. {from} to {to}: {n} days, weekends included; beta against SPY on its market days.",
     how: [
       "Each holding weighs what it's worth at the last close (your shares today); a followed list weighs each the same. The weights stay fixed over the window.",
       "Only days when every holding has a close count; if one starts later, the window starts with it.",
@@ -1506,6 +1508,7 @@ const enDeep: DeepDict = {
       noCompanies: "None of these companies has stored prices yet.",
     },
     leftOut: {
+      crypto: "a coin: it trades every day, and these rules run on the market's days",
       title: "Not in the test",
       not_stored: "no stored prices yet",
       stale: "prices end {d}",

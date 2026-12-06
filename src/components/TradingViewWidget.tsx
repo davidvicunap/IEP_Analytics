@@ -1,5 +1,6 @@
 "use client";
 
+import { coinOf } from "@/lib/crypto";
 import { useEffect, useRef, useState } from "react";
 import { currentTheme, DEFAULT_THEME, type Theme } from "@/lib/theme";
 import { ExpandIcon } from "./icons";
@@ -18,9 +19,12 @@ export function useResolvedTheme(): Theme {
 
 /**
  * TradingView symbol for a US listing: exchange prefix where it's unambiguous, share classes
- * with a dot (BRK-B → BRK.B). Without a known exchange TradingView resolves the bare ticker.
+ * with a dot (BRK-B → BRK.B). Without a known exchange TradingView resolves the bare ticker. A coin
+ * is its exchange pair (lib/crypto.ts).
  */
 export function tvSymbol(symbol: string, exchange?: string): string {
+  const coin = coinOf(symbol.toUpperCase());
+  if (coin) return coin.tv;
   const s = symbol.toUpperCase().replace(/-/g, ".");
   const ex = (exchange ?? "").toUpperCase();
   if (ex.includes("NASDAQ")) return `NASDAQ:${s}`;

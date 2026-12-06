@@ -334,6 +334,22 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "crypto",
+      title: "Criptomonedas (BTC y ETH)",
+      body: [
+        "Bitcoin y Ether se abren en la página de una acción, como /stock/BTCUSD y /stock/ETHUSD: su precio (FMP, con su hora), nuestro gráfico con los precios diarios guardados (el de TradingView a un clic), las cifras de abajo y tu análisis y operaciones. No hay pestañas de empresa: una moneda no tiene estados financieros, informes a la SEC, fechas de resultados ni múltiplos. [lib/crypto.ts]",
+        {
+          list: [
+            "Días: una moneda cotiza todos los días, también los fines de semana. Su día termina a medianoche UTC y la barra se guarda desde una hora después; los fines de semana son días como los demás.",
+            "Último año: el último cierre ÷ el cierre de 365 días antes (o el anterior más cercano) − 1. Volatilidad: la desviación típica muestral de las rentabilidades diarias del último año × √365. Peor caída: desde un máximo, en todos los días guardados (hasta 5 años). Peor día: la peor rentabilidad diaria del último año.",
+            "Riesgo de la cartera: si todas las posiciones son monedas, un año son 365 rentabilidades diarias y el año que viene, 12 meses de 30 días; la beta frente a SPY se mide en los días de mercado (el fin de semana de una moneda cuenta en su movimiento de viernes a lunes). Con acciones, se usan los días que todas tienen (días de mercado): el movimiento del fin de semana de una moneda cuenta en el del lunes, y el año son 252.",
+            "El buscador encuentra las monedas por nombre o código sin llamadas. BTC solo es el ticker de un fondo cotizado, así que las monedas van por su par con el dólar. El backtester no las mezcla con acciones: sus reglas usan los días de mercado.",
+          ],
+        },
+        "Coste en FMP: según su documentación, el plan gratuito incluye la cotización y 5 años de precios diarios de BTCUSD y ETHUSD (lo consultamos en su documentación, no gastando llamadas). Una cotización es 1 llamada por moneda y periodo de caché; la primera carga de su historia, 1; después, como mucho 1 al día. Sin perfil ni fechas de resultados. La cotización conjunta de criptomonedas no está en el plan gratuito.",
+      ],
+    },
+    {
       id: "limits",
       title: "Límites",
       body: [
@@ -659,6 +675,22 @@ const en: MethodologyText = {
           ],
         },
         "The engine is checked against a trade worked by hand with commissions and slippage (verified in Python), a test that tries to read the next day and must fail, and that adding days after a date changes nothing before it. Past results don't predict future results. FMP cost: none once the series are stored; at most 4 first fills per request for a company never stored.",
+      ],
+    },
+    {
+      id: "crypto",
+      title: "Crypto (BTC and ETH)",
+      body: [
+        "Bitcoin and Ether open on the stock page, as /stock/BTCUSD and /stock/ETHUSD: their price (FMP, with its time), our chart on the stored daily prices (TradingView's one click away), the figures below and your research and trades. There are no company tabs: a coin has no financial statements, SEC filings, results dates or multiples. [lib/crypto.ts]",
+        {
+          list: [
+            "Days: a coin trades every day, weekends too. Its day ends at midnight UTC and the bar is stored from an hour later; weekends are days like any other.",
+            "Past year: the last close ÷ the close 365 days earlier (or the nearest before it) − 1. Volatility: the sample standard deviation of the last year's daily returns × √365. Worst fall: from a peak, over every stored day (up to 5 years). Worst day: the worst daily return of the last year.",
+            "Portfolio risk: when every holding is a coin, a year is 365 daily returns and the year ahead 12 months of 30 days; beta against SPY is measured on market days (a coin's weekend counts in its Friday-to-Monday move). With stocks, the days used are those every holding has (market days): a coin's weekend move counts in Monday's, and the year is 252.",
+            "The search finds coins by name or code without a call. BTC alone is an exchange-traded fund's ticker, so coins go by their pair with the dollar. The backtester doesn't mix them with stocks: its rules run on market days.",
+          ],
+        },
+        "FMP cost: by its documentation, the free plan includes the quote and 5 years of daily prices for BTCUSD and ETHUSD (checked in the documentation, not by spending calls). A quote is 1 call per coin per cache period; the first fill of its history, 1; then at most 1 a day. No profile or results dates. The batch crypto quote isn't on the free plan.",
       ],
     },
     {

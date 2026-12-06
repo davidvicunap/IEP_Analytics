@@ -9,6 +9,7 @@ import { fmtAsOf, fmtBig, fmtDate, fmtNum, fmtPrice, rangePosition } from "@/lib
 import type { StockIdentity, StockSections } from "@/lib/data";
 import type { DataIssue, DataSource, Profile, Quote, Result } from "@/lib/types";
 import { TAB_EVENT } from "@/lib/shortcuts";
+import { CRYPTO_EXCHANGE, isCrypto } from "@/lib/crypto";
 import { useRecent } from "@/lib/watchlist";
 import HighlightsCard, { HighlightsCardSkeleton } from "./HighlightsCard";
 import ExplainPanel from "./ExplainPanel";
@@ -29,9 +30,12 @@ const FilingsPanel = dynamic(() => import("./FilingsPanel"), { loading: tabLoadi
 const InsidersPanel = dynamic(() => import("./InsidersPanel"), { loading: tabLoading });
 const NewsPanel = dynamic(() => import("./NewsPanel"), { loading: tabLoading });
 const ResearchPanel = dynamic(() => import("./research/ResearchPanel"), { loading: tabLoading });
+const CoinOverview = dynamic(() => import("./crypto/CoinOverview"), { loading: tabLoading });
 
 type Tab = "overview" | "business" | "valuation" | "filings" | "research";
 const TABS: Tab[] = ["overview", "business", "valuation", "filings", "research"];
+/** A coin has no company: its price and your research only (lib/crypto.ts). */
+const COIN_TABS: Tab[] = ["overview", "research"];
 type BusinessView = "highlights" | "income" | "balance" | "cashflow";
 type FilingsView = "filings" | "insiders" | "news";
 const BUSINESS_VIEWS: BusinessView[] = ["highlights", "income", "balance", "cashflow"];
@@ -137,7 +141,11 @@ export default function StockView({
   sections: StockSections;
 }) {
   const { t } = useI18n();
-  const { tab, setTab, businessView, filingsView, valuationView, setView } = useStockUrlState();
+  const coin = isCrypto(identity.symbol);
+  const TABS_HERE = coin ? COIN_TABS : TABS;
+  const url = useStockUrlState();
+  const { setTab, businessView, filingsView, valuationView, setView } = url;
+  const tab: Tab = TABS_HERE.includes(url.tab) ? url.tab : "overview";
   const [visited, setVisited] = useState<Set<Tab>>(() => new Set([tab]));
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const { record } = useRecent();
@@ -178,13 +186,13 @@ export default function StockView({
 
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
     let n: number | null = null;
-    if (e.key === "ArrowRight") n = (i + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") n = (i - 1 + TABS.length) % TABS.length;
+    if (e.key === "ArrowRight") n = (i + 1) % TABS_HERE.length;
+    else if (e.key === "ArrowLeft") n = (i - 1 + TABS_HERE.length) % TABS_HERE.length;
     else if (e.key === "Home") n = 0;
-    else if (e.key === "End") n = TABS.length - 1;
+    else if (e.key === "End") n = TABS_HERE.length - 1;
     if (n === null) return;
     e.preventDefault();
-    choose(TABS[n]);
+    choose(TABS_HERE[n]);
     tabRefs.current[n]?.focus();
   };
 
@@ -192,9 +200,9 @@ export default function StockView({
   useEffect(() => {
     const onTab = (e: Event) => {
       const i = (e as CustomEvent<number>).detail;
-      if (!TABS[i]) return;
+      if (!TABS_HERE[i]) return;
       e.preventDefault();
-      choose(TABS[i]);
+      choose(TABS_HERE[i]);
       tabRefs.current[i]?.focus({ preventScroll: true });
     };
     window.addEventListener(TAB_EVENT, onTab);
@@ -215,7 +223,7 @@ export default function StockView({
       <div ref={pinMark} aria-hidden="true" className="!mb-0 h-px scroll-mt-[var(--app-header,57px)]" />
       <div className="sticky top-[var(--app-header,57px)] z-20 -mx-4 flex items-stretch bg-bg px-4 sm:mx-0 sm:px-0">
       <div role="tablist" aria-label={fill(t.ux.sectionsOf, { s: symbol })} className="-mx-4 pl-4 pr-12 sm:mx-0 sm:px-0 flex min-w-0 flex-1 gap-1 overflow-x-auto border-b border-line scrollbar-none [mask-image:linear-gradient(to_right,black_80%,transparent)] sm:[mask-image:none]">
-        {TABS.map((k, i) => (
+        {TABS_HERE.map((k, i) => (
           <button
             key={k}
             ref={(el) => {
@@ -239,8 +247,15 @@ export default function StockView({
         <PinnedQuote symbol={symbol} quote={quote} shown={pinned} />
       </div>
 
-      {panel("overview", <Overview identity={identity} quote={quote} goTo={setTab} />)}
       {panel(
+        "overview",
+        coin ? (
+          <CoinOverview symbol={symbol} name={identity.name} exchange={identity.exchange} price={quote?.price ?? null} onResearch={() => setTab("research")} />
+        ) : (
+          <Overview identity={identity} quote={quote} goTo={setTab} />
+        ),
+      )}
+      {!coin && panel(
         "business",
         <div className="space-y-6">
           <SubNav label={t.stock.tabs.business} value={businessView} onChange={setView} options={BUSINESS_VIEWS.map((v) => ({ value: v, label: t.stock.views[v] }))} />
@@ -264,8 +279,8 @@ export default function StockView({
           )}
         </div>,
       )}
-      {panel("valuation", <Deep><ValuationPanel symbol={symbol} view={valuationView} onView={setView} /></Deep>)}
-      {panel(
+      {!coin && panel("valuation", <Deep><ValuationPanel symbol={symbol} view={valuationView} onView={setView} /></Deep>)}
+      {!coin && panel(
         "filings",
         <div className="space-y-6">
           <SubNav label={t.stock.tabs.filings} value={filingsView} onChange={setView} options={FILINGS_VIEWS.map((v) => ({ value: v, label: t.stock.views[v] }))} />
@@ -360,7 +375,7 @@ function StockHeader({
             {identity.exchange && (
               <>
                 <Dot />
-                <span>{identity.exchange}</span>
+                <span>{identity.exchange === CRYPTO_EXCHANGE ? t.crypto.label : identity.exchange}</span>
               </>
             )}
             <Suspense fallback={null}>
@@ -423,7 +438,7 @@ function StockHeader({
         </div>
       )}
       {quote && <KeyFacts quote={quote} />}
-      <NextEarnings symbol={identity.symbol} />
+      {!isCrypto(identity.symbol) && <NextEarnings symbol={identity.symbol} />}
       <FairValueLine symbol={identity.symbol} price={quote?.price ?? null} onOpen={() => goTo("research")} />
     </section>
   );

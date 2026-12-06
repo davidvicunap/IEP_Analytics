@@ -84,6 +84,50 @@ describe("portfolio risk against the reference portfolio (scripts/reference/quan
   });
 });
 
+describe("coins trade every day", () => {
+  // The reference closes on consecutive calendar days, weekends included.
+  const calendar = asset.map((_, i) => new Date(Date.parse("2026-01-05T00:00:00Z") + i * 86_400_000).toISOString().slice(0, 10));
+  const coinSeries = (closes: readonly number[]): Close[] => closes.map((close, i) => ({ time: calendar[i], close }));
+  const coins = new Map<string, readonly Close[]>([...base, ["BTCUSD", coinSeries(asset)], ["ETHUSD", coinSeries(third)]]);
+  const stockVol = must(report({ basis: "followed", positions: [{ symbol: "MSFT", shares: null }] }).volatility);
+
+  it("annualizes over 365 days and reads the year ahead in months of 30 days when every holding is a coin", () => {
+    const r = report({ basis: "followed", positions: [{ symbol: "BTCUSD", shares: null }], series: coins });
+    expect(r.calendar).toEqual({ year: 365, month: 30 });
+    // The same daily returns as MSFT's, so only the year changes.
+    expect(must(r.volatility)).toBeCloseTo(stockVol * Math.sqrt(365 / 252), 12);
+    const mc = must(r.monteCarlo);
+    expect(mc.bands.map((b) => b.step)).toEqual(Array.from({ length: 12 }, (_, i) => 30 * (i + 1)));
+  });
+
+  it("measures a coin's beta on the market's days: its weekend counts in the move from Friday to Monday", () => {
+    // On market days the coin closes where SPY does; on weekends it wanders and comes back.
+    const days: Close[] = [];
+    const spy = new Map(base.get("SPY")!.map((d) => [d.time, d.close]));
+    let friday = benchmark[0];
+    for (let t = Date.parse(`${DAYS[0]}T00:00:00Z`); t <= Date.parse(`${DAYS.at(-1)}T00:00:00Z`); t += 86_400_000) {
+      const time = new Date(t).toISOString().slice(0, 10);
+      const dow = new Date(t).getUTCDay();
+      if (spy.has(time)) friday = spy.get(time)!;
+      days.push({ time, close: dow === 6 ? friday * 1.05 : dow === 0 ? friday * 0.97 : spy.get(time)! });
+    }
+    const r = report({ basis: "followed", positions: [{ symbol: "BTCUSD", shares: null }], series: new Map([...base, ["BTCUSD", days]]) });
+    expect(r.calendar.year).toBe(365);
+    expect(must(r.beta)).toBeCloseTo(1, 12);
+    expect(r.holdings[0].beta).toBeCloseTo(1, 12);
+    // The weekend's wander is still in its volatility.
+    expect(must(r.volatility)).toBeGreaterThan(stockVol);
+  });
+
+  it("keeps the market's year when coins and stocks share the market days", () => {
+    const r = report({ basis: "followed", positions: [{ symbol: "BTCUSD", shares: null }, { symbol: "KO", shares: null }], series: coins });
+    expect(r.calendar).toEqual({ year: 252, month: 21 });
+    // Only the days both have: the weekdays among the coin's days.
+    expect(r.window.from).toBe("2026-01-05");
+    expect(must(r.monteCarlo).bands.at(-1)!.step).toBe(252);
+  });
+});
+
 describe("the time-weighted return of your record", () => {
   const trades: Trade[] = (ref.timeWeighted.trades as [number, string, "buy" | "sell", number, number, number][]).map(([day, sym, side, shares, price, fees], i) => ({
     id: String(i),
