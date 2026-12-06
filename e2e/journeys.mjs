@@ -780,7 +780,7 @@ await test("your companies: a phone keeps the page from scrolling sideways", asy
   const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO"], width: 320, height: 640, touch: true });
   await p.goto(base + "/");
   await p.getByTestId("company-KO").waitFor();
-  const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert(over <= 0, `page overflows by ${over}px`);
   await p.context().close();
 });
@@ -948,7 +948,7 @@ await test("filing reader: sections in the URL, risk changes flagged, only-chang
   // Back reads the latest report again; the picker follows once it's in.
   const picker = p.getByLabel("Informe", { exact: true });
   await until(async () => (await picker.inputValue()) === "0001341439-26-000026", async () => `back didn't return to the latest report (shows ${await picker.inputValue()})`);
-  const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert(over <= 0, `page overflows by ${over}px`);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
@@ -1123,7 +1123,7 @@ await test("price chart: phones from 320 px, without sideways scroll; touch targ
     await p.goto(base + "/stock/KO");
     const sec = p.locator("#price");
     await sec.getByRole("group", { name: /^Gráfico de precios diarios de KO/ }).waitFor();
-    const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert(wide <= 0, `${width} px: ${wide} px of sideways scroll`);
     const small = await sec.locator("button").evaluateAll((bs) => bs.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 44).map((b) => `${b.textContent?.trim()} ${Math.round(b.getBoundingClientRect().height)}px`));
     assert(small.length === 0, `${width} px, small targets: ${small.join(", ")}`);
@@ -1346,7 +1346,7 @@ await test("financials: highlights in words, statements in one unit, three readi
   for (const view of ["highlights", "income"]) {
     await phone.goto(base + `/stock/ORCL?tab=business&view=${view}`);
     await phone.getByText(view === "income" ? "Cifras en miles de millones de dólares; negativos entre paréntesis." : /^Los ingresos crecieron/).waitFor();
-    const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert(over <= 0, `${view}: page overflows by ${over}px`);
   }
   await axe(phone);
@@ -2341,7 +2341,7 @@ await test("health checks: Piotroski, Altman and Beneish from the 10-Ks, each pa
   const link = table.getByRole("link", { name: /^FY\d{4}: the 10-K on SEC\.gov$/ }).last();
   const href = await link.getAttribute("href");
   assert(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/1045810\/\d+\/[\d-]+-index\.htm$/.test(href), `10-K link ${href}`);
-  assert(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll at 390 px");
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scroll at 390 px");
   await axe(p);
   // ORCL isn't a manufacturer (Z″, no prices) and reports no gross profit: those scores say so.
   await p.goto(base + "/stock/ORCL?tab=business&view=highlights");
@@ -2510,7 +2510,7 @@ await test("screener: on a phone the results scroll inside their box, never the 
   await p.route(/\/api\/sec\/screener/, (r) => r.fulfill(json({ ok: true, fetchedAt: "2026-11-08T07:00:00Z", data: { year: 2025, updatedAt: "2026-11-08T07:00:00Z", total: 10, matched: 1, rows: [screenRow("SOFT", 1, "SERVICES-PREPACKAGED SOFTWARE", { roic: 0.31 })] } })));
   await p.goto(base + "/screener");
   await p.getByRole("link", { name: /SOFT/ }).waitFor();
-  assert((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, "horizontal overflow");
+  assert((await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, "horizontal overflow");
   // The detailed filters wait behind one button, so the results are close to the top.
   const more = p.getByRole("button", { name: /^Más filtros/ });
   assert(!(await p.locator("#screener-more").isVisible()), "detailed filters open before asking");
@@ -2642,7 +2642,7 @@ await test("screener factors: percentiles within the industry and a weighted com
   await m.goto(base + "/screener?sort=composite");
   await m.getByRole("button", { name: /^Más filtros: factores/ }).click();
   await m.getByRole("group", { name: "Calidad: Peso en la compuesta" }).waitFor();
-  assert((await m.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, "horizontal overflow at 320 px");
+  assert((await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, "horizontal overflow at 320 px");
   await axe(m);
   await m.context().close();
   } catch (e) {
@@ -2864,7 +2864,7 @@ await test("DCF: bear, base and bull with probabilities, refused inputs explaine
   assert((await sens.getByRole("row").count()) === 6, "five rows of terminal growth plus the header");
   const middle = (await sens.getByRole("cell").filter({ hasText: "your base" }).innerText()).replace(/\s*\(your base\)/, "");
   assert(Number(middle.replace(/[$,]/g, "")) === mid, `middle cell ${middle} vs base ${mid}`);
-  assert(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll at 390 px");
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scroll at 390 px");
   await axe(p);
 
   // Saved to the notebook as a DCF value, with the assumptions as a note.
@@ -2937,7 +2937,7 @@ await test("position size: fixed share, ATR stop and Kelly, with refusals explai
   const stopValue = Number(text.match(/stop \$([\d.]+)\.$/)[1]);
   assert(Math.abs(stopValue - (50 - 2 * atrValue)) < 0.011, `ATR stop ${stopValue} vs 50 − 2 × ${atrValue}`);
   await box.getByText(`If the price reaches $${stopValue.toFixed(2)}`, { exact: false }).waitFor();
-  assert(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll at 390 px");
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scroll at 390 px");
   await axe(p);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();

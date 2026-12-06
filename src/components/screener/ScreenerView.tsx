@@ -140,7 +140,7 @@ export default function ScreenerView() {
         </button>
         <div id="screener-more" className={`space-y-5 ${moreFilters ? "" : "hidden"} sm:block`}>
         <FactorControls screen={screen} setScreen={setScreen} />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]">
           <SelectField label={S.sector} value={screen.division ?? ""} onChange={(v) => setScreen((s) => ({ ...s, division: (v || null) as Division | null }))}>
             <option value="">{S.allSectors}</option>
             {DIVISIONS.map((d) => (
@@ -154,7 +154,7 @@ export default function ScreenerView() {
             <p className="control-label mb-1.5" id="size-label">
               {S.size}
             </p>
-            <Segmented label={S.size} value={screen.size} onChange={(v) => setScreen((s) => ({ ...s, size: v as Size }))} options={SIZES.map((z) => ({ value: z, label: S.sizes[z] }))} />
+            <Segmented fill label={S.size} value={screen.size} onChange={(v) => setScreen((s) => ({ ...s, size: v as Size }))} options={SIZES.map((z) => ({ value: z, label: S.sizes[z] }))} />
           </div>
         </div>
 
@@ -410,7 +410,7 @@ function ScoreDetail({ row, lang }: { row: ScreenHit; lang: Lang }) {
   return (
     <div className="max-w-4xl space-y-3 whitespace-normal">
       <p className="text-ui text-muted-foreground">{groupText}</p>
-      <div className="grid gap-x-8 gap-y-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3">
         {FACTORS.map((f) => (
           <table key={f} className="w-full self-start text-ui">
             <caption className="mb-1 text-left font-medium">
@@ -483,7 +483,7 @@ function FactorControls({ screen, setScreen }: { screen: Screen; setScreen: (f: 
     <fieldset>
       <legend className="control-label mb-1">{F.title}</legend>
       <p className="mb-3 max-w-[68ch] text-xs leading-relaxed text-muted-foreground">{F.intro}</p>
-      <div className="grid gap-x-6 gap-y-5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-3">
         {FACTORS.map((f) => (
           <fieldset key={f} className="space-y-2.5" data-testid={`factor-${f}`}>
             <legend className="text-ui font-medium">{F.names[f]}</legend>
