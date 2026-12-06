@@ -37,6 +37,7 @@ export const PAGES = {
   canvas: { words: ["canvas", "lienzo", "mesa", "workspace", "trading", "ventanas", "windows"], href: "/canvas" },
   size: { words: SIZE_WORDS, href: "/size" },
   options: { words: OPTIONS_WORDS, href: "/options" },
+  backtest: { words: ["backtest", "backtester", "backtesting", "estrategia", "strategy", "regla", "rule", "walk-forward", "walkforward"], href: "/backtest" },
 } as const;
 export type PageId = keyof typeof PAGES;
 

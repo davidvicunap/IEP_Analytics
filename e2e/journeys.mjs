@@ -329,7 +329,7 @@ await test("keyboard shortcuts: ? lists them, g then h/s/c goes, 1–5 pick a st
   await p.context().close();
 });
 
-await test("navigation: research, canvas and screener; More holds portfolio risk, the options lab and the method; the old list addresses open the hub; a sheet on phones", async () => {
+await test("navigation: research, canvas and screener; More holds portfolio risk, the options lab, the backtester and the method; the old list addresses open the hub; a sheet on phones", async () => {
   const p = await page({ lang: "en" });
   await p.goto(base + "/");
   await p.getByRole("heading", { level: 1, name: "My research" }).waitFor();
@@ -342,6 +342,7 @@ await test("navigation: research, canvas and screener; More holds portfolio risk
   await axe(p);
   // Portfolio risk and the options lab are pages of their own, one click from More.
   await p.getByRole("link", { name: /Options lab/ }).waitFor();
+  await p.getByRole("link", { name: /Backtester/ }).waitFor();
   await p.getByRole("link", { name: /Portfolio risk/ }).click();
   await p.waitForURL((u) => u.pathname === "/portfolio");
   await p.getByRole("heading", { level: 1, name: "Portfolio risk" }).waitFor();
@@ -2062,6 +2063,134 @@ await test("options lab: without a company nothing is guessed (price and volatil
   await axe(p);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
+});
+
+await test("backtester: a moving-average rule on the funds, SPY's line worked out again here; settings in the address, refused values explained, costs, the chart by keyboard, trades and a walk-forward test out of sample", async () => {
+  const p = await page({ lang: "en", user: newUser(), theme: "dark", colorScheme: "dark" });
+  await p.goto(base + "/backtest?u=funds");
+  await p.getByTestId("bt-results").waitFor({ timeout: 30_000 });
+  await p.getByText("Today's list, tested on the past").waitFor();
+  assert((await p.getByText("Past results don't predict future results.").count()) >= 3, "the warning beside each result");
+
+  // The same prices the page tested, read here: SPY bought at the close of the rule's first decision (day 200).
+  const r = await p.context().request.get(`${base}/api/backtest/prices?u=funds`);
+  const { data } = await r.json();
+  const from = 200;
+  const to = data.dates.length - 1;
+  const fmt = (iso) => new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(iso + "T00:00:00"));
+  const period = await p.getByTestId("bt-period").innerText();
+  assert(period === `${fmt(data.dates[from])} to ${fmt(data.dates[to])} · ${data.companies.length} companies`, `period ${period}`);
+  const years = (Date.parse(data.dates[to]) - Date.parse(data.dates[from])) / (365.25 * 86_400_000);
+  const spyCagr = (data.spy[to] / data.spy[from]) ** (1 / years) - 1;
+  const stats = await p.getByTestId("bt-stats").innerText();
+  const shown = Number(/SPY held, a year: ([+−-]?[\d.]+)%/.exec(stats)[1].replace("−", "-"));
+  assert(Math.abs(shown - spyCagr * 100) <= 0.051, `SPY a year ${shown} vs ${(spyCagr * 100).toFixed(3)}`);
+
+  // The trade list: 20 rows, then all of them.
+  const trades = Number((await p.getByTestId("bt-trade-count").innerText()).replace(/,/g, ""));
+  const rows = p.getByTestId("bt-trades").locator("tbody tr");
+  assert((await rows.count()) === Math.min(20, trades), `rows ${await rows.count()} of ${trades}`);
+  if (trades > 20) {
+    await p.getByTestId("bt-trades-all").click();
+    await until(async () => (await rows.count()) === trades, "all trades");
+  }
+
+  // The chart: arrows and Home/End move the readout; no shortcut fires.
+  const readout = p.getByTestId("bt-readout");
+  assert((await readout.innerText()).startsWith(fmt(data.dates[to])), await readout.innerText());
+  await p.getByTestId("bt-equity").focus();
+  await p.keyboard.press("Home");
+  await until(async () => (await readout.innerText()).startsWith(fmt(data.dates[from])), async () => `Home: ${await readout.innerText()}`);
+  await p.keyboard.press("ArrowRight");
+  await until(async () => (await readout.innerText()).startsWith(fmt(data.dates[from + 1])), "→ a day");
+  assert(new URL(p.url()).pathname === "/backtest", "a shortcut fired");
+
+  // A refused value is explained and not applied; a pair that can't go together is named.
+  const fast = p.getByLabel("Fast average (days)");
+  await fast.fill("1");
+  await p.getByTestId("bt-invalid-fast").getByText("Use 2 to 250, whole numbers.", { exact: false }).waitFor();
+  assert(!new URL(p.url()).searchParams.has("fast"), "a refused value reached the address");
+  await fast.fill("200");
+  await p.getByTestId("bt-problem").getByText("The fast average needs fewer days than the slow one.").waitFor();
+  await fast.fill("20");
+  await until(() => new URL(p.url()).searchParams.get("fast") === "20", "fast=20 in the address");
+  await p.getByTestId("bt-problem").waitFor({ state: "detached" });
+
+  // Costs are on by default; with none, nothing is paid.
+  assert(/Commissions paid: US\$ [1-9]/.test(await p.getByTestId("bt-results").innerText()), "costs on by default");
+  await p.getByLabel("Commission per trade ($)").fill("0");
+  await p.getByLabel("Slippage (bp)").fill("0");
+  await until(async () => (await p.getByTestId("bt-results").innerText()).includes("Commissions paid: US$ 0.00."), "no costs");
+  const q = new URL(p.url()).searchParams;
+  assert(q.get("fee") === "0" && q.get("slip") === "0" && q.get("u") === "funds", `address ${p.url()}`);
+
+  // Momentum: the top 3 by 12-month return, rebalanced monthly; the address keeps it, and a reload starts from it.
+  await p.getByRole("button", { name: "Momentum", exact: true }).click();
+  await p.getByLabel("Hold the top").fill("3");
+  await until(() => new URL(p.url()).searchParams.get("r") === "momentum" && new URL(p.url()).searchParams.get("top") === "3", async () => `address ${p.url()}`);
+  await p.getByTestId("bt-how").getByText("holds the 3 companies with the best return over the past 12 months", { exact: false }).waitFor();
+  await p.reload();
+  await p.getByTestId("bt-results").waitFor({ timeout: 30_000 });
+  assert((await p.getByRole("button", { name: "Momentum", exact: true }).getAttribute("aria-pressed")) === "true", "momentum after a reload");
+  assert((await p.getByLabel("Hold the top").inputValue()) === "3", "top 3 after a reload");
+
+  // Back to moving averages for the walk-forward: windows of 504 days chosen, 126 traded, from day 200.
+  await p.getByRole("button", { name: "Moving averages", exact: true }).click();
+  await p.getByTestId("bt-wf-run").click();
+  await p.getByTestId("bt-wf-result").waitFor({ timeout: 30_000 });
+  let windows = 0;
+  for (let s = 200; ; s += 126) {
+    const outFrom = s + 504;
+    const outTo = Math.min(outFrom + 125, data.dates.length - 1);
+    if (outTo - outFrom + 1 < 21) break;
+    windows++;
+    if (outTo === data.dates.length - 1) break;
+  }
+  const table = p.getByRole("region", { name: "Walk-forward windows" });
+  assert((await table.locator("tbody tr").count()) === windows, `windows ${await table.locator("tbody tr").count()} vs ${windows}`);
+  const wf = await p.getByTestId("bt-wf-result").innerText();
+  assert(wf.includes("In sample, for contrast") && wf.includes(`${fmt(data.dates[200 + 504])} to `), `out of sample starts after the first choice: ${wf.slice(0, 200)}`);
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("backtester: your companies on a phone in Spanish from 320 px; no companies or saved screens say what to do; a saved screen tests its first companies", async () => {
+  const p = await page({ lang: "es", width: 320, height: 760, touch: true, user: newUser(), watchlist: ["MSFT", "KO", "JPM"] });
+  await p.goto(base + "/backtest");
+  await p.getByTestId("bt-results").waitFor({ timeout: 30_000 });
+  assert((await p.getByTestId("bt-period").innerText()).endsWith("· 3 empresas"), await p.getByTestId("bt-period").innerText());
+  await p.getByText("Estas empresas se eligieron hoy", { exact: false }).waitFor();
+  await p.getByText("Los resultados pasados no predicen los futuros.").first().waitFor();
+  await p.getByRole("button", { name: "Momento", exact: true }).click();
+  await p.getByTestId("bt-results").waitFor();
+  await axe(p);
+  const wide = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(wide <= 0, `the page scrolls ${wide} px sideways at 320`);
+
+  // No saved screens: the way to make one.
+  await p.getByRole("button", { name: "Un filtro guardado" }).click();
+  await p.getByTestId("bt-empty").getByText("Aún no tienes filtros guardados", { exact: false }).waitFor();
+  await p.getByTestId("bt-empty").getByRole("link", { name: "Abrir el buscador" }).waitFor();
+  // With one, its first companies (all 48 matches in the sample, under the 50 cap).
+  await p.evaluate(() => localStorage.setItem("iep:screens", JSON.stringify([{ name: "Todo", query: "" }])));
+  await p.reload();
+  await until(() => new URL(p.url()).searchParams.get("u") === "screen", "the screen universe in the address");
+  await p.getByTestId("bt-results").waitFor({ timeout: 30_000 });
+  assert((await p.getByTestId("bt-screen").inputValue()) === "Todo", "the saved screen picked");
+  assert(/· (4\d|50) empresas$/.test(await p.getByTestId("bt-period").innerText()), await p.getByTestId("bt-period").innerText());
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // Nothing followed, held or researched: say so, and offer the funds.
+  const e = await page({ lang: "en", user: newUser() });
+  await e.goto(base + "/backtest");
+  await e.getByTestId("bt-empty").getByText("Follow, hold or research a company", { exact: false }).waitFor();
+  await e.getByTestId("bt-empty").getByRole("button", { name: "Funds" }).click();
+  await until(() => new URL(e.url()).searchParams.get("u") === "funds", "funds in the address");
+  await e.getByTestId("bt-results").waitFor({ timeout: 30_000 });
+  assert(e.errors.length === 0, e.errors.join(" | "));
+  await e.context().close();
 });
 
 await test("trading canvas: a template, linked windows, notes and a plan written on the canvas land in the company's notebook, a window moved by keyboard and by drag, close and undo, maximize, saved across reloads; a sheet on phones", async () => {

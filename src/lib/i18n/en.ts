@@ -23,6 +23,7 @@ const en: CoreDict = {
     items: {
       portfolio: { name: "Portfolio risk", desc: "How much your holdings move, together and against the market." },
       options: { name: "Options lab", desc: "What a position of calls, puts and stock pays, and how it moves." },
+      backtest: { name: "Backtester", desc: "How a simple rule would have done on past prices, after costs." },
       methodology: { name: "How we calculate", desc: "Where every number comes from." },
     },
     commands: "Commands and shortcuts",
@@ -557,6 +558,7 @@ const en: CoreDict = {
       size: "Position size calculator",
       options: "Options lab: build a position from calls, puts and stock",
       portfolio: "Portfolio risk: volatility, bad days, correlation, a year's range",
+      backtest: "Backtester: test a rule on past prices",
     },
     settings: { dark: "Dark theme", light: "Light theme", es: "Español", en: "English" },
     follow: "Follow {s}",

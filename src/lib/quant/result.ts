@@ -9,7 +9,8 @@ export type QuantReason =
   | "no_downside" // no returns below the target: the downside deviation is 0
   | "invalid_input" // a value outside the domain (a negative price, a probability above 1, NaN…)
   | "missing_price" // a date with no price to value it at (before the stored history)
-  | "overdrawn"; // a sale takes out more than the comparison holds, so it can't follow you
+  | "overdrawn" // a sale takes out more than the comparison holds, so it can't follow you
+  | "look_ahead"; // a backtest rule asked for a day after the one it decides on
 
 export type Q<T> = { ok: true; value: T } | { ok: false; reason: QuantReason };
 

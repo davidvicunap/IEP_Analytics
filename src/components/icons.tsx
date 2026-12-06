@@ -10,6 +10,7 @@ import {
   Ellipsis,
   ExternalLink,
   FileText,
+  History,
   Info,
   Keyboard,
   LayoutGrid,
@@ -77,6 +78,7 @@ export const CanvasIcon = icon(PanelsTopLeft);
 export const KeyboardIcon = icon(Keyboard);
 export const RiskIcon = icon(Activity);
 export const OptionsIcon = icon(Sigma);
+export const BacktestIcon = icon(History);
 export const MoreIcon = icon(Ellipsis);
 export const MinusIcon = icon(Minus);
 export const MaximizeIcon = icon(Maximize2);

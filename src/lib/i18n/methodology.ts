@@ -314,6 +314,26 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "backtester",
+      title: "Backtester",
+      body: [
+        "En /backtest: una regla sencilla probada con precios diarios pasados del almacén de precios (los mismos del gráfico), sobre tus empresas, las primeras 50 de un filtro guardado o 15 fondos amplios y sectoriales. La prueba se calcula en tu navegador. [lib/quant/backtest.ts, lib/backtestLab.ts]",
+        {
+          list: [
+            "Sin mirar al futuro: la regla decide con el cierre de un día y opera en la apertura del siguiente. La regla solo ve los días hasta el que decide; una prueba que pidiera un día posterior se detiene con un error (lo comprueba un test).",
+            "Reglas: medias móviles (mantiene la empresa mientras la media rápida de cierres está por encima de la lenta), RSI de Wilder (compra por debajo de un nivel, vende por encima de otro), ruptura (compra si un cierre supera el máximo de los N cierres anteriores, vende si cae bajo el mínimo de los M anteriores) y momentum (cada 21 días de mercado, las K empresas con mejor rentabilidad de 6 o 12 meses, a partes iguales). Los indicadores usan los días con precio de cada empresa.",
+            "Tamaño: en las tres primeras reglas cada empresa tiene una parte igual del dinero (1 ÷ número de empresas) mientras la regla la mantiene; el resto queda en efectivo, sin intereses. Los ajustes de menos del 1 % no se operan. Se admiten fracciones de acción.",
+            "Stop-loss y take profit: se miran con el cierre frente al precio medio de compra y se venden en la apertura siguiente. Tras uno, la empresa no vuelve a comprarse hasta que la regla dé una entrada nueva (o, en momentum, hasta el siguiente reequilibrio).",
+            "Costes, activados por defecto: comisión fija por operación + puntos básicos sobre el importe, y deslizamiento: se compra a la apertura × (1 + d) y se vende a la apertura × (1 − d). Las ventas van antes que las compras, y una compra nunca gasta más efectivo del que hay.",
+            "Cifras: crecimiento anual compuesto (años = días naturales ÷ 365,25), Sharpe y Sortino con rentabilidades diarias, tipo sin riesgo 0 % y 252 días al año, caída máxima desde un pico, operaciones ganadoras (resultado > 0) y la media de ganadoras y perdedoras, tiempo invertido (la media de la parte del dinero en empresas), rotación (la mitad de lo comprado y vendido ÷ el valor medio ÷ los años). SPY: comprado al cierre del primer día de la prueba y mantenido.",
+            "Fuera de muestra (walk-forward): se elige entre unos pocos ajustes por el mejor Sharpe en 504 días (dos años), se opera con esa elección los 126 días siguientes (seis meses) y se avanza 126 días. Solo esos tramos de seis meses, encadenados en una prueba, dan el resultado; las cifras de los dos años de elección se muestran al lado solo para comparar.",
+            "Sesgo de supervivencia: las empresas son las de hoy. Las que quebraron, fueron compradas o dejaron de cumplir el filtro no están, así que el resultado probablemente es mejor que el de una prueba que solo pudiera conocer lo que cotizaba entonces. Solo precios: sin dividendos, ni para la regla ni para SPY.",
+          ],
+        },
+        "El motor se comprueba con una operación calculada a mano con comisiones y deslizamiento (verificada en Python), un test que intenta mirar el día siguiente y debe fallar, y que añadir días después de una fecha no cambia nada antes de ella. Los resultados pasados no predicen los futuros. Coste en FMP: ninguno con las series ya guardadas; como mucho 4 primeras cargas por consulta para una empresa nunca guardada.",
+      ],
+    },
+    {
       id: "limits",
       title: "Límites",
       body: [
@@ -619,6 +639,26 @@ const en: MethodologyText = {
           ],
         },
         "Checked against Hull's examples (bull spread, bear spread, butterfly, straddle), put–call parity and finite differences of every Greek.",
+      ],
+    },
+    {
+      id: "backtester",
+      title: "Backtester",
+      body: [
+        "On /backtest: a simple rule tested on past daily prices from the price store (the same as the chart), over your companies, the first 50 of a saved screen or 15 broad and sector funds. The test runs in your browser. [lib/quant/backtest.ts, lib/backtestLab.ts]",
+        {
+          list: [
+            "No look-ahead: the rule decides on a day's close and trades at the next day's open. The rule sees only the days up to the one it decides on; a test that asked for a later day stops with an error (a test checks this).",
+            "Rules: moving averages (holds a company while the fast average close is above the slow one), Wilder's RSI (buys below one level, sells above another), breakout (buys when a close beats the highest of the N closes before it, sells when one falls below the lowest of the M before it) and momentum (every 21 market days, the K companies with the best 6- or 12-month return, in equal parts). Indicators use each company's own days with a price.",
+            "Size: in the first three rules each company gets an equal share of the money (1 ÷ the number of companies) while the rule holds it; the rest stays in cash, earning nothing. Changes under 1% aren't traded. Fractional shares are allowed.",
+            "Stop-loss and take profit: checked on the close against the average buy price, sold at the next open. After one, the company isn't bought again until the rule gives a new entry (for momentum, until the next rebalance).",
+            "Costs, on by default: a fixed commission per trade + basis points of the amount, and slippage: buys fill at the open × (1 + s), sales at the open × (1 − s). Sales go before buys, and a buy never spends more cash than there is.",
+            "Figures: compound annual growth (years = calendar days ÷ 365.25), Sharpe and Sortino on daily returns with a 0% risk-free rate and 252 days a year, the worst fall from a peak, winning trades (result > 0) and the average winner and loser, time invested (the average share of the money in companies), turnover (half of what was bought and sold ÷ the average value ÷ years). SPY: bought at the close of the test's first day and held.",
+            "Out of sample (walk-forward): chooses among a few settings by the best Sharpe over 504 days (two years), trades that choice for the next 126 days (six months), and steps forward 126 days. Only those six-month stretches, chained into one test, make the result; the figures from the two-year choosing windows are shown beside it for contrast only.",
+            "Survivorship bias: the companies are today's. Those that went bankrupt, were bought or no longer pass the screen aren't there, so the result is likely better than a test that could only know what was listed back then. Prices only: no dividends, for the rule or for SPY.",
+          ],
+        },
+        "The engine is checked against a trade worked by hand with commissions and slippage (verified in Python), a test that tries to read the next day and must fail, and that adding days after a date changes nothing before it. Past results don't predict future results. FMP cost: none once the series are stored; at most 4 first fills per request for a company never stored.",
       ],
     },
     {

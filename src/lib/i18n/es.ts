@@ -23,6 +23,7 @@ const es = {
     items: {
       portfolio: { name: "Riesgo de la cartera", desc: "Cuánto se mueven tus posiciones, juntas y frente al mercado." },
       options: { name: "Laboratorio de opciones", desc: "Lo que paga una posición de calls, puts y acciones, y cómo se mueve." },
+      backtest: { name: "Backtester", desc: "Cómo le habría ido a una regla sencilla con precios pasados, después de costes." },
       methodology: { name: "Cómo calculamos", desc: "De dónde sale cada número." },
     },
     commands: "Comandos y atajos",
@@ -558,6 +559,7 @@ const es = {
       size: "Calculadora del tamaño de la posición",
       options: "Laboratorio de opciones: arma una posición con calls, puts y acciones",
       portfolio: "Riesgo de la cartera: volatilidad, días malos, correlación, el abanico de un año",
+      backtest: "Backtester: prueba una regla con precios pasados",
     },
     settings: { dark: "Tema oscuro", light: "Tema claro", es: "Español", en: "English" },
     follow: "Seguir {s}",
