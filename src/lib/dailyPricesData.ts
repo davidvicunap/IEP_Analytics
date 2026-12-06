@@ -20,7 +20,7 @@ import {
 } from "./dailyPrices";
 import { BENCHMARKS } from "./dashboard";
 import type { Split } from "./splits";
-import type { Candle, Result } from "./types";
+import type { Candle, DataIssue, Result } from "./types";
 
 /** Where days come from: FMP, or the deterministic demo series. */
 export interface PriceSource {
@@ -206,6 +206,37 @@ async function read(symbol: string, { store, source, splits, now: clock }: Histo
     rows.map((c) => ({ ...c, fetchedAt: res.fetchedAt })),
     res.fetchedAt,
   );
+}
+
+export type StoredRead = { ok: true; data: Candle[]; fetchedAt: string } | { ok: false; error: DataIssue | "not_stored" };
+
+/**
+ * Each symbol's stored series as it is, for views that read many at once (the hub's 3-month lines,
+ * portfolio risk): the after-close refresh renews the symbols in use, so this costs no FMP call. A
+ * symbol never stored is filled on first use, at most `fills` per call (one call each); the rest
+ * answer `not_stored` and wait for the refresh.
+ */
+export async function storedAsIs(symbols: readonly string[], deps: HistoryDeps, fills: number): Promise<Map<string, StoredRead>> {
+  let left = fills;
+  const one = async (symbol: string): Promise<StoredRead> => {
+    try {
+      const [state, days] = await Promise.all([deps.store.state(symbol), deps.store.days(symbol)]);
+      if (state && state.source === deps.source.name && days.length) {
+        const known = await deps.splits(symbol).catch(() => []);
+        return { ok: true, data: adjustForSplits(days, known), fetchedAt: state.refreshedAt };
+      }
+    } catch (e) {
+      logError("price_store_error", e, { op: "stored_as_is" });
+      return { ok: false, error: "upstream" };
+    }
+    if (left <= 0) return { ok: false, error: "not_stored" };
+    left -= 1;
+    return storedHistory(symbol, deps);
+  };
+  // One at a time: the store answers in milliseconds, and the fill count stays exact.
+  const out = new Map<string, StoredRead>();
+  for (const s of symbols) if (!out.has(s)) out.set(s, await one(s));
+  return out;
 }
 
 // ---- The after-close refresh --------------------------------------------------------------------

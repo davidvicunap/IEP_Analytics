@@ -10,3 +10,5 @@ export * from "./options";
 export * from "./sizing";
 export * from "./indicators";
 export * from "./benchmark";
+export * from "./portfolio";
+export * from "./montecarlo";

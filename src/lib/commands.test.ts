@@ -75,7 +75,9 @@ describe("commands for a line", () => {
     for (const q of ["comparar", "calendario", "generador", "aciertos"]) {
       expect(hrefs(commandsFor(q, ctx())).filter((h) => h.startsWith("page:"))).toEqual([]);
     }
-    expect(hrefs(commandsFor("cartera", ctx()))[0]).toBe("page:home");
+    expect(hrefs(commandsFor("cartera", ctx()))[0]).toBe("page:portfolio");
+    expect(hrefs(commandsFor("riesgo", ctx()))[0]).toBe("page:portfolio");
+    expect(hrefs(commandsFor("posiciones", ctx()))[0]).toBe("page:home");
     expect(hrefs(commandsFor("lienzo", ctx()))[0]).toBe("page:canvas");
   });
 

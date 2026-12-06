@@ -273,6 +273,25 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "portfolio-risk",
+      title: "Riesgo de la cartera",
+      body: [
+        "En /portfolio: cuánto se mueven tus posiciones, juntas y frente al mercado, con los cierres diarios del almacén de precios (los mismos del gráfico). Tus posiciones son tus acciones de hoy, tras los splits; también puedes probar las empresas que sigues a partes iguales. Periodo de 1, 3 o 5 años. [lib/portfolioRisk.ts]",
+        {
+          list: [
+            "Días: solo los que todas las posiciones tienen cierre, dentro del periodo. Si una empezó a cotizar (o a guardarse) más tarde, el periodo empieza con ella y se dice. Hacen falta al menos 60 rentabilidades diarias. Una posición sin precios guardados queda fuera de todas las cifras y se nombra.",
+            "Pesos: lo que vale cada posición al último cierre, fijos durante todo el periodo; la rentabilidad de la cartera cada día es la suma de pesos × rentabilidades.",
+            "Volatilidad, beta frente a SPY, caída máxima, VaR y CVaR al 95 %: las fórmulas de «Rentabilidad y riesgo». A 10 días, el VaR histórico usa todos los tramos de 10 días seguidos (solapados); el normal escala la media por 10 y la dispersión por √10.",
+            "Parte del riesgo de cada posición: peso × su covarianza con la cartera ÷ la varianza de la cartera (la asignación de Euler; suman 100 %, y una posición que cubre a las demás puede ser negativa).",
+            "Correlación: Pearson entre las rentabilidades diarias de cada par, en los mismos días.",
+            "El abanico de un año: 5.000 caminos de 252 días, cada día sacado al azar de los días del periodo (bootstrap con reposición), con una semilla fija para que los mismos datos den lo mismo. Se muestran los percentiles 5, 50 y 95 cada mes y la parte de caminos que terminan perdiendo algo o más de un 10, 20 o 30 %. Conserva la forma de los días reales (colas, asimetría) pero no su orden: no es una previsión.",
+            "Tu historial frente a SPY y QQQ: rentabilidad ponderada por tiempo desde el inicio del periodo (o tu primera operación, si es posterior). Cada día de mercado crece (valor al cierre + dinero de las ventas) ÷ (valor del día anterior + dinero de las compras), con comisiones, y los días se encadenan; lo que ya tenías al empezar el periodo cuenta como dinero puesto ese día. Una operación en un día sin mercado cuenta el siguiente. SPY y QQQ: su precio en los mismos días. Solo precios, sin dividendos.",
+          ],
+        },
+        "Las fórmulas se comprueban con una cartera de referencia calculada aparte en Python (la varianza de la matriz igual a la de la serie, las partes del riesgo, el VaR a 10 días, la caída máxima y la rentabilidad ponderada por tiempo con compras, ventas y un split), y el bootstrap con un caso de solución exacta (±1 % al día: una binomial). Coste en FMP: ninguno con las series ya guardadas; como mucho 4 primeras cargas por consulta para una empresa nunca guardada.",
+      ],
+    },
+    {
       id: "limits",
       title: "Límites",
       body: [
@@ -537,6 +556,25 @@ const en: MethodologyText = {
           ],
         },
         "When a calculation has no meaning (too little data, a series that doesn't move, an impossible input), we say why and show no number. Every formula is checked against published values (Hull's Black–Scholes examples, for instance) or values computed separately with Python's standard library.",
+      ],
+    },
+    {
+      id: "portfolio-risk",
+      title: "Portfolio risk",
+      body: [
+        "On /portfolio: how much your holdings move, together and against the market, from the price store's daily closes (the same as the chart). Your holdings are the shares you hold today, after splits; you can also try the companies you follow at equal weights. A look-back of 1, 3 or 5 years. [lib/portfolioRisk.ts]",
+        {
+          list: [
+            "Days: only those on which every holding has a close, inside the look-back. If one started trading (or being stored) later, the window starts with it and says so. At least 60 daily returns are needed. A holding without stored prices is left out of every figure and named.",
+            "Weights: what each holding is worth at the last close, fixed over the whole window; the portfolio's return each day is the sum of weight × return.",
+            "Volatility, beta against SPY, worst fall, VaR and CVaR at 95%: the formulas under \"Return and risk\". Over 10 days, historical VaR uses every run of 10 days in a row (overlapping); normal scales the mean by 10 and the spread by √10.",
+            "Each holding's share of risk: weight × its covariance with the portfolio ÷ the portfolio's variance (Euler's allocation; they add up to 100%, and a holding that hedges the rest can be negative).",
+            "Correlation: Pearson, between each pair's daily returns on the same days.",
+            "The year's range: 5,000 paths of 252 days, each day drawn at random from the window's days (a bootstrap with replacement), with a fixed seed so the same data gives the same answer. It shows the 5th, 50th and 95th percentiles each month and the share of paths that end with any loss, or one over 10, 20 or 30%. It keeps the shape of real days (tails, skew) but not their order: it isn't a forecast.",
+            "Your record against SPY and QQQ: the time-weighted return from the window's start (or your first trade, if later). Each market day grows by (value at the close + money from sales) ÷ (the day before's value + money for buys), fees included, and the days are chained; what you already held when the window starts counts as money put in that day. A trade on a day the market was shut counts on the next one. SPY and QQQ: their price over the same days. Prices only, without dividends.",
+          ],
+        },
+        "The formulas are checked against a reference portfolio computed separately in Python (the matrix's variance equal to the series', the shares of risk, the 10-day VaR, the worst fall and the time-weighted return with buys, sales and a split), and the bootstrap against a case with an exact answer (±1% a day: a binomial). FMP cost: none once the series are stored; at most 4 first fills per request for a company never stored.",
       ],
     },
     {

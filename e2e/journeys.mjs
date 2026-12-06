@@ -329,7 +329,7 @@ await test("keyboard shortcuts: ? lists them, g then h/s/c goes, 1–5 pick a st
   await p.context().close();
 });
 
-await test("navigation: research, canvas and screener; More holds the method; the old portfolio and list addresses open the hub; a sheet on phones", async () => {
+await test("navigation: research, canvas and screener; More holds portfolio risk and the method; the old list addresses open the hub; a sheet on phones", async () => {
   const p = await page({ lang: "en" });
   await p.goto(base + "/");
   await p.getByRole("heading", { level: 1, name: "My research" }).waitFor();
@@ -340,8 +340,10 @@ await test("navigation: research, canvas and screener; More holds the method; th
   await p.getByRole("link", { name: /How we calculate\s*Where every number/ }).waitFor();
   assert((await p.getByRole("link", { name: /Compare|Calendar|Chart packs|My portfolio/ }).count()) === 0, "removed tools offered");
   await axe(p);
-  await p.goto(base + "/portfolio");
-  await p.waitForURL((u) => u.pathname === "/");
+  // Portfolio risk is a page of its own now, one click from More.
+  await p.getByRole("link", { name: /Portfolio risk/ }).click();
+  await p.waitForURL((u) => u.pathname === "/portfolio");
+  await p.getByRole("heading", { level: 1, name: "Portfolio risk" }).waitFor();
   await p.goto(base + "/watchlist");
   await p.waitForURL((u) => u.pathname === "/");
   await p.goto(base + "/research");
@@ -1788,6 +1790,132 @@ await test("portfolio summary on the hub: value, the day's move, the result sinc
   await p.waitForTimeout(300);
   const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert(over <= 0, `scrolls sideways by ${over}px at 320`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+// ---- Portfolio risk (/portfolio) ----------------------------------------------------------------
+
+/** The same days and maths the page uses, worked out here from /api/history: equal or given weights, constant over the window. */
+const riskFromCloses = (series, weights, years) => {
+  const maps = series.map((s) => new Map(s.map((d) => [d.time, d.close])));
+  const common = series[0].map((d) => d.time).filter((t) => maps.every((m) => m.has(t)));
+  const last = common.at(-1);
+  const [y, m, d] = last.split("-").map(Number);
+  const back = new Date(Date.UTC(y - years, m - 1, d));
+  if (back.getUTCMonth() !== m - 1) back.setUTCDate(0);
+  const from = back.toISOString().slice(0, 10);
+  const days = common.filter((t) => t >= from);
+  const closes = maps.map((mp) => days.map((t) => mp.get(t)));
+  const rp = days.slice(1).map((_, i) => closes.reduce((s, c, k) => s + weights[k] * (c[i + 1] / c[i] - 1), 0));
+  const mean = rp.reduce((a, b) => a + b, 0) / rp.length;
+  const vol = Math.sqrt(rp.reduce((s, r) => s + (r - mean) ** 2, 0) / (rp.length - 1)) * Math.sqrt(252);
+  let g = 1;
+  let peak = 1;
+  let depth = 0;
+  for (const r of rp) {
+    g *= 1 + r;
+    peak = Math.max(peak, g);
+    depth = Math.max(depth, 1 - g / peak);
+  }
+  return { vol, depth, days, from, last, lastClose: closes.map((c) => c.at(-1)) };
+};
+const fixedPct = (v, sign = false) => {
+  const s = Math.abs(v * 100).toFixed(1);
+  return s === "0.0" ? s + "%" : `${v < 0 ? "−" : sign ? "+" : ""}${s}%`;
+};
+
+await test("portfolio risk: your followed list at equal weights; volatility and worst fall worked out again here from the same daily closes; look-back in the address; the year ahead by keyboard; phones from 320 px", async () => {
+  const p = await page({ lang: "en", watchlist: ["MSFT", "KO", "JPM"], user: newUser() });
+  await p.goto(base + "/portfolio?basis=followed&years=1");
+  const report = p.getByTestId("risk-report");
+  await report.waitFor();
+  const series = await p.evaluate(async () => Promise.all(["MSFT", "KO", "JPM"].map(async (s) => (await (await fetch(`/api/history/${s}`)).json()).data.days)));
+  const want = riskFromCloses(series, [1 / 3, 1 / 3, 1 / 3], 1);
+  assert((await p.getByTestId("risk-volatility").innerText()) === fixedPct(want.vol), `volatility ${await p.getByTestId("risk-volatility").innerText()} vs ${fixedPct(want.vol)}`);
+  assert((await p.getByTestId("risk-drawdown").innerText()) === fixedPct(-want.depth), `worst fall ${await p.getByTestId("risk-drawdown").innerText()} vs ${fixedPct(-want.depth)}`);
+  // Equal weights, every holding listed with its share of risk; an equal-weight list has no record of its own.
+  const rows = p.getByTestId("risk-holding");
+  assert((await rows.count()) === 3, "three holdings");
+  for (const t of await rows.allInnerTexts()) assert(t.includes("33.3%"), `weight: ${t}`);
+  assert((await p.getByTestId("risk-twr").count()) === 0, "a followed list has no record");
+  // Correlations: a heat map for the eye and the figures in a table behind it.
+  await p.getByTestId("corr-heat").waitFor();
+  await p.getByTestId("corr-alike").waitFor();
+  await p.getByTestId("losses-10").waitFor();
+  // The year ahead: arrows move the readout a month at a time, from month 12.
+  const readout = p.getByTestId("mc-readout");
+  assert((await readout.innerText()).startsWith("Month 12:"), `readout ${await readout.innerText()}`);
+  await p.getByTestId("mc-chart").focus();
+  await p.keyboard.press("ArrowLeft");
+  await until(async () => (await readout.innerText()).startsWith("Month 11:"), async () => `after ←: ${await readout.innerText()}`);
+  await p.keyboard.press("Home");
+  await until(async () => (await readout.innerText()).startsWith("Today"), async () => `after Home: ${await readout.innerText()}`);
+  // The page's own shortcuts stay out of the chart's way.
+  assert(new URL(p.url()).pathname === "/portfolio", `a shortcut fired: ${p.url()}`);
+  await p.getByRole("button", { name: "> 10%", exact: true }).click();
+  await until(async () => /down more than 10%/.test(await p.getByTestId("mc-chance").innerText()), "loss chance didn't change");
+  await axe(p);
+  // Five years: in the address, and kept on reload.
+  await p.getByRole("button", { name: "5Y", exact: true }).click();
+  await p.waitForURL(/years=5/);
+  await p.reload();
+  await report.waitFor();
+  assert((await p.getByRole("button", { name: "5Y", exact: true }).getAttribute("aria-pressed")) === "true", "5Y not kept");
+  const five = riskFromCloses(series, [1 / 3, 1 / 3, 1 / 3], 5);
+  assert((await p.getByTestId("risk-volatility").innerText()) === fixedPct(five.vol), `5-year volatility ${await p.getByTestId("risk-volatility").innerText()} vs ${fixedPct(five.vol)}`);
+  // Phones: nothing scrolls sideways at 320 px (the losses table scrolls inside its own region).
+  await p.setViewportSize({ width: 320, height: 800 });
+  await p.waitForTimeout(200);
+  const wide = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert(wide <= 320, `page is ${wide} px wide at 320`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("portfolio risk: your holdings weighted by value at the last close, and your record against SPY over the same days; with nothing held, an offer to try the followed list", async () => {
+  const p = await page({ lang: "en", watchlist: ["NVDA", "ORCL"], user: newUser(), theme: "dark", colorScheme: "dark" });
+  await p.goto(base + "/portfolio");
+  const empty = p.getByTestId("risk-empty");
+  await empty.getByText("You hold nothing right now.").waitFor();
+  await empty.getByRole("button", { name: "Try your followed list" }).click();
+  await p.waitForURL(/basis=followed/);
+  await p.getByTestId("risk-report").waitFor();
+  assert((await p.getByTestId("risk-holding").count()) === 2, "the followed list's two");
+
+  const trades = [
+    { symbol: "KO", side: "buy", date: "2025-03-03", shares: 40, price: 62, fees: 1 },
+    { symbol: "MSFT", side: "buy", date: "2025-04-07", shares: 6, price: 380, fees: 1 },
+    { symbol: "KO", side: "sell", date: "2025-09-15", shares: 10, price: 68, fees: 1 },
+  ];
+  await p.evaluate(async (list) => {
+    for (const t of list) await fetch("/api/trades", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(t) });
+  }, trades);
+  await p.goto(base + "/portfolio?years=1");
+  await p.getByTestId("risk-report").waitFor();
+  const data = await p.evaluate(async () => {
+    const h = async (s) => (await (await fetch(`/api/history/${s}`)).json()).data.days;
+    return { KO: await h("KO"), MSFT: await h("MSFT"), SPY: await h("SPY") };
+  });
+  // 30 KO and 6 MSFT, valued at the last shared close.
+  const w = riskFromCloses([data.KO, data.MSFT], [0.5, 0.5], 1);
+  const value = { KO: 30 * w.lastClose[0], MSFT: 6 * w.lastClose[1] };
+  const total = value.KO + value.MSFT;
+  const rows = Object.fromEntries((await p.getByTestId("risk-holding").allInnerTexts()).map((t) => [t.split(/\s/)[0], t]));
+  for (const s of ["KO", "MSFT"]) assert(rows[s]?.includes(fixedPct(value[s] / total)), `${s} weight: ${rows[s]} vs ${fixedPct(value[s] / total)}`);
+  const want = riskFromCloses([data.KO, data.MSFT], [value.KO / total, value.MSFT / total], 1);
+  assert((await p.getByTestId("risk-volatility").innerText()) === fixedPct(want.vol), `volatility ${await p.getByTestId("risk-volatility").innerText()} vs ${fixedPct(want.vol)}`);
+  // Every trade is before the look-back: the record is what you held, from the close before it starts.
+  const spyDays = data.SPY.map((d) => d.time).filter((t) => t <= want.last);
+  const i0 = spyDays.findIndex((t) => t >= want.from);
+  const baseDay = spyDays[i0 - 1];
+  const at = (s, day) => data[s].filter((c) => c.time <= day).at(-1).close;
+  const record = (30 * at("KO", want.last) + 6 * at("MSFT", want.last)) / (30 * at("KO", baseDay) + 6 * at("MSFT", baseDay)) - 1;
+  const spy = at("SPY", want.last) / at("SPY", baseDay) - 1;
+  const twr = p.getByTestId("risk-twr");
+  assert((await p.getByTestId("twr-yours").innerText()) === fixedPct(record, true), `record ${await p.getByTestId("twr-yours").innerText()} vs ${fixedPct(record, true)}`);
+  assert((await twr.innerText()).includes(fixedPct(spy, true)), `SPY ${fixedPct(spy, true)} not in: ${await twr.innerText()}`);
+  await axe(p);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });

@@ -60,6 +60,17 @@ export function fmtSignedPct(v: number, lang: Lang, digits = 1): string {
   return `${zero ? "" : v > 0 ? "+" : "−"}${fmtNum(zero ? 0 : shown, lang, digits)}%`;
 }
 
+/**
+ * A figure at a fixed number of decimals ("18.0", "−0.02"), for columns and figures read side by
+ * side, where "18%" beside "18.6%" looks less precise than it is. A true minus sign, and a value
+ * that rounds to zero is "0.0", never "−0.0"; with `sign`, gains get a "+".
+ */
+export function fmtFixed(v: number, lang: Lang, digits = 1, sign = false): string {
+  const zero = Math.round(Math.abs(v) * 10 ** digits) === 0;
+  const s = numberFormat(locale(lang), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(zero ? 0 : Math.abs(v));
+  return zero ? s : v < 0 ? `−${s}` : sign ? `+${s}` : s;
+}
+
 /** 1.2T / 345B / 12M style. Always K/M/B/T: Spanish "B" (billón) would mean 10^12. */
 export function fmtBig(v: number | undefined, _lang?: Lang): string {
   if (v === undefined) return "—";

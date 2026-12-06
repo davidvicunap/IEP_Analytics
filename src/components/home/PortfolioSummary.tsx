@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { BENCHMARKS, closeOn, flowsOf, groupWeights, summarize, topSlices, type Summary, type Weight } from "@/lib/dashboard";
@@ -91,6 +92,7 @@ export default function PortfolioSummary({
         <Skeleton className="mt-3 h-3 w-full" />
         <Skeleton className="mt-2 h-4 w-3/4" />
         <Skeleton className="mt-2 h-11 w-32 sm:h-8" />
+        <Skeleton className="mt-2 h-11 w-72 max-w-full sm:mt-3 sm:h-6" />
         <Skeleton className="mt-3 h-9 w-full max-w-[80ch]" />
         <Skeleton className="mt-1 h-11 w-28 sm:h-7" />
       </div>
@@ -131,6 +133,13 @@ export default function PortfolioSummary({
         ))}
       </StatList>
       {s.positions.length > 0 && <Allocation s={s} industryOf={industryOf} />}
+      {s.positions.length > 0 && (
+        <p className="mt-2 text-sm sm:mt-3">
+          <Link href="/portfolio" className="link inline-flex min-h-11 items-center sm:min-h-6" data-testid="risk-link">
+            {S.risk}
+          </Link>
+        </p>
+      )}
       <SourceNote
         className="mt-3"
         source={fill(S.sources, { q: sourceName })}

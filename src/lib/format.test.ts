@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeDirection, fmtAsOf, fmtNum, fmtPct, fmtPrice, fmtSignedPct, rangePosition, titleCase } from "./format";
+import { changeDirection, fmtAsOf, fmtFixed, fmtNum, fmtPct, fmtPrice, fmtSignedPct, rangePosition, titleCase } from "./format";
 
 describe("fmtAsOf", () => {
   it("shows New York market time whatever the viewer's zone", () => {
@@ -71,6 +71,22 @@ describe("fmtSignedPct", () => {
     expect(fmtSignedPct(0.0004, "en")).toBe("0%");
     expect(fmtSignedPct(0, "en")).toBe("0%");
     expect(fmtSignedPct(-0.0004, "en", 2)).toBe("−0.04%");
+  });
+});
+
+describe("fmtFixed", () => {
+  it("keeps the decimals, with a true minus", () => {
+    expect(fmtFixed(18, "en")).toBe("18.0");
+    expect(fmtFixed(18.64, "en")).toBe("18.6");
+    expect(fmtFixed(-0.024, "en", 2)).toBe("−0.02");
+    expect(fmtFixed(1234.5, "es", 1)).toBe("1,234.5");
+  });
+
+  it("a value that rounds to zero is unsigned; gains are signed only when asked", () => {
+    expect(fmtFixed(-0.04, "en", 1)).toBe("0.0");
+    expect(fmtFixed(0.04, "en", 1, true)).toBe("0.0");
+    expect(fmtFixed(0.25, "en", 1, true)).toBe("+0.3");
+    expect(fmtFixed(-7.75, "en", 1, true)).toBe("−7.8");
   });
 });
 

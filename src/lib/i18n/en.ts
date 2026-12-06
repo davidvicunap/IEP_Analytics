@@ -21,6 +21,7 @@ const en: CoreDict = {
   explore: {
     title: "More",
     items: {
+      portfolio: { name: "Portfolio risk", desc: "How much your holdings move, together and against the market." },
       methodology: { name: "How we calculate", desc: "Where every number comes from." },
     },
     commands: "Commands and shortcuts",
@@ -162,6 +163,7 @@ const en: CoreDict = {
       other: "Other ({n})",
       unknownIndustry: "Industry not on file",
       largest: "Largest position: {s}, {p} of what you hold.",
+      risk: "Its risk: volatility, bad days, how your holdings move together",
       tableLabel: "Allocation",
       cols: { holding: "Holding", industry: "Industry", value: "Value", weight: "Weight" },
       sources: "Prices from {q}; SPY and QQQ at their daily closes on the days you traded; industries from the SEC (SIC codes).",
@@ -551,6 +553,7 @@ const en: CoreDict = {
       methodology: "How we calculate every number",
       canvas: "Trading Canvas: your analysis canvases",
       size: "Position size calculator",
+      portfolio: "Portfolio risk: volatility, bad days, correlation, a year's range",
     },
     settings: { dark: "Dark theme", light: "Light theme", es: "Español", en: "English" },
     follow: "Follow {s}",

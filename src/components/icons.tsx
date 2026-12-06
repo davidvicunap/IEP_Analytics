@@ -1,4 +1,5 @@
 import {
+  Activity,
   Calendar,
   Check,
   ChevronDown,
@@ -73,6 +74,7 @@ export const CalendarIcon = icon(Calendar);
 export const GridIcon = icon(LayoutGrid);
 export const CanvasIcon = icon(PanelsTopLeft);
 export const KeyboardIcon = icon(Keyboard);
+export const RiskIcon = icon(Activity);
 export const MoreIcon = icon(Ellipsis);
 export const MinusIcon = icon(Minus);
 export const MaximizeIcon = icon(Maximize2);

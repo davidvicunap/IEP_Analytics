@@ -21,6 +21,7 @@ const es = {
   explore: {
     title: "Más",
     items: {
+      portfolio: { name: "Riesgo de la cartera", desc: "Cuánto se mueven tus posiciones, juntas y frente al mercado." },
       methodology: { name: "Cómo calculamos", desc: "De dónde sale cada número." },
     },
     commands: "Comandos y atajos",
@@ -162,6 +163,7 @@ const es = {
       other: "Otras ({n})",
       unknownIndustry: "Industria no registrada",
       largest: "Mayor posición: {s}, {p} de lo que tienes.",
+      risk: "Su riesgo: volatilidad, días malos, cómo se mueven juntas",
       tableLabel: "Reparto",
       cols: { holding: "Posición", industry: "Industria", value: "Valor", weight: "Peso" },
       sources: "Precios de {q}; SPY y QQQ a sus cierres diarios en los días en que operaste; industrias de la SEC (códigos SIC).",
@@ -552,6 +554,7 @@ const es = {
       methodology: "Cómo calculamos cada número",
       canvas: "Lienzo: tus análisis con gráficos y notas",
       size: "Calculadora del tamaño de la posición",
+      portfolio: "Riesgo de la cartera: volatilidad, días malos, correlación, el abanico de un año",
     },
     settings: { dark: "Tema oscuro", light: "Tema claro", es: "Español", en: "English" },
     follow: "Seguir {s}",

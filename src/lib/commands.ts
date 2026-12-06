@@ -25,7 +25,8 @@ export const SECTIONS = {
 export type SectionId = keyof typeof SECTIONS;
 
 export const PAGES = {
-  home: { words: ["inicio", "home", "portada", "cartera", "portfolio", "posiciones", "positions", "holdings", "lista", "watchlist", "list", "favoritos", "empresas", "companies"], href: "/" },
+  home: { words: ["inicio", "home", "portada", "posiciones", "positions", "holdings", "lista", "watchlist", "list", "favoritos", "empresas", "companies"], href: "/" },
+  portfolio: { words: ["cartera", "portfolio", "riesgo", "risk", "volatilidad", "volatility", "var", "correlacion", "correlation", "montecarlo", "beta", "drawdown", "caida"], href: "/portfolio" },
   screener: { words: ["buscador", "screener", "filtrar", "filter", "screen"], href: "/screener" },
   research: { words: ["analisis", "research", "tesis", "theses", "cuaderno", "notebook"], href: "/" },
   methodology: { words: ["metodologia", "methodology", "como", "how", "calculamos"], href: "/methodology" },
