@@ -329,7 +329,7 @@ await test("keyboard shortcuts: ? lists them, g then h/s/c goes, 1–5 pick a st
   await p.context().close();
 });
 
-await test("navigation: research, canvas and screener; More holds portfolio risk and the method; the old list addresses open the hub; a sheet on phones", async () => {
+await test("navigation: research, canvas and screener; More holds portfolio risk, the options lab and the method; the old list addresses open the hub; a sheet on phones", async () => {
   const p = await page({ lang: "en" });
   await p.goto(base + "/");
   await p.getByRole("heading", { level: 1, name: "My research" }).waitFor();
@@ -340,7 +340,8 @@ await test("navigation: research, canvas and screener; More holds portfolio risk
   await p.getByRole("link", { name: /How we calculate\s*Where every number/ }).waitFor();
   assert((await p.getByRole("link", { name: /Compare|Calendar|Chart packs|My portfolio/ }).count()) === 0, "removed tools offered");
   await axe(p);
-  // Portfolio risk is a page of its own now, one click from More.
+  // Portfolio risk and the options lab are pages of their own, one click from More.
+  await p.getByRole("link", { name: /Options lab/ }).waitFor();
   await p.getByRole("link", { name: /Portfolio risk/ }).click();
   await p.waitForURL((u) => u.pathname === "/portfolio");
   await p.getByRole("heading", { level: 1, name: "Portfolio risk" }).waitFor();
@@ -1915,6 +1916,149 @@ await test("portfolio risk: your holdings weighted by value at the last close, a
   const twr = p.getByTestId("risk-twr");
   assert((await p.getByTestId("twr-yours").innerText()) === fixedPct(record, true), `record ${await p.getByTestId("twr-yours").innerText()} vs ${fixedPct(record, true)}`);
   assert((await twr.innerText()).includes(fixedPct(spy, true)), `SPY ${fixedPct(spy, true)} not in: ${await twr.innerText()}`);
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+// ---- Options lab (/options) ---------------------------------------------------------------------
+
+/** The cumulative normal (Abramowitz and Stegun 26.2.17, error below 7.5e-8): enough to check a premium to the cent. */
+const normCdf = (x) => {
+  const t = 1 / (1 + 0.2316419 * Math.abs(x));
+  const poly = t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  const tail = (Math.exp((-x * x) / 2) / Math.sqrt(2 * Math.PI)) * poly;
+  return x >= 0 ? 1 - tail : tail;
+};
+const bsPrice = (type, S, K, T, r, v, q = 0) => {
+  const d1 = (Math.log(S / K) + (r - q + (v * v) / 2) * T) / (v * Math.sqrt(T));
+  const d2 = d1 - v * Math.sqrt(T);
+  return type === "call" ? S * Math.exp(-q * T) * normCdf(d1) - K * Math.exp(-r * T) * normCdf(d2) : K * Math.exp(-r * T) * normCdf(-d2) - S * Math.exp(-q * T) * normCdf(-d1);
+};
+/** The legs as the page shows them: side, type, quantity, strike and premium. */
+async function labLegs(p) {
+  const rows = p.getByTestId("leg");
+  const out = [];
+  for (let i = 0; i < (await rows.count()); i++) {
+    const r = rows.nth(i);
+    const [side, kind] = await r.locator("select").evaluateAll((s) => s.map((x) => x.value));
+    const num = async (label) => Number((await r.getByLabel(label).inputValue()) || "NaN");
+    out.push({ side, kind, quantity: await num(/^(Contracts|Shares|Contratos|Acciones)$/), strike: kind === "stock" ? 0 : await num(/^Strike$/), price: await num(/^(Premium|Prima|Entry|Entrada)/) });
+  }
+  return out;
+}
+/** Profit or loss at expiry, best and worst case and breakevens, worked out here from the legs. */
+function atExpiry(legs) {
+  const n = (l) => (l.side === "long" ? 1 : -1) * l.quantity * (l.kind === "stock" ? 1 : 100);
+  const pnl = (s) => legs.reduce((t, l) => t + n(l) * ((l.kind === "stock" ? s : l.kind === "call" ? Math.max(0, s - l.strike) : Math.max(0, l.strike - s)) - l.price), 0);
+  const xs = [0, ...[...new Set(legs.filter((l) => l.kind !== "stock").map((l) => l.strike))].sort((a, b) => a - b)];
+  const ys = xs.map(pnl);
+  const slope = legs.reduce((t, l) => t + (l.kind === "put" ? 0 : n(l)), 0);
+  const be = [];
+  for (let i = 0; i + 1 < xs.length; i++) if (Math.sign(ys[i]) * Math.sign(ys[i + 1]) < 0) be.push(xs[i] + ((xs[i + 1] - xs[i]) * ys[i]) / (ys[i] - ys[i + 1]));
+  if (slope !== 0 && Math.sign(ys.at(-1)) !== Math.sign(slope)) be.push(xs.at(-1) - ys.at(-1) / slope);
+  return { cost: legs.reduce((t, l) => t + n(l) * l.price, 0), gain: slope > 0 ? null : Math.max(...ys), loss: slope < 0 ? null : Math.min(...ys), be };
+}
+const money = (v) => `US$ ${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const pnlText = (v) => `${Math.round(v * 100) === 0 ? "" : v > 0 ? "+" : "−"}${money(v)}`;
+
+await test("options lab: an iron condor on MSFT from its price and past volatility; the rate typed (demo has none); cost, best and worst case and breakevens worked out again here; a premium of your own; the chart by keyboard; phones from 320 px", async () => {
+  const p = await page({ lang: "en", user: newUser(), theme: "dark", colorScheme: "dark" });
+  await p.goto(base + "/options?s=MSFT&t=iron-condor");
+  await p.getByTestId("options-inputs").waitFor();
+  await p.getByText("We don't have option quotes", { exact: false }).waitFor();
+  // Demo mode has no Treasury rate: the page says so and waits for one.
+  await p.getByText("No Treasury rate here (needs real prices)", { exact: false }).waitFor();
+  await p.getByTestId("options-missing").getByText("a risk-free rate", { exact: false }).waitFor();
+  assert((await p.getByTestId("leg").count()) === 4, "four legs");
+  await p.getByLabel("Risk-free rate").fill("4.3");
+  await p.getByTestId("options-results").waitFor();
+
+  // Premiums are Black–Scholes prices from the inputs shown, to the cent.
+  const spot = Number(await p.getByLabel("Stock price").inputValue());
+  const vol = Number(await p.getByLabel("Volatility").inputValue()) / 100;
+  const days = Number(await p.getByLabel("Days to expiry").inputValue());
+  const legs = await labLegs(p);
+  assert(legs.map((l) => `${l.side} ${l.kind}`).join() === "long put,short put,short call,long call", `legs ${JSON.stringify(legs)}`);
+  for (const l of legs) {
+    const want = bsPrice(l.kind, spot, l.strike, days / 365, 0.043, vol);
+    assert(Math.abs(l.price - want) <= 0.0051, `${l.kind} ${l.strike}: ${l.price} vs ${want.toFixed(4)}`);
+  }
+  const want = atExpiry(legs);
+  const text = async (id) => (await p.getByTestId(id).innerText()).trim();
+  assert((await text("options-cost")) === money(want.cost), `cost ${await text("options-cost")} vs ${money(want.cost)}`);
+  assert((await p.getByTestId("options-stats").innerText()).includes(want.cost < 0 ? "you receive" : "you pay"), "credit or debit");
+  assert((await text("options-gain")) === pnlText(want.gain), `gain ${await text("options-gain")} vs ${pnlText(want.gain)}`);
+  assert((await text("options-loss")) === pnlText(want.loss), `loss ${await text("options-loss")} vs ${pnlText(want.loss)}`);
+  assert((await text("options-breakevens")) === want.be.map(money).join(" and "), `breakevens ${await text("options-breakevens")} vs ${want.be.map(money)}`);
+  // The worst case sits on both sides of an iron condor.
+  const lossMeta = await p.getByTestId("options-stats").innerText();
+  assert(lossMeta.includes(`at ${money(legs[0].strike)} or below and at ${money(legs[3].strike)} or above`), `where: ${lossMeta}`);
+
+  // A premium of your own replaces the model's, and the totals follow it.
+  const call = p.getByTestId("leg").nth(2);
+  await call.getByLabel(/^Premium/).fill("5");
+  await call.getByText("Premium", { exact: true }).waitFor();
+  const mine = atExpiry(await labLegs(p));
+  await until(async () => (await text("options-cost")) === money(mine.cost), async () => `cost ${await text("options-cost")} vs ${money(mine.cost)}`);
+  await p.getByRole("button", { name: "Use the model's premiums" }).click();
+  await until(async () => (await text("options-cost")) === money(want.cost), "back to the model's");
+  assert((await p.getByRole("button", { name: "Iron condor" }).getAttribute("aria-pressed")) === "false", "edited legs are no longer the template");
+
+  // The chart: arrows and Home/End move the readout along the prices; a later day adds its line.
+  const readout = p.getByTestId("payoff-readout");
+  assert((await readout.innerText()).endsWith("today."), await readout.innerText());
+  await p.getByTestId("payoff-chart").focus();
+  const before = await readout.innerText();
+  await p.keyboard.press("ArrowRight");
+  await until(async () => (await readout.innerText()) !== before, "→ didn't move the readout");
+  await p.keyboard.press("End");
+  const end = await readout.innerText();
+  await p.keyboard.press("Home");
+  await until(async () => (await readout.innerText()) !== end, "Home didn't move the readout");
+  assert(new URL(p.url()).pathname === "/options", "a shortcut fired");
+  await p.getByTestId("options-day").fill("15");
+  await until(async () => / on [A-Z][a-z]{2} \d/.test(await readout.innerText()), async () => `day 15: ${await readout.innerText()}`);
+  await p.getByTestId("greeks-total").waitFor();
+  await axe(p);
+  await p.setViewportSize({ width: 320, height: 800 });
+  await p.waitForTimeout(200);
+  const wide = await p.evaluate(() => document.documentElement.scrollWidth);
+  assert(wide <= 320, `page is ${wide} px wide at 320`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("options lab: without a company nothing is guessed (price and volatility typed); templates wait for a price; a bull call spread's breakeven is the low strike plus its cost; a leg without a strike is named; in Spanish", async () => {
+  const p = await page({ lang: "es", user: newUser() });
+  await p.goto(base + "/options");
+  await p.getByTestId("legs-empty").waitFor();
+  const spread = p.getByRole("button", { name: "Spread alcista con calls" });
+  assert(await spread.isDisabled(), "a template without a price");
+  await p.getByText("Escribe el precio de la acción para empezar", { exact: false }).waitFor();
+  await p.getByLabel("Precio de la acción").fill("100");
+  await spread.click();
+  await p.waitForURL(/t=bull-call-spread/);
+  await p.getByTestId("options-missing").getByText("una volatilidad", { exact: false }).waitFor();
+  await p.getByLabel("Volatilidad").fill("25");
+  await p.getByLabel("Tasa sin riesgo").fill("4");
+  await p.getByTestId("options-results").waitFor();
+  const legs = await labLegs(p);
+  assert(legs.map((l) => l.strike).join() === "100,105", `strikes ${legs.map((l) => l.strike)}`);
+  const want = atExpiry(legs);
+  assert(Math.abs(want.be[0] - (100 + want.cost / 100)) < 1e-9, "breakeven = low strike + cost per share");
+  assert((await p.getByTestId("options-breakevens").innerText()).trim() === money(want.be[0]), `breakeven ${await p.getByTestId("options-breakevens").innerText()}`);
+  assert((await p.getByTestId("options-gain").innerText()).trim() === pnlText(want.gain), "best case");
+  // A leg with no strike can't be priced: it's named, and the results wait.
+  await p.getByRole("button", { name: "Añadir una pata" }).click();
+  await p.getByTestId("leg").nth(2).getByLabel("Strike").fill("");
+  await p.getByText("Cada pata necesita una cantidad, y cada opción un strike.").waitFor();
+  assert((await p.getByTestId("options-results").count()) === 0, "results with a leg it can't price");
+  await p.getByRole("button", { name: "Quitar la pata 3" }).click();
+  await p.getByTestId("options-results").waitFor();
+  // A call switched to stock becomes its 100 shares.
+  await p.getByTestId("leg").first().locator("select").nth(1).selectOption("stock");
+  assert((await p.getByTestId("leg").first().getByLabel("Acciones", { exact: true }).inputValue()) === "100", "100 shares");
   await axe(p);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();

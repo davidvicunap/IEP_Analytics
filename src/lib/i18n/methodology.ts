@@ -292,6 +292,25 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "options",
+      title: "Laboratorio de opciones",
+      body: [
+        "En /options: una posición de calls, puts y acciones, valorada con los datos que ves en la página. No tenemos cotizaciones de opciones (ni cadenas ni volatilidad implícita), así que las primas son las tuyas o las del modelo. [lib/quant/strategy.ts, lib/optionsLab.ts]",
+        {
+          list: [
+            "Modelo: Black–Scholes–Merton con rendimiento por dividendo continuo q, para opciones europeas (sin ejercicio anticipado; las de acciones de EE. UU. son americanas). Una sola volatilidad para todos los strikes (sin sonrisa) y un solo vencimiento.",
+            "Precio de la acción: el último de la empresa (`?s=`), o el que escribas. Volatilidad de partida: la desviación típica de las rentabilidades logarítmicas diarias del último año (252 días), anualizada con √252: lo que se movió, no lo que espera el mercado.",
+            "Tasa: el rendimiento del Tesoro de EE. UU. al plazo del vencimiento, interpolado en línea recta entre los dos plazos más cercanos (1, 2, 3 y 6 meses, 1, 2, 3, 5, 7, 10, 20 y 30 años) y pasado de rendimiento semestral a tasa continua: r = 2 ln(1 + y/2).",
+            "Primas del modelo: el precio de Black–Scholes de hoy, redondeado a centavos. Las acciones entran a su precio. Un contrato son 100 acciones.",
+            "Ganancia o pérdida = Σ signo × acciones × (valor − prima): al vencimiento el valor es lo que la opción esté dentro del dinero; antes, el de Black–Scholes con los días que falten.",
+            "Puntos sin ganar ni perder, lo más que puede ganar y lo más que puede perder: el pago al vencimiento es recto entre strikes, así que se miran el precio 0, cada strike y la pendiente por encima del strike más alto (si sube, la ganancia no tiene límite; si baja, la pérdida).",
+            "Griegas de la posición: las de cada opción por sus acciones y su signo: delta en acciones, gamma por $1, theta por día natural (÷ 365), vega y rho por punto porcentual (÷ 100). Las acciones solo tienen delta.",
+          ],
+        },
+        "Comprobado con los ejemplos de Hull (spread alcista, spread bajista, mariposa, straddle), la paridad put–call y diferencias finitas de cada griega.",
+      ],
+    },
+    {
       id: "limits",
       title: "Límites",
       body: [
@@ -575,6 +594,25 @@ const en: MethodologyText = {
           ],
         },
         "The formulas are checked against a reference portfolio computed separately in Python (the matrix's variance equal to the series', the shares of risk, the 10-day VaR, the worst fall and the time-weighted return with buys, sales and a split), and the bootstrap against a case with an exact answer (±1% a day: a binomial). FMP cost: none once the series are stored; at most 4 first fills per request for a company never stored.",
+      ],
+    },
+    {
+      id: "options",
+      title: "Options lab",
+      body: [
+        "On /options: a position of calls, puts and stock, valued from the inputs on the page. We have no option quotes (no chains, no implied volatility), so premiums are yours or the model's. [lib/quant/strategy.ts, lib/optionsLab.ts]",
+        {
+          list: [
+            "Model: Black–Scholes–Merton with a continuous dividend yield q, for European options (no early exercise; US stock options are American). One volatility for every strike (no smile) and one expiry.",
+            "Stock price: the company's last (`?s=`), or the one you type. Starting volatility: the standard deviation of the past year's daily log returns (252 days), annualized by √252: how much it moved, not what the market expects.",
+            "Rate: the US Treasury yield at the expiry's maturity, on a straight line between the two nearest (1, 2, 3 and 6 months, 1, 2, 3, 5, 7, 10, 20 and 30 years), turned from a twice-a-year yield into a continuous rate: r = 2 ln(1 + y/2).",
+            "Model premiums: today's Black–Scholes price, rounded to cents. Stock enters at its price. A contract is 100 shares.",
+            "Profit or loss = Σ sign × shares × (value − premium): at expiry an option is worth what it's in the money; before then, Black–Scholes with the days left.",
+            "Breakevens, the most it can make and the most it can lose: the payoff at expiry is straight between strikes, so we look at a price of 0, each strike and the slope above the highest strike (rising: no limit to the gain; falling: no limit to the loss).",
+            "The position's Greeks: each option's, times its shares and sign: delta in shares, gamma per $1, theta per calendar day (÷ 365), vega and rho per percentage point (÷ 100). Stock has delta only.",
+          ],
+        },
+        "Checked against Hull's examples (bull spread, bear spread, butterfly, straddle), put–call parity and finite differences of every Greek.",
       ],
     },
     {

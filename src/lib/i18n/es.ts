@@ -22,6 +22,7 @@ const es = {
     title: "Más",
     items: {
       portfolio: { name: "Riesgo de la cartera", desc: "Cuánto se mueven tus posiciones, juntas y frente al mercado." },
+      options: { name: "Laboratorio de opciones", desc: "Lo que paga una posición de calls, puts y acciones, y cómo se mueve." },
       methodology: { name: "Cómo calculamos", desc: "De dónde sale cada número." },
     },
     commands: "Comandos y atajos",
@@ -545,6 +546,7 @@ const es = {
       research: "Mi análisis",
       report: "Leer el último 10-K",
       size: "Tamaño de la posición: parte fija, Kelly o stop por ATR",
+      options: "Laboratorio de opciones: pago, puntos muertos y griegas",
     },
     pages: {
       home: "Mi análisis: tus empresas, tesis y lienzos",
@@ -554,6 +556,7 @@ const es = {
       methodology: "Cómo calculamos cada número",
       canvas: "Lienzo: tus análisis con gráficos y notas",
       size: "Calculadora del tamaño de la posición",
+      options: "Laboratorio de opciones: arma una posición con calls, puts y acciones",
       portfolio: "Riesgo de la cartera: volatilidad, días malos, correlación, el abanico de un año",
     },
     settings: { dark: "Tema oscuro", light: "Tema claro", es: "Español", en: "English" },
