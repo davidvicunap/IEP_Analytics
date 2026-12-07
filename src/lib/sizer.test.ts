@@ -28,6 +28,15 @@ describe("fixed share of the account", () => {
     expect(sizePosition({ ...base, stop: { kind: "price", price: 50 } })).toEqual({ ok: false, issues: ["stopSide"] });
     expect(sizePosition({ ...base, stop: { kind: "price", price: null } })).toEqual({ ok: false, issues: ["stop"] });
   });
+
+  it("hand-checked: the plan's target 56 gains 6 a share on 50 shares, 300, three times the 100 at risk", () => {
+    expect(sized({ target: 56 }).reward).toEqual({ money: 300, ratio: 3 });
+    // An expected fall gains below the entry: 33 shares × 9 = 297, 3 times the 3 a share at risk.
+    expect(sized({ direction: "down", stop: { kind: "price", price: 53 }, target: 41 }).reward).toEqual({ money: 297, ratio: 3 });
+    // No target, or one on the losing side: nothing to gain is said.
+    expect(sized({}).reward).toBeNull();
+    expect(sized({ target: 45 }).reward).toBeNull();
+  });
 });
 
 describe("ATR stop", () => {

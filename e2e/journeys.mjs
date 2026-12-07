@@ -1491,13 +1491,17 @@ await test("guided plan: reasons from the data, suggested levels with their reas
   await axe(p);
   await guide.getByRole("button", { name: "Next" }).click();
 
-  // Step 3: the size follows from the money, the % at risk and the distance to the stop.
-  await guide.getByText(/Type the money you invest with/).waitFor();
-  await guide.getByLabel("Money you invest with").fill("10000");
-  const sizing = guide.getByTestId("sizing");
-  await sizing.getByText(/^Size for your rule: [\d,.]+ shares? \(US\$ [\d,.]+\)\. If the price reaches your exit \(US\$ [\d,.]+\), you'd lose US\$ (99\.9\d|100\.00): 1% of your money\.$/).waitFor();
-  await guide.getByRole("button", { name: "2%" }).click();
-  await sizing.getByText(/you'd lose US\$ (199\.9\d|200\.00): 2% of your money|Your money covers/).waitFor();
+  // Step 3: how much to risk, from the plan's own entry and stop: the money, the share at risk and the distance to the stop.
+  const sizing = guide.locator("#size");
+  await sizing.getByTestId("size-from-plan").getByText(`stop $${stopValue.toFixed(2)}`, { exact: false }).waitFor();
+  await sizing.getByText("Type the money you invest with.").waitFor();
+  await sizing.getByLabel("Money you invest with").fill("10000");
+  const atRisk = async () => (await sizing.locator("dt", { hasText: "Money at risk" }).locator("xpath=following-sibling::dd[1]").innerText()).split("\n")[0];
+  await sizing.locator("dt", { hasText: "Money at risk" }).waitFor();
+  assert(/^\$(99\.9\d|100\.00)$/.test(await atRisk()), `1% at risk: ${await atRisk()}`);
+  await sizing.getByText(/^If it reaches your target \(\$[\d,.]+\), you'd gain \$[\d,.]+: [\d.]+ times what you risk\.$/).waitFor();
+  await sizing.getByLabel("Share of your money at risk").fill("2");
+  await until(async () => /^\$(199\.9\d|200\.00)$/.test(await atRisk()) || (await sizing.getByText(/^Your money covers/).count()) > 0, "2% at risk");
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("iep.risk")));
   assert(saved.account === 10000 && saved.pct === 0.02, `risk settings ${JSON.stringify(saved)}`);
   await axe(p);
@@ -2770,27 +2774,32 @@ await test("DCF: bear, base and bull with probabilities, refused inputs explaine
   await p.context().close();
 });
 
-await test("position size: fixed share, ATR stop and Kelly, with refusals explained; on /size and in My research", async () => {
+await test("how much to risk: the plan's entry and stop sized by a fixed share or Kelly, with refusals explained; an ATR stop goes into the plan; old /size links open it", async () => {
   const p = await page({ lang: "en", theme: "dark", user: newUser(), width: 390, height: 844, touch: true });
   await p.goto(base + "/stock/KO?tab=research");
   const box = p.locator("#size");
-  await box.getByRole("heading", { name: "Position size" }).waitFor();
+  await box.getByRole("heading", { name: "How much to risk?" }).waitFor();
   const stat = async (name) => (await box.locator("dt", { hasText: name }).locator("xpath=following-sibling::dd[1]").innerText()).split("\n")[0];
   await box.getByLabel("Money you invest with (USD)").fill("10000");
-  await box.getByLabel("Entry price").fill("50");
-  await box.getByText("Type a stop price.").waitFor();
-  await box.getByLabel("Stop price").fill("48");
+  // The levels are the plan's: typed in the plan, read by the sizing.
+  await box.getByText("Set an entry price in the plan.").waitFor();
+  await p.getByLabel("Entry", { exact: true }).fill("50");
+  await box.getByText("Set a stop in the plan, or place one with the ATR.").waitFor();
+  await p.getByLabel("Stop", { exact: true }).fill("48");
+  await box.getByTestId("size-from-plan").getByText("It rises · entry $50.00 · stop $48.00").waitFor();
   // 1 % of 10,000 ÷ (50 − 48) = 50 shares.
   await box.locator("dt", { hasText: "Shares" }).waitFor();
   assert((await stat("Shares")) === "50", `shares ${await stat("Shares")}`);
   assert((await stat("Position value")) === "$2,500.00", await stat("Position value"));
   assert((await stat("Money at risk")) === "$100.00", await stat("Money at risk"));
   assert((await stat("Share of your money")) === "25%", await stat("Share of your money"));
+  // With a target, what the size would gain there: 50 × (56 − 50) = 300, three times the 100 at risk.
+  await p.getByLabel("Target", { exact: true }).fill("56");
+  await box.getByText("If it reaches your target ($56.00), you'd gain $300.00: 3 times what you risk.").waitFor();
   // A stop on the winning side is refused, and said why.
-  const expect = box.getByRole("group", { name: "What you expect" });
+  const expect = p.getByRole("group", { name: "What you expect" }).first();
   await expect.getByRole("button", { name: "It falls" }).click();
   await box.getByText("If you expect a fall, the stop goes above the entry.").waitFor();
-  assert((await box.getByLabel("Stop price").getAttribute("aria-invalid")) === "true", "the stop is marked");
   await expect.getByRole("button", { name: "It rises" }).click();
 
   // Kelly from typed odds: Thorp's coin (60 % at even odds) is 20 %; half by default.
@@ -2819,8 +2828,9 @@ await test("position size: fixed share, ATR stop and Kelly, with refusals explai
   await box.getByText("Your own trades count once 20 are closed; you have 0. Type a win rate and payoff for now.").waitFor();
   await rule.getByRole("button", { name: "A fixed share" }).click();
 
-  // ATR stop from the stock's price history: n × ATR below the entry.
-  await box.getByRole("group", { name: "How the stop is placed" }).getByRole("button", { name: "ATR from the entry" }).click();
+  // ATR stop from the stock's price history: n × ATR below the entry, then put into the plan.
+  const stopRule = box.getByRole("group", { name: "How the stop is placed" });
+  await stopRule.getByRole("button", { name: "ATR from the entry" }).click();
   const line = box.getByText(/^ATR \(average true range, 14 days\) \$[\d.]+ on .+ 2 × \$[\d.]+ = \$[\d.]+ below the entry: stop \$[\d.]+\.$/);
   await line.waitFor();
   const text = await line.innerText();
@@ -2828,32 +2838,22 @@ await test("position size: fixed share, ATR stop and Kelly, with refusals explai
   const stopValue = Number(text.match(/stop \$([\d.]+)\.$/)[1]);
   assert(Math.abs(stopValue - (50 - 2 * atrValue)) < 0.011, `ATR stop ${stopValue} vs 50 − 2 × ${atrValue}`);
   await box.getByText(`If the price reaches $${stopValue.toFixed(2)}`, { exact: false }).waitFor();
+  await box.getByRole("button", { name: `Use $${stopValue.toFixed(2)} as the plan's stop` }).click();
+  await until(async () => Number(await p.getByLabel("Stop", { exact: true }).inputValue()) === stopValue, "the ATR stop didn't go into the plan");
+  assert((await stopRule.getByRole("button", { name: "My plan's stop" }).getAttribute("aria-pressed")) === "true", "back on the plan's stop");
+  await box.getByTestId("size-from-plan").getByText(`stop $${stopValue.toFixed(2)}`, { exact: false }).waitFor();
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scroll at 390 px");
   await axe(p);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 
-  // On its own page (the palette's "size" / "tamaño"), without a company: entry and stop typed.
+  // The calculator's old page: a company's link opens its plan's sizing, a bare one the research hub.
   const q = await page({ lang: "es", theme: "light", user: newUser() });
+  await q.goto(base + "/size?s=ko");
+  await q.waitForURL((u) => u.pathname === "/stock/KO" && u.search === "?tab=research" && u.hash === "#size");
+  await q.locator("#size").getByRole("heading", { name: "¿Cuánto arriesgar?" }).waitFor();
   await q.goto(base + "/size");
-  await q.getByRole("heading", { level: 1, name: "Calculadora del tamaño de la posición" }).waitFor();
-  // Nothing loads on this page: a toggle that answers says it's interactive before typing.
-  const falls = q.getByRole("group", { name: "Qué esperas" }).getByRole("button", { name: "Que baje" });
-  for (let i = 0; i < 40 && (await falls.getAttribute("aria-pressed")) !== "true"; i++) {
-    await falls.click();
-    await q.waitForTimeout(250);
-  }
-  assert((await falls.getAttribute("aria-pressed")) === "true", "the page never became interactive");
-  await q.getByRole("group", { name: "Qué esperas" }).getByRole("button", { name: "Que suba" }).click();
-  await q.getByLabel("Tu capital para invertir (USD)").fill("20000");
-  await q.getByLabel("Precio de entrada").fill("100");
-  await q.getByLabel("Precio del stop").fill("95");
-  // 1 % of 20,000 ÷ 5 = 40 shares.
-  await q.locator("dt", { hasText: "Acciones" }).waitFor();
-  assert((await q.locator("dt", { hasText: "Acciones" }).locator("xpath=following-sibling::dd[1]").innerText()).startsWith("40"), "40 shares");
-  await q.getByRole("group", { name: "Cómo se coloca el stop" }).getByRole("button", { name: "ATR desde la entrada" }).click();
-  await q.getByText("El ATR sale del historial de precios de una empresa: abre la calculadora desde su ficha.").waitFor();
-  await axe(q);
+  await q.waitForURL((u) => u.pathname === "/");
   assert(q.errors.length === 0, q.errors.join(" | "));
   await q.context().close();
 });

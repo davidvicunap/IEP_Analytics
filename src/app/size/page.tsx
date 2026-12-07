@@ -1,22 +1,12 @@
-import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { Suspense } from "react";
-import SizePage from "@/components/SizePage";
-import { Skeleton } from "@/components/ui";
-import { DeepI18n } from "@/lib/i18n";
+import { redirect } from "next/navigation";
+import { normalizeSymbol } from "@/lib/data";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const en = (await cookies()).get("lang")?.value === "en";
-  return { title: en ? "Position size" : "Tamaño de la posición" };
-}
-
-/** The position-size calculator on its own (from the palette): `?s=MSFT` starts from that company. */
-export default function Page() {
-  return (
-    <Suspense fallback={<Skeleton className="h-[600px] w-full rounded-lg" />}>
-      <DeepI18n>
-        <SizePage />
-      </DeepI18n>
-    </Suspense>
-  );
+/**
+ * The calculator that had a page of its own is now the plan's "How much to risk" (My research).
+ * Old links keep working: `/size?s=MSFT` opens MSFT's, `/size` the research hub.
+ */
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const raw = (await searchParams).s;
+  const symbol = typeof raw === "string" ? normalizeSymbol(raw) : null;
+  redirect(symbol ? `/stock/${encodeURIComponent(symbol)}?tab=research#size` : "/");
 }

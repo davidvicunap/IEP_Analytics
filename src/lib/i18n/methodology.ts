@@ -238,12 +238,12 @@ const es: MethodologyText = {
     },
     {
       id: "position-size",
-      title: "Calculadora del tamaño de la posición",
+      title: "Cuánto arriesgar (tamaño de la posición)",
       body: [
-        "En Mi análisis de cada acción y en /size: cuántas acciones da una regla, con el valor de la posición, el dinero en riesgo y la parte de tu dinero, en tu moneda. Usa las mismas fórmulas que el paso «Cuánto arriesgar» del plan guiado. [lib/sizer.ts]",
+        "En el plan de cada acción (Mi análisis: el paso «Cuánto arriesgar» del plan guiado, y debajo del plan guardado): cuántas acciones dan su entrada y su stop con una regla, con el valor de la posición, el dinero en riesgo, la parte de tu dinero y, si el plan tiene objetivo, lo que ganaría ahí, en tu moneda. [lib/sizer.ts]",
         {
           list: [
-            "Stop: un precio que eliges, o n veces el ATR (14 sesiones) desde la entrada, con n = 2 por defecto. El ATR sale del historial diario de 5 años que comparten Valoración y el plan guiado, y solo se pide al elegir esta regla.",
+            "Stop: el de tu plan, o n veces el ATR (14 sesiones) desde la entrada, con n = 2 por defecto, que puedes llevar al plan. El ATR sale del historial diario de 5 años que comparten Valoración y el plan guiado, y solo se pide al elegir esta regla.",
             "Parte fija: el % de tu dinero que aceptas perder si se alcanza el stop.",
             "Kelly: entero, medio (por defecto) o un cuarto, con la tasa de acierto y el ratio ganancia/pérdida que escribas, o con los de tus operaciones cerradas cuando haya al menos 20. Por encima de un 25 % de tu dinero en riesgo se avisa: Kelly toma esas probabilidades como exactas.",
             "Si las probabilidades no favorecen la idea (Kelly ≤ 0), no dimensiona nada y lo dice. Una posición de más de una cuarta parte de tu dinero se señala como concentrada.",
@@ -562,12 +562,12 @@ const en: MethodologyText = {
     },
     {
       id: "position-size",
-      title: "Position size calculator",
+      title: "How much to risk (position size)",
       body: [
-        "In each stock's My research and at /size: how many shares a rule gives, with the position value, the money at risk and the share of your money, in your currency. It uses the same formulas as the guided plan's \"How much to risk\" step. [lib/sizer.ts]",
+        "In each stock's plan (My research: the guided plan's \"How much to risk\" step, and below the saved plan): how many shares its entry and stop give under a rule, with the position value, the money at risk, the share of your money and, when the plan has a target, what it would gain there, in your currency. [lib/sizer.ts]",
         {
           list: [
-            "Stop: a price you choose, or n times the ATR (14 sessions) from the entry, n = 2 by default. The ATR comes from the 5-year daily history shared with Valuation and the guided plan, and is asked for only when you pick that rule.",
+            "Stop: your plan's, or n times the ATR (14 sessions) from the entry, n = 2 by default, which you can put into the plan. The ATR comes from the 5-year daily history shared with Valuation and the guided plan, and is asked for only when you pick that rule.",
             "Fixed share: the % of your money you accept to lose if the stop is reached.",
             "Kelly: full, half (the default) or a quarter, from a win rate and payoff ratio you type, or from your closed trades once there are at least 20. Above 25% of your money at risk it warns: Kelly takes those odds as exact.",
             "When the odds don't favour the idea (Kelly ≤ 0), it sizes nothing and says so. A position worth more than a quarter of your money is flagged as concentrated.",

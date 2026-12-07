@@ -71,10 +71,10 @@ describe("commands for a line", () => {
     expect(hrefs(commandsFor("8-k ko", ctx()))).toEqual(["/stock/KO?tab=filings"]);
   });
 
-  it("opens the position-size calculator: a stock's, or the one on its own page", () => {
+  it("opens how much to risk in a stock's plan; there's no calculator page of its own", () => {
     expect(hrefs(commandsFor("kelly msft", ctx()))).toEqual(["/stock/MSFT?tab=research#size"]);
-    expect(hrefs(commandsFor("tamaño", ctx()))).toContain("page:size");
-    expect(hrefs(commandsFor("kelly", ctx({ symbol: "KO" })))).toEqual(expect.arrayContaining(["page:size", "/stock/KO?tab=research#size"]));
+    expect(hrefs(commandsFor("kelly", ctx({ symbol: "KO" })))).toContain("/stock/KO?tab=research#size");
+    expect(hrefs(commandsFor("tamaño", ctx()))).not.toContain("page:size");
   });
 
   it("offers the product's places, not tools it no longer has", () => {

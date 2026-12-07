@@ -522,7 +522,7 @@ const es = {
       institutions: "Inversores institucionales (13F)",
       research: "Mi análisis",
       report: "Leer el último 10-K",
-      size: "Tamaño de la posición: parte fija, Kelly o stop por ATR",
+      size: "Cuánto arriesgar: parte fija, Kelly o stop por ATR",
     },
     pages: {
       home: "Mi análisis: tus empresas y tus tesis",
@@ -530,7 +530,6 @@ const es = {
       screener: "Buscador de empresas",
       research: "Mi análisis: todas tus tesis",
       methodology: "Cómo calculamos cada número",
-      size: "Calculadora del tamaño de la posición",
       portfolio: "Riesgo de la cartera: volatilidad, días malos, correlación, el abanico de un año",
       backtest: "Backtester: prueba una regla con precios pasados",
     },

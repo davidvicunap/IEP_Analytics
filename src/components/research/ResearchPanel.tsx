@@ -16,6 +16,7 @@ import { PlanControls, PlanPreview, ThesisHistory, ThesisSummary, WatchEditor, t
 import { isWatched } from "@/lib/thesis";
 import type { Direction } from "@/lib/thesis";
 import { DataTable, Td, Th } from "../ui/table";
+import type { PlanLevels } from "../SizeCalculator";
 
 // The guided plan loads with its text (deep dictionary) only when it's shown.
 const PlanBuilder = dynamic(() => import("./PlanBuilder"), { loading: () => <Skeleton className="h-96 w-full rounded-lg" /> });
@@ -33,12 +34,12 @@ function Trades(props: { symbol: string; price: number | null; note: ResearchNot
   );
 }
 
-/** The position-size calculator, starting from the notebook's entry, stop and direction. */
-function Size({ symbol, price, note }: { symbol: string; price: number | null; note: ResearchNote }) {
+/** How much to risk on the plan being edited: its entry, stop and target, and a stop from the ATR put into it. */
+function Size({ symbol, plan, onStop }: { symbol: string; plan: PlanLevels; onStop: (stop: number) => void }) {
   return (
     <Suspense fallback={<Skeleton className="h-96 w-full rounded-lg" />}>
       <DeepI18n>
-        <SizeCalculator symbol={symbol} price={price} initial={{ entry: note.entry, stop: note.stop, direction: note.direction }} />
+        <SizeCalculator symbol={symbol} plan={plan} onStop={onStop} boxed />
       </DeepI18n>
     </Suspense>
   );
@@ -194,7 +195,6 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
             />
           </DeepI18n>
         </Suspense>
-        <Size symbol={symbol} price={price} note={note} />
         {started && <Trades symbol={symbol} price={price} note={note} />}
         {started && <DatedNotes symbol={symbol} note={note} />}
         <p className="text-xs text-muted-foreground">{R.disclaimer}</p>
@@ -259,6 +259,8 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
           <PlanSummary form={form} price={price} lang={lang} />
         </Panel>
 
+        <Size symbol={symbol} plan={form} onStop={set("stop")} />
+
         <WatchEditor symbol={symbol} value={{ direction: form.direction, reviewBy: form.reviewBy, checks: form.checks }} onChange={(w: WatchValue) => setForm((f) => ({ ...f, ...w }))} />
 
         <div className="sticky bottom-16 md:bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3 shadow-pop">
@@ -286,7 +288,6 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
         </div>
       </form>
 
-      <Size symbol={symbol} price={price} note={note} />
       {started && <Trades symbol={symbol} price={price} note={note} />}
       {started && <DatedNotes symbol={symbol} note={note} />}
       <ThesisHistory symbol={symbol} note={note} />

@@ -4,7 +4,7 @@
 // "dcf msft", "seguir ko", "oscuro" and, on a stock page, just "insiders" all work.
 import { TICKER } from "./search";
 
-/** The position-size calculator: a stock's (My research) or the one on its own page. */
+/** How much to risk: the sizing in a stock's plan (My research). */
 const SIZE_WORDS = ["tamano", "size", "sizing", "kelly", "calculadora", "calculator", "dimensionar"] as const;
 
 export const SECTIONS = {
@@ -30,7 +30,6 @@ export const PAGES = {
   screener: { words: ["buscador", "screener", "filtrar", "filter", "screen"], href: "/screener" },
   research: { words: ["analisis", "research", "tesis", "theses", "cuaderno", "notebook"], href: "/" },
   methodology: { words: ["metodologia", "methodology", "como", "how", "calculamos"], href: "/methodology" },
-  size: { words: SIZE_WORDS, href: "/size" },
   backtest: { words: ["backtest", "backtester", "backtesting", "estrategia", "strategy", "regla", "rule", "walk-forward", "walkforward"], href: "/backtest" },
 } as const;
 export type PageId = keyof typeof PAGES;

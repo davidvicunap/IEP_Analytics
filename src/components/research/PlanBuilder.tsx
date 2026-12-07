@@ -6,14 +6,11 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { fill, useI18n } from "@/lib/i18n";
-import { fmtAsOf, fmtDate, fmtNum, fmtPrice } from "@/lib/format";
-import { capitalInUsd, useFx } from "@/lib/fxClient";
-import { fmtMoney } from "@/lib/money";
+import { fmtDate, fmtNum, fmtPrice } from "@/lib/format";
 import { keyLevels } from "@/lib/levels";
-import { RISK_PCTS, addLines, positionSize, reasonsFrom, removeLines, reviewOptions, stopOptions, targetOptions, type LevelOption } from "@/lib/planBuilder";
+import { addLines, reasonsFrom, removeLines, reviewOptions, stopOptions, targetOptions, type LevelOption } from "@/lib/planBuilder";
 import type { ResearchNote } from "@/lib/research";
 import { saveNote, type SaveIssue } from "@/lib/researchClient";
-import { riskStore, useRisk } from "@/lib/riskClient";
 import { track } from "@/lib/track";
 import type { Direction } from "@/lib/thesis";
 import type { PriceHistory } from "@/lib/types";
@@ -26,8 +23,8 @@ import { Mark, verdictEvidence } from "./VerdictText";
 import { CheckIcon } from "../icons";
 import { Explain, IssueNote, Panel, Segmented, Skeleton, StatusMessage, buttonClass } from "../ui";
 import { NumberField } from "../valuation/fields";
-import MoneySettings from "./MoneySettings";
 import { PlanPreview } from "./Thesis";
+import SizeCalculator from "../SizeCalculator";
 import { Stat, StatList } from "../ui/stat";
 
 type Lang = "es" | "en";
@@ -71,8 +68,8 @@ export default function PlanBuilder({
   const { t } = useI18n();
   const P = t.plan;
   const R = t.research;
-  // From "Set an exit" (?plan=1) the guide opens on the levels.
-  const [step, setStep] = useState(() => (new URLSearchParams(window.location.search).get("plan") === "1" ? 1 : 0));
+  // From "Set an exit" (?plan=1) the guide opens on the levels; from the palette's size (#size), on how much to risk.
+  const [step, setStep] = useState(() => (window.location.hash === "#size" ? 2 : new URLSearchParams(window.location.search).get("plan") === "1" ? 1 : 0));
   const [draft, setDraft] = useState<Draft>(() => ({
     thesis: note.thesis,
     bull: note.bull,
@@ -145,7 +142,7 @@ export default function PlanBuilder({
 
       {step === 0 && <WhyStep symbol={symbol} draft={draft} set={set} />}
       {step === 1 && <LevelsStep symbol={symbol} draft={draft} set={set} price={price} />}
-      {step === 2 && <SizeStep draft={draft} />}
+      {step === 2 && <SizeStep symbol={symbol} draft={draft} set={set} />}
       {step === 3 && (
         <div className="space-y-4">
           <Summary draft={draft} />
@@ -461,55 +458,13 @@ function ReviewPicker({ symbol, value, onChange }: { symbol: string; value: stri
 
 // ---- Step 3: how much to risk -------------------------------------------------------------------
 
-function SizeStep({ draft }: { draft: Draft }) {
-  const { t, lang } = useI18n();
-  const P = t.plan;
-  const risk = useRisk();
-  const fx = useFx(risk.currency);
-  const capital = capitalInUsd(risk, fx.state);
-  const s = positionSize({ account: capital.usd, pct: risk.pct, entry: draft.entry, stop: draft.stop, target: draft.target, direction: draft.direction, fractions: risk.fractions });
-  const pct = (v: number) => `${fmtNum(v * 100, lang, 1)}%`;
-  const usd = (v: number) => fmtMoney(v, "USD", lang);
-  const word = (n: number) => (n === 1 ? P.shareWord.one : P.shareWord.many);
-  let result: React.ReactNode;
-  if (draft.stop === null) result = <p>{P.needStop}</p>;
-  else if (risk.account === null) result = <p>{P.needAccount}</p>;
-  else if (capital.issue) result = <p className="text-warn">{fill(P.fxFailed, { c: risk.currency })}</p>;
-  else if (capital.loading) result = <Skeleton className="h-4 w-2/3" />;
-  else if (!s) result = <p>{P.needStop}</p>;
-  else
-    result = (
-      <>
-        {s.shares === 0 ? (
-          <p>{P.zero}</p>
-        ) : s.capped ? (
-          <p className="font-medium">{fill(P.capped, { n: fmtNum(s.shares, lang, 3), w: word(s.shares), c: usd(s.cost), s: usd(draft.stop), r: usd(s.risk) })}</p>
-        ) : (
-          <p className="font-medium">{fill(P.shares, { n: fmtNum(s.shares, lang, 3), w: word(s.shares), c: usd(s.cost), s: usd(draft.stop), r: usd(s.risk), p: pct(risk.pct) })}</p>
-        )}
-        {s.shares > 0 && s.reward !== null && s.ratio !== null && draft.target !== null && <p>{fill(P.reward, { t: usd(draft.target), v: usd(s.reward), r: fmtNum(s.ratio, lang, 1) })}</p>}
-        {s.shares > 0 && <p className={s.weight > 0.25 ? "text-warn" : "text-muted-foreground"}>{s.weight > 0.25 ? P.concentrated : fill(P.weight, { x: pct(s.weight) })}</p>}
-      </>
-    );
+/** The plan's own sizing: the same calculator the saved plan shows, on this draft's levels. */
+function SizeStep({ symbol, draft, set }: { symbol: string; draft: Draft; set: Setter }) {
+  const { t } = useI18n();
   return (
-    <div className="space-y-5">
-      <p className="text-sm text-muted-foreground">{P.sizeIntro}</p>
-      <div className="flex flex-wrap items-end gap-4">
-        <NumberField label={fill(P.accountIn, { c: risk.currency })} value={risk.account} onChange={(v) => riskStore.write({ ...risk, account: v !== null && v > 0 ? v : null })} className="w-52" />
-        <MoneySettings />
-        <div>
-          <p className="control-label mb-1.5">{P.riskPct}</p>
-          <Segmented label={P.riskPct} value={String(risk.pct)} onChange={(v) => riskStore.write({ ...risk, pct: Number(v) })} options={RISK_PCTS.map((p) => ({ value: String(p), label: pct(p), title: fill(P.pctOf, { p: pct(p) }) }))} />
-        </div>
-      </div>
-      {capital.rate && capital.usd !== null && (
-        <p className="num -mt-3 text-xs text-muted-foreground">{fill(P.converted, { v: usd(capital.usd), r: fmtNum(capital.rate.perUsd, lang, 2), c: risk.currency, src: t.portfolio.fxSource[capital.rate.source], t: fmtAsOf(capital.rate.asOf, lang) })}</p>
-      )}
-      <p className="-mt-3 text-xs text-muted-foreground">{P.accountHint}</p>
-      <div data-testid="sizing" aria-live="polite" className="space-y-1.5 rounded-lg bg-panel-2 p-4 text-sm">
-        {result}
-      </div>
-      <p className="text-xs text-muted-foreground">{P.sizeNote}</p>
+    <div id="size" className="scroll-mt-28 space-y-5">
+      <p className="text-sm text-muted-foreground">{t.plan.sizeIntro}</p>
+      <SizeCalculator symbol={symbol} plan={draft} onStop={set("stop")} />
     </div>
   );
 }
