@@ -2156,68 +2156,6 @@ await test("backtester: your companies on a phone in Spanish from 320 px; no com
   await e.context().close();
 });
 
-await test("crypto: Bitcoin found by name; its page has the price, our chart and its year over 365 days worked out again, no company tabs and why, no earnings call; followed, it's on the hub as crypto and the backtester names it", async () => {
-  const p = await page({ lang: "en", user: newUser(), theme: "dark", colorScheme: "dark" });
-  const asked = [];
-  p.on("request", (r) => asked.push(new URL(r.url()).pathname));
-  await p.goto(base + "/");
-  const box = searchBox(p).first();
-  await box.pressSequentially("bitcoin");
-  await p.getByRole("option", { name: /Bitcoin/ }).waitFor();
-  await box.press("Enter");
-  await p.waitForURL(/\/stock\/BTCUSD/);
-  await p.getByRole("heading", { level: 1, name: "Bitcoin" }).waitFor();
-  await p.getByText("Cryptocurrency", { exact: true }).waitFor();
-  // Two tabs: no company behind a coin, and the page says so.
-  const tabs = await p.getByRole("tab").allInnerTexts();
-  assert(tabs.join() === "Overview,My research", `tabs ${tabs}`);
-  await p.getByTestId("coin-no-fundamentals").getByText("isn't a company", { exact: false }).waitFor();
-
-  // The year from the same daily prices, weekends included: the close on or before 365 days back, and √365.
-  const r = await p.context().request.get(`${base}/api/history/BTCUSD`);
-  const { data } = await r.json();
-  assert(data.days.some((d) => new Date(d.time + "T00:00:00Z").getUTCDay() === 6), "no Saturday bars");
-  const days = data.days;
-  const last = days.at(-1);
-  const back = new Date(Date.parse(last.time) - 365 * 86_400_000).toISOString().slice(0, 10);
-  const k = days.findLastIndex((d) => d.time <= back);
-  const year = days.slice(k);
-  const rs = year.slice(1).map((d, i) => d.close / year[i].close - 1);
-  const mean = rs.reduce((s, x) => s + x, 0) / rs.length;
-  const vol = Math.sqrt(rs.reduce((s, x) => s + (x - mean) ** 2, 0) / (rs.length - 1)) * Math.sqrt(365);
-  const num = async (id) => Number((await p.getByTestId(id).innerText()).replace("−", "-").replace(/[+%,]/g, ""));
-  await p.getByTestId("coin-figures").waitFor();
-  assert(Math.abs((await num("coin-year")) - (last.close / year[0].close - 1) * 100) <= 0.051, `year ${await num("coin-year")}`);
-  assert(Math.abs((await num("coin-volatility")) - vol * 100) <= 0.051, `volatility ${await num("coin-volatility")} vs ${(vol * 100).toFixed(2)}`);
-  assert(!asked.some((x) => x.startsWith("/api/earnings")), "a coin asked for results dates");
-  await axe(p);
-
-  // Followed: on the hub, grouped as crypto; the backtester says why it isn't tested.
-  await p.getByRole("button", { name: "Follow", exact: true }).click();
-  await p.getByRole("button", { name: "Following", exact: true }).waitFor();
-  await p.goto(base + "/");
-  await p.locator("[data-nav-item]", { hasText: "BTCUSD" }).first().waitFor();
-  await p.goto(base + "/backtest");
-  await p.getByTestId("bt-left-out").getByText("BTCUSD (a coin: it trades every day", { exact: false }).waitFor();
-  await p.getByTestId("bt-empty").getByText("Follow, hold or research a company", { exact: false }).waitFor();
-  assert(p.errors.length === 0, p.errors.join(" | "));
-  await p.context().close();
-
-  // Ether on a phone, in Spanish, from 320 px.
-  const m = await page({ lang: "es", width: 320, height: 760, touch: true });
-  await m.goto(base + "/stock/ETHUSD");
-  await m.getByRole("heading", { level: 1, name: "Ether" }).waitFor();
-  await m.getByText("Criptomoneda", { exact: true }).waitFor();
-  assert((await m.getByRole("tab").allInnerTexts()).join() === "Resumen,Mi análisis", "phone tabs");
-  await m.getByTestId("coin-figures").waitFor();
-  await m.getByTestId("coin-no-fundamentals").getByText("no es una empresa", { exact: false }).waitFor();
-  await axe(m);
-  const wide = await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  assert(wide <= 0, `the page scrolls ${wide} px sideways at 320`);
-  assert(m.errors.length === 0, m.errors.join(" | "));
-  await m.context().close();
-});
-
 await test("institutions: a company's 13F holders on the SEC sample, the quarter and its 45-day lag first; each holder's part worked out again from the shares; reached from the Filings tab; outside the sample said so; 320 px in Spanish", async () => {
   const p = await page({ lang: "en", theme: "dark", colorScheme: "dark", secSample: true });
   await p.goto(base + "/stock/KO?tab=filings");

@@ -4,7 +4,6 @@
 // notebooks, what you hold and what you follow, in one order, with their prices and SEC
 // summaries. Every source is shared (seeded resources, the quote cache, one batch request per
 // list), so a second reader costs no request.
-import { isCrypto } from "@/lib/crypto";
 import { useMemo, useState } from "react";
 import { companyRows } from "@/lib/companies";
 import { BENCHMARKS } from "@/lib/dashboard";
@@ -47,9 +46,7 @@ export function useHubCompanies(initialFollowed: string[] | null) {
   // SPY and QQQ are priced in the same request: the day's market line and the summary's comparison.
   const priced = useMemo(() => [...new Set([...symbols, ...BENCHMARKS])], [symbols]);
   const q = useQuotes(priced, { enabled: ready && symbols.length > 0 });
-  // Coins have no SEC summary to ask for.
-  const companies = useMemo(() => symbols.filter((s) => !isCrypto(s)), [symbols]);
-  const snaps = useSnapshots(companies, ready);
+  const snaps = useSnapshots(symbols, ready);
   const [today] = useState(localToday);
   return { notesRes, notes, tradesRes, trades, info, ledger, open, hydrated, followed, rows, symbols, ready, priced, q, snaps, today };
 }

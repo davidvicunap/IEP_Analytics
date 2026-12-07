@@ -1,6 +1,5 @@
 // Deterministic simulated data used when no FMP_API_KEY is configured (DEMO mode).
 // Numbers are illustrative only.
-import { coinMatches, CRYPTO_EXCHANGE, isCrypto } from "./crypto";
 import type { Candle, Fundamentals, Profile, Quote, SearchResult } from "./types";
 
 interface Seed {
@@ -37,9 +36,6 @@ const SEEDS: Record<string, Seed> = {
   QQQ: { name: "Invesco QQQ Trust", sector: "ETF", industry: "Index Fund", price: 500, revenue: 0, f: {} },
   DIA: { name: "SPDR Dow Jones ETF", sector: "ETF", industry: "Index Fund", price: 430, revenue: 0, f: {} },
   IWM: { name: "iShares Russell 2000 ETF", sector: "ETF", industry: "Index Fund", price: 225, revenue: 0, f: {} },
-  // Coins: no company behind them (lib/crypto.ts); a bar every day.
-  BTCUSD: { name: "Bitcoin", sector: "Crypto", industry: "Crypto", price: 95_000, revenue: 0, f: {} },
-  ETHUSD: { name: "Ether", sector: "Crypto", industry: "Crypto", price: 3_400, revenue: 0, f: {} },
 };
 
 function hash(s: string): number {
@@ -87,15 +83,12 @@ export function mockHistory(symbol: string): Candle[] {
   const start = new Date(end);
   start.setUTCFullYear(start.getUTCFullYear() - 5);
   // Random walk ending at the seed price: generate returns then scale.
-  const coin = isCrypto(symbol);
   const dates: string[] = [];
   for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
     const wd = d.getUTCDay();
-    if (coin || (wd !== 0 && wd !== 6)) dates.push(d.toISOString().slice(0, 10));
+    if (wd !== 0 && wd !== 6) dates.push(d.toISOString().slice(0, 10));
   }
-  // A coin moves about twice as much a day as a stock.
-  const spread = coin ? 0.08 : 0.04;
-  const rets = dates.map(() => 0.0004 + (r() - 0.5) * spread + Math.sin(r() * 6) * 0.002);
+  const rets = dates.map(() => 0.0004 + (r() - 0.5) * 0.04 + Math.sin(r() * 6) * 0.002);
   let p = 1;
   const closes = rets.map((x) => (p *= 1 + x));
   const scale = seed.price / closes[closes.length - 1];
@@ -117,8 +110,7 @@ export function mockQuote(symbol: string): Quote | null {
   const h = mockHistory(symbol);
   const last = h[h.length - 1];
   const prev = h[h.length - 2];
-  const coin = isCrypto(symbol);
-  const year = h.slice(coin ? -365 : -252);
+  const year = h.slice(-252);
   return {
     symbol,
     name: seed.name,
@@ -133,7 +125,7 @@ export function mockQuote(symbol: string): Quote | null {
     volume: last.volume,
     open: last.open,
     previousClose: prev.close,
-    exchange: coin ? CRYPTO_EXCHANGE : "NASDAQ",
+    exchange: "NASDAQ",
   };
 }
 
@@ -151,8 +143,8 @@ export function mockProfile(symbol: string): Profile {
 
 export function mockSearch(query: string): SearchResult[] {
   const q = query.toUpperCase();
-  const coins = coinMatches(query).map((c) => ({ symbol: c.symbol, name: c.name, exchange: CRYPTO_EXCHANGE }));
-  return [...coins, ...Object.entries(SEEDS)
-    .filter(([sym, s]) => !isCrypto(sym) && (sym.startsWith(q) || s.name.toUpperCase().includes(q)))
-    .map(([symbol, s]) => ({ symbol, name: s.name, exchange: "NASDAQ" }))].slice(0, 10);
+  return Object.entries(SEEDS)
+    .filter(([sym, s]) => sym.startsWith(q) || s.name.toUpperCase().includes(q))
+    .map(([symbol, s]) => ({ symbol, name: s.name, exchange: "NASDAQ" }))
+    .slice(0, 10);
 }

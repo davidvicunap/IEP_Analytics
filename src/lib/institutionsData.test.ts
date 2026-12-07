@@ -67,7 +67,7 @@ beforeEach(async () => {
   const pg = drizzle(new PGlite(), { schema });
   await migrate(pg, { migrationsFolder: "./drizzle" });
   db = pg as unknown as Db;
-  await follow(["MSFT", "NVDA", "KO", "BTCUSD"]);
+  await follow(["MSFT", "NVDA", "KO"]);
 });
 
 const files = () =>
@@ -81,7 +81,7 @@ describe("the daily 13F job", () => {
   it("finds the CUSIPs in use, then loads the latest quarter and the one before, one a run", async () => {
     const { src } = source(files(), [JUN, MAR]);
     const one = await refreshInstitutions(db, src, DAY);
-    // SPY and QQQ ride along with the followed list; the coin doesn't; KO, SPY and QQQ have no fails here.
+    // SPY and QQQ ride along with the followed list; KO, SPY and QQQ have no fails here.
     expect(one).toMatchObject({ inUse: 5, cusips: 2, looked: 5, found: 2, failed: null });
     expect(one.read).toMatchObject({ file: "01jun2026-31aug2026_form13f.zip", period: "2026-06-30", cusips: 2, positions: 4, lines: 13 });
     const two = await refreshInstitutions(db, src, DAY);

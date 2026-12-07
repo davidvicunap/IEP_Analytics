@@ -1155,7 +1155,6 @@ const esDeep = {
       horizon: { "1": "1 día", "10": "10 días" },
     },
     notes: {
-      crypto: "Solo monedas: cotizan todos los días, así que un año son 365 movimientos diarios y el año que viene, 12 meses de 30 días.",
       short: "Los precios de {s} empiezan el {d}: cada cifra usa los {n} que comparten tus posiciones.",
       leftOut: "Fuera de todas las cifras, sin precios guardados todavía: {list}. La actualización tras el cierre los guarda.",
       years: "{n} años",
@@ -1172,7 +1171,6 @@ const esDeep = {
       tooShort: "Los precios de {s} empiezan el {d}: tus posiciones comparten {n} sesiones y estas cifras necesitan al menos {min}.",
     },
     source: "Cierres diarios de {q}, en términos de hoy tras los splits, sin dividendos. Del {from} al {to}: {n} sesiones.",
-    sourceCoins: "Cierres diarios de {q}; el día de una moneda termina a medianoche UTC. Del {from} al {to}: {n} días, fines de semana incluidos; la beta frente a SPY, en sus días de mercado.",
     how: [
       "Cada posición pesa lo que vale al último cierre (tus acciones de hoy); las que sigues pesan lo mismo. Los pesos se mantienen fijos en todo el periodo.",
       "Solo cuentan los días en que todas las posiciones tienen cierre; si una empieza más tarde, el periodo empieza con ella.",
@@ -1434,7 +1432,6 @@ const esDeep = {
       noCompanies: "Ninguna de estas empresas tiene precios guardados todavía.",
     },
     leftOut: {
-      crypto: "una moneda: cotiza todos los días, y estas reglas funcionan con los días de mercado",
       title: "Fuera de la prueba",
       not_stored: "aún sin precios guardados",
       stale: "precios hasta el {d}",

@@ -157,7 +157,7 @@ export function storedHistory(symbol: string, deps: HistoryDeps): Promise<Result
 
 async function read(symbol: string, { store, source, splits, now: clock }: HistoryDeps): Promise<Result<Candle[]>> {
   const now = clock?.() ?? new Date();
-  const settled = settledDay(now, symbol);
+  const settled = settledDay(now);
   let state: SeriesState | null;
   let days: StoredDay[];
   try {
@@ -172,7 +172,7 @@ async function read(symbol: string, { store, source, splits, now: clock }: Histo
   const known = await splits(symbol).catch((e) => (logError("price_store_error", e, { op: "splits" }), [] as Split[]));
   const answer = (d: StoredDay[], fetchedAt: string): Result<Candle[]> => ({ ok: true, data: adjustForSplits(d, known), fetchedAt });
 
-  if (state && isCurrent(state, source.name, now, symbol)) return answer(days, state.refreshedAt);
+  if (state && isCurrent(state, source.name, now)) return answer(days, state.refreshedAt);
 
   const save = async (w: Omit<SeriesWrite, "source" | "covers">) => {
     try {
@@ -287,7 +287,7 @@ export async function refreshInUse(symbols: string[], deps: HistoryDeps, budget:
   };
   const summary: RefreshSummary = { inUse: symbols.length, current: 0, refreshed: 0, failed: 0, deferred: 0, calls: 0, dropped: 0 };
   for (const symbol of symbols) {
-    if (isCurrent(await deps.store.state(symbol), deps.source.name, now, symbol)) {
+    if (isCurrent(await deps.store.state(symbol), deps.source.name, now)) {
       summary.current++;
       continue;
     }
@@ -297,7 +297,7 @@ export async function refreshInUse(symbols: string[], deps: HistoryDeps, budget:
       continue;
     }
     const r = await storedHistory(symbol, { ...deps, source: counted });
-    const renewed = r.ok && isCurrent(await deps.store.state(symbol), deps.source.name, now, symbol);
+    const renewed = r.ok && isCurrent(await deps.store.state(symbol), deps.source.name, now);
     if (renewed) summary.refreshed++;
     else summary.failed++;
   }

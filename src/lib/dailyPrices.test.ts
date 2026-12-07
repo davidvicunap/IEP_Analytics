@@ -19,17 +19,6 @@ describe("which day's bar is final", () => {
     expect(settledDay(new Date("2026-11-22T12:00:00Z"))).toBe("2026-11-20"); // Sunday → Friday
   });
 
-  it("gives a coin every day, settled an hour after midnight UTC", () => {
-    expect(settledDay(new Date("2026-11-22T12:00:00Z"), "BTCUSD")).toBe("2026-11-21"); // Sunday → Saturday
-    expect(settledDay(new Date("2026-11-23T00:59:00Z"), "ETHUSD")).toBe("2026-11-21"); // Sunday's bar not final yet
-    expect(settledDay(new Date("2026-11-23T01:00:00Z"), "ETHUSD")).toBe("2026-11-22");
-    expect(settledDay(new Date("2026-11-22T12:00:00Z"), "MSFT")).toBe("2026-11-20");
-    const covers = { source: "fmp" as const, covers: "2026-11-20", refreshedAt: "2026-11-20T23:40:00Z" };
-    // A coin's series stored through Friday is renewed on Sunday; a stock's isn't.
-    expect(isCurrent(covers, "fmp", new Date("2026-11-22T12:00:00Z"), "BTCUSD")).toBe(false);
-    expect(isCurrent(covers, "fmp", new Date("2026-11-22T12:00:00Z"), "KO")).toBe(true);
-  });
-
   it("follows daylight saving time (EDT, UTC−4)", () => {
     expect(settledDay(new Date("2026-07-15T21:59:00Z"))).toBe("2026-07-14"); // 17:59 EDT
     expect(settledDay(new Date("2026-07-15T22:00:00Z"))).toBe("2026-07-15"); // 18:00 EDT

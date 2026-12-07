@@ -260,7 +260,7 @@ const es: MethodologyText = {
         {
           list: [
             "Rentabilidad de un periodo: precio ÷ precio anterior − 1. Tasa anual compuesta (CAGR): (valor final ÷ valor inicial)^(1 ÷ años) − 1.",
-            "Un año son 252 sesiones para acciones y ETF, y 365 días para criptomonedas, que cotizan todos los días.",
+            "Un año son 252 sesiones de mercado.",
             "Volatilidad anual: desviación típica muestral (n − 1) de las rentabilidades diarias × √252.",
             "Sharpe: (rentabilidad media − tipo sin riesgo del periodo) ÷ su desviación típica × √252. Sortino: lo mismo, pero dividiendo por la desviación de los periodos por debajo del tipo sin riesgo (Sortino y Price, contando todos los periodos).",
             "Caída máxima: la mayor caída desde un máximo anterior, y cuánto duró desde ese máximo hasta recuperarlo (o hasta hoy, si no se ha recuperado).",
@@ -347,22 +347,6 @@ const es: MethodologyText = {
             "Carga: un proceso diario lee el conjunto de datos de la SEC por partes (su índice, las dos tablas pequeñas y la de posiciones descomprimida al vuelo) y guarda solo las empresas que alguien sigue, tiene o analiza; un trimestre por ejecución. Si un conjunto no se puede leer, el trimestre queda marcado como no disponible y la página lo dice en vez de presentar el anterior como el último. No gasta llamadas a FMP.",
           ],
         },
-      ],
-    },
-    {
-      id: "crypto",
-      title: "Criptomonedas (BTC y ETH)",
-      body: [
-        "Bitcoin y Ether se abren en la página de una acción, como /stock/BTCUSD y /stock/ETHUSD: su precio (FMP, con su hora), nuestro gráfico con los precios diarios guardados (el de TradingView a un clic), las cifras de abajo y tu análisis y operaciones. No hay pestañas de empresa: una moneda no tiene estados financieros, informes a la SEC, fechas de resultados ni múltiplos. [lib/crypto.ts]",
-        {
-          list: [
-            "Días: una moneda cotiza todos los días, también los fines de semana. Su día termina a medianoche UTC y la barra se guarda desde una hora después; los fines de semana son días como los demás.",
-            "Último año: el último cierre ÷ el cierre de 365 días antes (o el anterior más cercano) − 1. Volatilidad: la desviación típica muestral de las rentabilidades diarias del último año × √365. Peor caída: desde un máximo, en todos los días guardados (hasta 5 años). Peor día: la peor rentabilidad diaria del último año.",
-            "Riesgo de la cartera: si todas las posiciones son monedas, un año son 365 rentabilidades diarias y el año que viene, 12 meses de 30 días; la beta frente a SPY se mide en los días de mercado (el fin de semana de una moneda cuenta en su movimiento de viernes a lunes). Con acciones, se usan los días que todas tienen (días de mercado): el movimiento del fin de semana de una moneda cuenta en el del lunes, y el año son 252.",
-            "El buscador encuentra las monedas por nombre o código sin llamadas. BTC solo es el ticker de un fondo cotizado, así que las monedas van por su par con el dólar. El backtester no las mezcla con acciones: sus reglas usan los días de mercado.",
-          ],
-        },
-        "Coste en FMP: según su documentación, el plan gratuito incluye la cotización y 5 años de precios diarios de BTCUSD y ETHUSD (lo consultamos en su documentación, no gastando llamadas). Una cotización es 1 llamada por moneda y periodo de caché; la primera carga de su historia, 1; después, como mucho 1 al día. Sin perfil ni fechas de resultados. La cotización conjunta de criptomonedas no está en el plan gratuito.",
       ],
     },
     {
@@ -620,7 +604,7 @@ const en: MethodologyText = {
         {
           list: [
             "A period's return: price ÷ previous price − 1. Compound annual growth (CAGR): (end value ÷ start value)^(1 ÷ years) − 1.",
-            "A year is 252 sessions for stocks and ETFs, and 365 days for crypto, which trades every day.",
+            "A year is 252 market sessions.",
             "Annual volatility: the sample standard deviation (n − 1) of daily returns × √252.",
             "Sharpe: (mean return − the period's risk-free rate) ÷ its standard deviation × √252. Sortino: the same, divided by the deviation of the periods below the risk-free rate instead (Sortino and Price, counting every period).",
             "Maximum drawdown: the largest fall from an earlier peak, and how long it lasted from that peak until it was regained (or until today, if it hasn't been).",
@@ -707,22 +691,6 @@ const en: MethodologyText = {
             "Loading: a daily job reads the SEC's data set in pieces (its directory, the two small tables and the holdings table inflated as it streams) and keeps only the companies someone follows, holds or researches, one quarter a run. If a data set can't be read, that quarter is marked as missing and the page says so rather than showing the one before as the latest. It spends no FMP calls.",
           ],
         },
-      ],
-    },
-    {
-      id: "crypto",
-      title: "Crypto (BTC and ETH)",
-      body: [
-        "Bitcoin and Ether open on the stock page, as /stock/BTCUSD and /stock/ETHUSD: their price (FMP, with its time), our chart on the stored daily prices (TradingView's one click away), the figures below and your research and trades. There are no company tabs: a coin has no financial statements, SEC filings, results dates or multiples. [lib/crypto.ts]",
-        {
-          list: [
-            "Days: a coin trades every day, weekends too. Its day ends at midnight UTC and the bar is stored from an hour later; weekends are days like any other.",
-            "Past year: the last close ÷ the close 365 days earlier (or the nearest before it) − 1. Volatility: the sample standard deviation of the last year's daily returns × √365. Worst fall: from a peak, over every stored day (up to 5 years). Worst day: the worst daily return of the last year.",
-            "Portfolio risk: when every holding is a coin, a year is 365 daily returns and the year ahead 12 months of 30 days; beta against SPY is measured on market days (a coin's weekend counts in its Friday-to-Monday move). With stocks, the days used are those every holding has (market days): a coin's weekend move counts in Monday's, and the year is 252.",
-            "The search finds coins by name or code without a call. BTC alone is an exchange-traded fund's ticker, so coins go by their pair with the dollar. The backtester doesn't mix them with stocks: its rules run on market days.",
-          ],
-        },
-        "FMP cost: by its documentation, the free plan includes the quote and 5 years of daily prices for BTCUSD and ETHUSD (checked in the documentation, not by spending calls). A quote is 1 call per coin per cache period; the first fill of its history, 1; then at most 1 a day. No profile or results dates. The batch crypto quote isn't on the free plan.",
       ],
     },
     {

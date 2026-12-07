@@ -218,7 +218,7 @@ function Figures({ r, source, asOf }: { r: RiskReport; source: DataSource; asOf:
   const oneDay = r.losses.find((l) => l.horizon === 1)!.historical;
   const money = (v: number) => fmtMoney(v, "USD", lang);
   const srcLine = {
-    name: fill(r.calendar.year === 365 ? R.sourceCoins : R.source, {
+    name: fill(R.source, {
       q: sourceName,
       from: fmtDate(r.window.from, lang),
       to: fmtDate(r.window.to, lang),
@@ -229,9 +229,8 @@ function Figures({ r, source, asOf }: { r: RiskReport; source: DataSource; asOf:
 
   return (
     <div className="space-y-10" data-testid="risk-report">
-      {(short || r.leftOut.length > 0 || r.calendar.year === 365) && (
+      {(short || r.leftOut.length > 0) && (
         <div className="max-w-[68ch] space-y-1 text-ui leading-relaxed" data-testid="risk-notes">
-          {r.calendar.year === 365 && <p data-testid="risk-crypto">{R.notes.crypto}</p>}
           {short && (
             <p>
               {fill(R.notes.short, {
@@ -301,7 +300,7 @@ function Figures({ r, source, asOf }: { r: RiskReport; source: DataSource; asOf:
         />
       </StatList>
 
-      {r.monteCarlo.ok && <Outcomes mc={r.monteCarlo.value} value={r.value} month={r.calendar.month} source={srcLine} />}
+      {r.monteCarlo.ok && <Outcomes mc={r.monteCarlo.value} value={r.value} source={srcLine} />}
 
       {r.timeWeighted && <Record twr={r.timeWeighted} />}
 
@@ -333,6 +332,8 @@ function Figures({ r, source, asOf }: { r: RiskReport; source: DataSource; asOf:
 
 // ---- A year from now ------------------------------------------------------------------------------
 
+const MONTH = 21;
+
 function niceStep(span: number): number {
   for (const s of [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2]) if (span / s <= 6) return s;
   return 5;
@@ -341,7 +342,6 @@ function niceStep(span: number): number {
 function Outcomes({
   mc,
   value,
-  month: MONTH,
   source,
 }: {
   mc: {
@@ -350,8 +350,6 @@ function Outcomes({
     lossChances: { loss: number; chance: number }[];
   };
   value: number | null;
-  /** Daily returns in a month: 21, or 30 for coins only. */
-  month: number;
   source: { name: string; at: string };
 }) {
   const { t, lang } = useI18n();

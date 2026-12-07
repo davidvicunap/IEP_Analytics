@@ -3,7 +3,6 @@
 // that the provider restated past prices for a split), and how known splits apply on reading.
 // Rows are never invented: a day the provider didn't give stays missing (no interpolation).
 // The I/O is dailyPricesData.ts.
-import { cryptoSettledDay, isCrypto } from "./crypto";
 import { splitFactor, type Split } from "./splits";
 import type { Candle } from "./types";
 
@@ -44,11 +43,9 @@ export function nyDay(at: Date): string {
 
 /**
  * The last market day (Monday–Friday, New York) whose daily bar is final at `now`. Exchange
- * holidays aren't listed: a refresh on one simply finds nothing new. A coin trades every day and
- * its day ends at midnight UTC (lib/crypto.ts).
+ * holidays aren't listed: a refresh on one simply finds nothing new.
  */
-export function settledDay(now: Date, symbol?: string): string {
-  if (symbol !== undefined && isCrypto(symbol)) return cryptoSettledDay(now);
+export function settledDay(now: Date): string {
   const p = Object.fromEntries(NY.formatToParts(now).map((x) => [x.type, x.value]));
   const minutes = Number(p.hour) * 60 + Number(p.minute);
   let t = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day)) - (minutes >= SETTLE_MINUTES ? 0 : DAY);
@@ -56,9 +53,9 @@ export function settledDay(now: Date, symbol?: string): string {
   return isoDay(t);
 }
 
-/** The stored series answers for `now` without asking the provider: at most one refresh per symbol per market day (calendar day for a coin). */
-export function isCurrent(state: SeriesState | null, source: PriceSourceName, now: Date, symbol?: string): boolean {
-  return state !== null && state.source === source && state.covers >= settledDay(now, symbol);
+/** The stored series answers for `now` without asking the provider: at most one refresh per symbol per market day. */
+export function isCurrent(state: SeriesState | null, source: PriceSourceName, now: Date): boolean {
+  return state !== null && state.source === source && state.covers >= settledDay(now);
 }
 
 /** Where a first fill starts: HISTORY_YEARS before `now`'s day. */

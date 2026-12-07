@@ -6,7 +6,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { cusips as cusipsTable, instCoverage, instPositions, instQuarters } from "@/db/schema";
-import { isCrypto } from "./crypto";
 import { symbolsInUse } from "./dailyPricesData";
 import { secRange, secStream, secText } from "./sec";
 import { usingSample } from "./secSample";
@@ -211,7 +210,7 @@ const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e)).sl
  * quarter as the latest.
  */
 export async function refreshInstitutions(db: Db, src: ThirteenFSource = secSource, now = new Date()): Promise<InstitutionsSummary> {
-  const symbols = (await symbolsInUse(db)).filter((s) => !isCrypto(s));
+  const symbols = await symbolsInUse(db);
   const { looked, found } = await refreshCusips(db, src, symbols, now);
   const rows = symbols.length ? await db.select({ cusip: cusipsTable.cusip }).from(cusipsTable).where(inArray(cusipsTable.symbol, symbols)) : [];
   const inUse = new Set(rows.flatMap((r) => (r.cusip ? [r.cusip] : [])));

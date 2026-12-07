@@ -1,6 +1,5 @@
 "use client";
 
-import { isCrypto } from "@/lib/crypto";
 import Link from "next/link";
 import { useCallback } from "react";
 import { fill, useI18n } from "@/lib/i18n";
@@ -44,7 +43,6 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
   const sparks = useSparklines(symbols, ready);
   const quoteOf = useCallback((s: string) => q.items.find((i) => i.symbol === s)?.quote ?? null, [q.items]);
   const industryOf = (s: string) => {
-    if (isCrypto(s)) return t.crypto.industry;
     const snap = snaps.state[s];
     return !snap || snap.status === "loading" ? undefined : snap.status === "ok" ? (snap.data.industry ?? null) : null;
   };
