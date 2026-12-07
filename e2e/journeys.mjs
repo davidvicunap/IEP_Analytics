@@ -1220,7 +1220,7 @@ await test("stock: tabs are history entries; keyboard Home/End; old tab links la
   await p.waitForFunction(() => document.getElementById("tab-overview")?.getAttribute("aria-selected") === "true");
   // Links from before the merge land on the new place, without an extra history entry.
   await p.goto(base + "/stock/ORCL?tab=news");
-  await p.waitForURL(/tab=filings&view=news/);
+  await p.waitForURL((u) => u.search === "?tab=filings");
   assert((await p.getByRole("tab", { name: "Informes" }).getAttribute("aria-selected")) === "true", "old news link");
   await p.goto(base + "/stock/ORCL?tab=chart");
   await p.waitForURL((u) => !u.search.includes("tab="));

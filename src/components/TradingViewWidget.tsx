@@ -50,7 +50,7 @@ export default function TradingViewWidget({
   onError,
   extra,
 }: {
-  widget: "advanced-chart" | "timeline" | "technical-analysis";
+  widget: "advanced-chart";
   config: Record<string, unknown>;
   heightClass: string;
   title: string;

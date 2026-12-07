@@ -66,6 +66,11 @@ describe("commands for a line", () => {
     expect(hrefs(commandsFor("dis", ctx({ symbol: "MSFT" })))).toEqual(["/stock/MSFT?tab=valuation", "/stock/DIS"]);
   });
 
+  it("sends news and 8-K words to the filings list, where the SEC releases are", () => {
+    expect(hrefs(commandsFor("msft noticias", ctx()))).toEqual(["/stock/MSFT?tab=filings"]);
+    expect(hrefs(commandsFor("8-k ko", ctx()))).toEqual(["/stock/KO?tab=filings"]);
+  });
+
   it("opens the position-size calculator: a stock's, or the one on its own page", () => {
     expect(hrefs(commandsFor("kelly msft", ctx()))).toEqual(["/stock/MSFT?tab=research#size"]);
     expect(hrefs(commandsFor("tamaño", ctx()))).toContain("page:size");

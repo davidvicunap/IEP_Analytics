@@ -30,7 +30,7 @@ const es: MethodologyText = {
           list: [
             "SEC EDGAR (dominio público): estados financieros etiquetados en XBRL de cada 10-K y 10-Q, la lista de presentaciones, los formularios 4 de directivos, los documentos 10-K y los «frames» (un dato para todas las empresas a la vez).",
             "Financial Modeling Prep (FMP, con licencia): cotizaciones, precios históricos, valor de mercado, perfil, consenso de analistas, fechas de resultados, bono a 10 años y prima de riesgo. El plan gratuito permite 250 consultas al día.",
-            "TradingView: el gráfico interactivo y los titulares de noticias, servidos directamente por TradingView dentro de la página.",
+            "TradingView: el gráfico interactivo, servido directamente por TradingView dentro de la página.",
           ],
         },
         "Las secciones que usan FMP están detrás del acceso de la beta; las de la SEC son públicas.",
@@ -354,7 +354,7 @@ const en: MethodologyText = {
           list: [
             "SEC EDGAR (public domain): XBRL-tagged financial statements from every 10-K and 10-Q, the list of filings, insiders' Form 4s, 10-K documents and “frames” (one figure for every company at once).",
             "Financial Modeling Prep (FMP, licensed): quotes, price history, market value, profile, analyst consensus, earnings dates, the 10-year Treasury and the equity risk premium. The free plan allows 250 calls a day.",
-            "TradingView: the interactive chart and news headlines, served by TradingView directly inside the page.",
+            "TradingView: the interactive chart, served by TradingView directly inside the page.",
           ],
         },
         "Sections that use FMP sit behind the beta access; SEC ones are public.",

@@ -27,15 +27,14 @@ const FinancialHighlights = dynamic(() => import("./FinancialHighlights"), { loa
 const FilingsPanel = dynamic(() => import("./FilingsPanel"), { loading: tabLoading });
 const InsidersPanel = dynamic(() => import("./InsidersPanel"), { loading: tabLoading });
 const InstitutionsPanel = dynamic(() => import("./InstitutionsPanel"), { loading: tabLoading });
-const NewsPanel = dynamic(() => import("./NewsPanel"), { loading: tabLoading });
 const ResearchPanel = dynamic(() => import("./research/ResearchPanel"), { loading: tabLoading });
 
 type Tab = "overview" | "business" | "valuation" | "filings" | "research";
 const TABS: Tab[] = ["overview", "business", "valuation", "filings", "research"];
 type BusinessView = "highlights" | "income" | "balance" | "cashflow";
-type FilingsView = "filings" | "insiders" | "institutions" | "news";
+type FilingsView = "filings" | "insiders" | "institutions";
 const BUSINESS_VIEWS: BusinessView[] = ["highlights", "income", "balance", "cashflow"];
-const FILINGS_VIEWS: FilingsView[] = ["filings", "insiders", "institutions", "news"];
+const FILINGS_VIEWS: FilingsView[] = ["filings", "insiders", "institutions"];
 type ValuationView = "comps" | "history" | "dcf";
 const VALUATION_VIEWS: ValuationView[] = ["comps", "history", "dcf"];
 
@@ -45,7 +44,8 @@ const LEGACY: Record<string, { tab: Tab; view?: string }> = {
   fundamentals: { tab: "business" },
   financials: { tab: "business", view: "income" },
   insiders: { tab: "filings", view: "insiders" },
-  news: { tab: "filings", view: "news" },
+  // The news view is gone: its SEC releases are in the filings list.
+  news: { tab: "filings" },
 };
 
 // ---- URL state -------------------------------------------------------------------------
@@ -275,12 +275,10 @@ export default function StockView({
             <Deep>
               <InsidersPanel symbol={symbol} />
             </Deep>
-          ) : filingsView === "institutions" ? (
+          ) : (
             <Deep>
               <InstitutionsPanel symbol={symbol} />
             </Deep>
-          ) : (
-            <NewsPanel symbol={symbol} exchange={identity.exchange} onSeeAllFilings={() => setView("filings")} />
           )}
         </div>,
       )}
@@ -289,7 +287,7 @@ export default function StockView({
   );
 }
 
-/** The views inside a tab (Business: summary or statements; Filings: filings, insiders, news). */
+/** The views inside a tab (Business: summary or statements; Filings: filings, insiders, institutions). */
 function SubNav<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
   // Scrolls on its own when it doesn't fit (five views on a 320 px phone), never the page.
   return (
