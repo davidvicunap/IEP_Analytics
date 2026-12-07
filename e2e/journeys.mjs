@@ -2602,7 +2602,7 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
     await box.press("Enter");
     await p.waitForURL(/\/stock\//);
     await p.getByRole("heading", { level: 1 }).waitFor();
-    await p.getByRole("heading", { name: lang === "es" ? "Lo esencial" : "Highlights" }).first().waitFor();
+    await p.getByRole("heading", { name: lang === "es" ? "De un vistazo" : "At a glance" }).first().waitFor();
     await axe(p);
     const symbol = p.url().split("/stock/")[1];
     await p.getByRole("button", { name: lang === "es" ? "Seguir" : "Follow", exact: true }).tap();
@@ -2619,12 +2619,12 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
 await test("language switch loads the other dictionary and keeps the page working", async () => {
   const p = await page();
   await p.goto(base + "/stock/ORCL");
-  await p.getByRole("heading", { name: "Lo esencial" }).first().waitFor();
+  await p.getByRole("heading", { name: "De un vistazo" }).first().waitFor();
   await p.getByRole("button", { name: /^ES,/ }).click();
-  await p.getByRole("heading", { name: "Highlights" }).first().waitFor();
+  await p.getByRole("heading", { name: "At a glance" }).first().waitFor();
   assert((await p.evaluate(() => document.documentElement.lang)) === "en", "html lang not updated");
   await p.reload();
-  await p.getByRole("heading", { name: "Highlights" }).first().waitFor(); // remembered (cookie)
+  await p.getByRole("heading", { name: "At a glance" }).first().waitFor(); // remembered (cookie)
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
@@ -2657,7 +2657,7 @@ await test("demo SEC sample: real statements for its companies, labeled; others 
   await p.getByText(/^Source: SEC EDGAR/).first().waitFor();
   // A bank's quality checks, from the same sample.
   await p.goto(base + "/stock/JPM");
-  await p.getByRole("heading", { name: "Highlights" }).first().waitFor();
+  await p.getByRole("heading", { name: "At a glance" }).first().waitFor();
   assert(!(await p.getByText("The data source isn't configured.").count()), "no 'not configured' on a sample company");
   // A company outside the sample says so; it isn't "not found" or "not configured".
   await p.goto(base + "/stock/HIMS?tab=business");
