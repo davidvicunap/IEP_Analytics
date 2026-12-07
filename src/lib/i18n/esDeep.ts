@@ -24,7 +24,6 @@ const esDeep = {
     splitTitle: "Ajustado por splits posteriores (×{k} en acciones, ÷{k} en BPA)",
     outflowNote: "Las salidas de caja (capex, dividendos, recompras) van entre paréntesis, como en el estado de flujos de efectivo del 10-K.",
     hl: {
-      cardMore: "Ver todo lo esencial",
       keyTitle: "Las cifras clave",
       keyIntro: "Últimos años fiscales, de los informes anuales (10-K) presentados a la SEC.",
       saysTitle: "Lo que dicen los números",

@@ -25,7 +25,6 @@ const enDeep: DeepDict = {
     splitTitle: "Adjusted for later splits (×{k} for shares, ÷{k} for EPS)",
     outflowNote: "Cash outflows (capex, dividends, buybacks) are in parentheses, as in the 10-K cash flow statement.",
     hl: {
-      cardMore: "See all highlights",
       keyTitle: "Key figures",
       keyIntro: "Recent fiscal years, from the annual reports (10-K) filed with the SEC.",
       saysTitle: "What the numbers say",

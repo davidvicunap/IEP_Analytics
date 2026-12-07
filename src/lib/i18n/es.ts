@@ -169,6 +169,7 @@ const es = {
     },
   },
   glance: {
+    title: "De un vistazo",
     loading: "Preparando el resumen…",
     lines: {
       quality: { good: "Supera las pruebas de calidad con 10 años de 10-K", mid: "Calidad media: cumple unas pruebas y otras no", weak: "No supera la mayoría de las pruebas de calidad" },
@@ -187,6 +188,7 @@ const es = {
     metrics: { revenueGrowth: "Ingresos", epsGrowth: "BPA", roic: "ROIC", roe: "ROE", debtToEquity: "Deuda/patrimonio", equityToAssets: "Patrimonio/activos", pe: "PER", ps: "Precio/ventas", pb: "Precio/valor contable", evEbitda: "EV/EBITDA", fcfYield: "Rentabilidad FCF" },
     names: { quality: "calidad", growth: "crecimiento", profitability: "rentabilidad", debt: "deuda", valuation: "valoración" },
     missing: "Sin datos suficientes para: {list}.",
+    missingWhy: "Sin {list}: {why}",
     sameIndustry: "su grupo de la SEC",
     sourceBusiness: "Cifras de la SEC de {fy}; la industria es {ind}.",
     sourceValuation: "Valoración con el precio de {d} frente a su historia desde {from}.",

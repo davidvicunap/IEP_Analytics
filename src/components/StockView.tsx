@@ -9,7 +9,7 @@ import type { StockIdentity, StockSections } from "@/lib/data";
 import type { DataIssue, DataSource, Profile, Quote, Result } from "@/lib/types";
 import { TAB_EVENT } from "@/lib/shortcuts";
 import { useRecent } from "@/lib/watchlist";
-import HighlightsCard, { HighlightsCardSkeleton } from "./HighlightsCard";
+import AtAGlance from "./AtAGlance";
 import ExplainPanel from "./ExplainPanel";
 import QuarterCard from "./QuarterCard";
 import { FairValueLine, ResearchCard, ThesisButton } from "./research/FairValue";
@@ -513,7 +513,7 @@ function Overview({
   goTo: (t: Tab, view?: string) => void;
 }) {
   return (
-    // Phones: highlights → your thesis (once written) → chart → quarter.
+    // Phones: at a glance → your thesis (once written) → chart → quarter.
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start">
       <div className="max-lg:contents lg:col-span-2 lg:space-y-4 min-w-0">
         <div className="order-3 min-w-0 scroll-mt-[calc(var(--app-header,57px)+3.5rem)]" id="price">
@@ -526,11 +526,7 @@ function Overview({
       </div>
       <div className="max-lg:contents lg:space-y-4 min-w-0">
         <div className="order-1">
-          <Section fallback={<HighlightsCardSkeleton />}>
-            <DeepI18n>
-              <HighlightsCard symbol={identity.symbol} onOpen={() => goTo("business", "highlights")} />
-            </DeepI18n>
-          </Section>
+          <AtAGlance symbol={identity.symbol} onOpen={goTo} />
         </div>
         <div className="order-2 empty:hidden">
           <ResearchCard symbol={identity.symbol} price={quote?.price ?? null} onOpen={() => goTo("research")} />

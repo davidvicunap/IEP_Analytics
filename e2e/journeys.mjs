@@ -1275,13 +1275,7 @@ function financialsPayload() {
 await test("financials: highlights in words, statements in one unit, three readings, phone width", async () => {
   const p = await page();
   await p.route(/\/api\/sec\/financials\//, (r) => r.fulfill(json(financialsPayload())));
-  // The overview shows the first three findings and opens the full view.
-  await p.goto(base + "/stock/ORCL");
-  const card = p.locator("#highlights-card");
-  await card.getByText(/^Los ingresos crecieron un 10% al año/).waitFor();
-  assert((await card.locator("li").count()) === 3, "three findings on the overview");
-  await card.getByRole("button", { name: "Ver todo lo esencial" }).click();
-  await p.waitForURL(/tab=business&view=highlights/);
+  await p.goto(base + "/stock/ORCL?tab=business&view=highlights");
   const fin = p.getByRole("tabpanel", { name: "Finanzas" });
   await fin.getByText(/^Los ingresos crecieron un 10% al año entre FY2020 y FY2025/).waitFor();
   await fin.getByText("Por cada dólar de beneficio generó $1.42 de flujo de caja libre en los últimos 5 años.").waitFor();
@@ -1317,11 +1311,43 @@ await test("financials: highlights in words, statements in one unit, three readi
   await phone.context().close();
 });
 
-await test("overview: Lo esencial says why when no source can answer", async () => {
+await test("overview: at a glance says why when no source can answer", async () => {
   const p = await page();
-  await p.goto(base + "/stock/ORCL"); // demo: no SEC database
-  await p.locator("#highlights-card").getByText("La fuente de datos no está configurada.").waitFor();
+  await p.route(/\/api\/verdict\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
+  await p.goto(base + "/stock/ORCL");
+  await p.locator("#glance").getByText("La fuente de datos no está configurada.").waitFor();
   await p.context().close();
+});
+
+await test("overview: at a glance on the SEC sample: the verdict's lines, why valuation is missing, each line opens its detail", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  await p.goto(base + "/stock/KO");
+  const card = p.locator("#glance");
+  await card.getByRole("heading", { name: "At a glance" }).waitFor();
+  const v = await p.evaluate(() => fetch("/api/verdict/KO").then((r) => r.json()));
+  assert(v.ok && v.data.points.length > 0, `verdict: ${JSON.stringify(v).slice(0, 200)}`);
+  const lines = card.locator("button[data-level]");
+  await lines.first().waitFor();
+  assert((await lines.count()) === v.data.points.length, `${await lines.count()} lines for ${v.data.points.length} points`);
+  for (let i = 0; i < v.data.points.length; i++) assert((await lines.nth(i).getAttribute("data-level")) === v.data.points[i].level, `line ${i} level`);
+  // Demo prices are simulated, so valuation says why it's missing instead of a reading.
+  assert(v.data.issues.valuation === "demo_prices", `valuation issue: ${v.data.issues.valuation}`);
+  await card.getByTestId("glance-missing-valuation").getByText(/^No valuation: This needs real market prices\./).waitFor();
+  assert((await card.getByRole("link", { name: "How it's calculated" }).getAttribute("href")) === "/methodology#glance", "methodology link");
+  await axe(p);
+  await lines.first().click();
+  await p.waitForURL(/tab=business&view=highlights/);
+  await p.context().close();
+
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/stock/KO");
+  await phone.locator("#glance button[data-level]").first().waitFor();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  const h = await phone.locator("#glance button[data-level]").first().evaluate((b) => b.getBoundingClientRect().height);
+  assert(h >= 44, `line is ${h}px tall`);
+  await axe(phone);
+  await phone.context().close();
 });
 
 // ---- Data tabs (the shared resource state machine, lib/resource.ts) -----------------------------

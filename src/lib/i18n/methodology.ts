@@ -40,7 +40,7 @@ const es: MethodologyText = {
       id: "glance",
       title: "Lo que dicen los datos",
       body: [
-        "Cinco frases que el plan guiado de «Mi análisis» te ofrece como puntos a favor o en contra, cada una medida igual que en el resto de la app, nunca con reglas fijas del tipo «un PER bajo es bueno»:",
+        "Cinco frases que resumen la empresa en «De un vistazo», al principio del resumen, y que el plan guiado de «Mi análisis» te ofrece como puntos a favor o en contra, cada una medida igual que en el resto de la app, nunca con reglas fijas del tipo «un PER bajo es bueno»:",
         {
           list: [
             "Calidad: las pruebas de Buffett (alta, media o baja; ver más abajo).",
@@ -364,7 +364,7 @@ const en: MethodologyText = {
       id: "glance",
       title: "What the data says",
       body: [
-        "Five sentences the guided plan in “My research” offers as points for or against, each measured the same way as everywhere else in the app, never with fixed rules like “a low P/E is good”:",
+        "Five sentences that sum up the company in “At a glance”, at the top of the overview, and that the guided plan in “My research” offers as points for or against, each measured the same way as everywhere else in the app, never with fixed rules like “a low P/E is good”:",
         {
           list: [
             "Quality: the Buffett tests (high, mixed or low; see below).",

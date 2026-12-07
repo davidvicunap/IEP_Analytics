@@ -169,6 +169,7 @@ const en: CoreDict = {
     },
   },
   glance: {
+    title: "At a glance",
     loading: "Preparing the summary…",
     lines: {
       quality: { good: "Passes the quality tests on 10 years of 10-Ks", mid: "Mixed quality: passes some tests, fails others", weak: "Fails most of the quality tests" },
@@ -187,6 +188,7 @@ const en: CoreDict = {
     metrics: { revenueGrowth: "Revenue", epsGrowth: "EPS", roic: "ROIC", roe: "ROE", debtToEquity: "Debt/equity", equityToAssets: "Equity/assets", pe: "P/E", ps: "Price/sales", pb: "Price/book", evEbitda: "EV/EBITDA", fcfYield: "FCF yield" },
     names: { quality: "quality", growth: "growth", profitability: "profitability", debt: "debt", valuation: "valuation" },
     missing: "Not enough data for: {list}.",
+    missingWhy: "No {list}: {why}",
     sameIndustry: "its SEC industry group",
     sourceBusiness: "SEC figures for {fy}; the industry is {ind}.",
     sourceValuation: "Valuation at the price of {d} against its history since {from}.",
