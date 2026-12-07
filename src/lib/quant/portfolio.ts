@@ -1,6 +1,6 @@
 // A portfolio from its holdings: its return each period at fixed weights, each holding's share of
-// the risk, returns over a longer horizon (for a 10-day VaR), and the time-weighted return of a
-// record with money going in and out. Inputs are periodic simple returns, oldest first.
+// the risk and returns over a longer horizon (for a 10-day VaR). Inputs are periodic simple
+// returns, oldest first.
 import { allFinite, fail, ok, type Q } from "./result";
 
 /**
@@ -49,43 +49,4 @@ export function horizonReturns(rs: readonly number[], h: number): Q<number[]> {
     out.push(g - 1);
   }
   return ok(out);
-}
-
-export interface ValuedDay {
-  /** What the holdings are worth at the day's close. */
-  value: number;
-  /** Money put in that day: buys, fees included. */
-  inflow: number;
-  /** Money taken out that day: sales, after fees. */
-  outflow: number;
-}
-
-export interface TimeWeighted {
-  /** The chained return: Π(1 + r_t) − 1. */
-  total: number;
-  /** Each counted day's return, in order. */
-  returns: number[];
-}
-
-/**
- * Time-weighted return: each day grows by (V_t + out_t) ÷ (V_{t−1} + in_t), and the days are
- * chained. Buys count from the start of the day and sales at its end, so money moving in or out
- * never reads as a gain or a loss. Days with nothing held and no money coming in are left out.
- */
-export function timeWeightedReturn(days: readonly ValuedDay[]): Q<TimeWeighted> {
-  if (days.length === 0) return fail("empty");
-  if (days.some((d) => !allFinite([d.value, d.inflow, d.outflow]) || d.value < 0 || d.inflow < 0 || d.outflow < 0)) return fail("invalid_input");
-  const returns: number[] = [];
-  let g = 1;
-  let prev = 0;
-  for (const d of days) {
-    const base = prev + d.inflow;
-    if (base > 0) {
-      const r = (d.value + d.outflow) / base - 1;
-      returns.push(r);
-      g *= 1 + r;
-    } else if (d.value > 0 || d.outflow > 0) return fail("invalid_input"); // value from nothing: the record is inconsistent
-    prev = d.value;
-  }
-  return returns.length ? ok({ total: g - 1, returns }) : fail("empty");
 }

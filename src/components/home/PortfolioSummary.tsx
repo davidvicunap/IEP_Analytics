@@ -100,7 +100,7 @@ export default function PortfolioSummary({
 
   const sourceName = source === "DEMO" ? t.data.demoSource : "Financial Modeling Prep";
   return (
-    <section aria-labelledby="hub-portfolio" className="mt-3" data-testid="portfolio">
+    <section id="portfolio-summary" aria-labelledby="hub-portfolio" className="mt-3 scroll-mt-20" data-testid="portfolio">
       <h3 id="hub-portfolio" className="sr-only">
         {S.title}
       </h3>

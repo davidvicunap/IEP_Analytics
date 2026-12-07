@@ -20,15 +20,11 @@ import {
   parametricVaR,
   portfolioReturns,
   riskShares,
-  timeWeightedReturn,
   fail,
   ok,
   type Bootstrap,
   type Q,
-  type ValuedDay,
 } from "./quant";
-import type { Split } from "./splits";
-import { book, type Trade } from "./trades";
 
 export const LOOKBACKS = [1, 3, 5] as const;
 export type Lookback = (typeof LOOKBACKS)[number];
@@ -40,9 +36,8 @@ export const MIN_RETURNS = 60;
 /** A history that starts this many days after the look-back's first day counts as short. */
 export const SHORT_GRACE_DAYS = 10;
 export const CONFIDENCE = 0.95;
-/** The market the betas are measured against; the time-weighted return is also set against these. */
+/** The market the betas are measured against. */
 export const MARKET = "SPY";
-export const COMPARE = ["SPY", "QQQ"] as const;
 export const MONTE_CARLO = { paths: 5000, horizon: 252, every: 21, losses: [0, 0.1, 0.2, 0.3], seed: 1 } as const;
 /** Holdings drawn in the correlation heat map (the table lists them all). */
 export const HEAT_MAP_MAX = 10;
@@ -71,16 +66,6 @@ export interface Loss {
   cvar: number;
 }
 
-export interface TimeWeightedResult {
-  from: string;
-  to: string;
-  portfolio: number;
-  /** A yearly rate once the span is a year or more. */
-  annualized: number | null;
-  /** The funds' price change over the same days (null: no close for one of the days). */
-  compare: { symbol: string; ret: number | null; annualized: number | null }[];
-}
-
 export interface RiskReport {
   basis: RiskBasis;
   years: Lookback;
@@ -99,8 +84,6 @@ export interface RiskReport {
   /** Largest weights first; null with one holding. */
   correlation: { symbols: string[]; matrix: (number | null)[][] } | null;
   monteCarlo: Q<Bootstrap>;
-  /** Your record's time-weighted return over the look-back (or since your first trade); null for an equal-weight list. */
-  timeWeighted: Q<TimeWeightedResult> | null;
 }
 
 export type RiskAnswer =
@@ -115,15 +98,12 @@ export interface RiskInput {
   years: Lookback;
   /** What to analyse: your open positions (shares now, after splits) or a list at equal weights (shares null). */
   positions: { symbol: string; shares: number | null }[];
-  /** Daily closes in today's terms (split-adjusted), oldest first, for the positions, the funds and anything traded. */
+  /** Daily closes in today's terms (split-adjusted), oldest first, for the positions and the market (SPY). */
   series: ReadonlyMap<string, readonly Close[]>;
   leftOut?: RiskReport["leftOut"];
-  /** Your record, for the time-weighted return. */
-  record?: { trades: readonly Trade[]; splits: readonly Split[] };
 }
 
 const DAY_MS = 86_400_000;
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS);
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 
 /** The same calendar day `years` earlier (29 February falls back to the 28th). */
@@ -213,7 +193,6 @@ export function buildRisk(input: RiskInput): RiskAnswer {
     losses: ([1, 10] as const).map((h) => ({ horizon: h, ...lossesOf(rp, h) })),
     correlation: corr && corr.ok ? { symbols: holdings.map((h) => h.symbol), matrix: corr.value } : null,
     monteCarlo: rp.ok ? bootstrapGrowth(rp.value, MONTE_CARLO) : rp,
-    timeWeighted: input.basis === "holdings" && input.record ? timeWeighted(input.record, input.series, requestedFrom, last) : null,
   };
   return { kind: "report", report };
 }
@@ -231,90 +210,4 @@ function lossesOf(rp: Q<number[]>, h: 1 | 10): { historical: Q<Loss>; parametric
   const historical = rs.ok ? both(historicalVaR(rs.value, CONFIDENCE), historicalCVaR(rs.value, CONFIDENCE), (v, c) => ({ var: v, cvar: c })) : rs;
   const parametric = both(parametricVaR(rp.value, CONFIDENCE, h), parametricCVaR(rp.value, CONFIDENCE, h), (v, c) => ({ var: v, cvar: c }));
   return { historical, parametric };
-}
-
-/** How many shares a trade is in today's terms: splits after its day multiply them. */
-function adjustedShares(t: Trade, splits: readonly Split[]): number {
-  return splits.filter((s) => s.symbol === t.symbol && s.date > t.date).reduce((n, s) => n * s.ratio, t.shares);
-}
-
-/**
- * Your record's time-weighted return from the look-back's start (or your first trade, if later)
- * to the last close, valued every market day (SPY's calendar) at the stored closes. A trade on a
- * day the market was shut counts on the next market day.
- */
-export function timeWeighted(record: NonNullable<RiskInput["record"]>, series: RiskInput["series"], requestedFrom: string, to: string): Q<TimeWeightedResult> {
-  const trades = [...record.trades].filter((t) => t.date <= to).sort((a, b) => a.date.localeCompare(b.date) || (a.side === b.side ? 0 : a.side === "buy" ? -1 : 1));
-  if (trades.length === 0) return fail("empty");
-  if (book([...trades], [...record.splits]).oversold.length > 0) return fail("invalid_input");
-  const market = series.get(MARKET);
-  const calendar = (market && market.length ? market.map((d) => d.time) : [...new Set([...series.values()].flatMap((s) => s.map((d) => d.time)))].sort()).filter((t) => t <= to);
-  const from = trades[0].date > requestedFrom ? trades[0].date : requestedFrom;
-  const i0 = calendar.findIndex((t) => t >= from);
-  if (i0 === -1) return fail("too_short");
-
-  const held = new Map<string, number>();
-  const closers = new Map<string, (d: string) => number | null>();
-  const closeOf = (symbol: string, day: string) => {
-    let f = closers.get(symbol);
-    if (!f) {
-      const s = series.get(symbol);
-      f = s && s.length ? closeOn(s) : () => null;
-      closers.set(symbol, f);
-    }
-    return f(day);
-  };
-  const valueAt = (day: string): number | null => {
-    let v = 0;
-    for (const [symbol, n] of held) {
-      if (n <= 1e-9) continue;
-      const c = closeOf(symbol, day);
-      if (c === null) return null;
-      v += n * c;
-    }
-    return v;
-  };
-
-  let k = 0;
-  const apply = (until: string, flows?: { inflow: number; outflow: number }) => {
-    while (k < trades.length && trades[k].date <= until) {
-      const t = trades[k++];
-      const n = adjustedShares(t, record.splits);
-      held.set(t.symbol, (held.get(t.symbol) ?? 0) + (t.side === "buy" ? n : -n));
-      if (flows) {
-        // A sale's fees can exceed what it brings in (a sale at $0): the difference is money put in.
-        const cash = t.side === "buy" ? -(t.shares * t.price + t.fees) : t.shares * t.price - t.fees;
-        if (cash < 0) flows.inflow -= cash;
-        else flows.outflow += cash;
-      }
-    }
-  };
-
-  const valued: ValuedDay[] = [];
-  // What you already held when the look-back starts counts as money put in at the day before's close.
-  const base = i0 > 0 ? calendar[i0 - 1] : calendar[i0];
-  if (i0 > 0) {
-    apply(base);
-    const v = valueAt(base);
-    if (v === null) return fail("missing_price");
-    if (v > 0) valued.push({ value: v, inflow: v, outflow: 0 });
-  }
-  for (let i = i0; i < calendar.length; i++) {
-    const flows = { inflow: 0, outflow: 0 };
-    apply(calendar[i], flows);
-    const v = valueAt(calendar[i]);
-    if (v === null) return fail("missing_price");
-    valued.push({ value: v, ...flows });
-  }
-  const twr = timeWeightedReturn(valued);
-  if (!twr.ok) return twr;
-  const span = daysBetween(base, to) / 365.25;
-  const yearly = (r: number) => (span >= 1 ? Math.pow(1 + r, 1 / span) - 1 : null);
-  const compare = COMPARE.map((symbol) => {
-    const a = closeOf(symbol, base);
-    const b = closeOf(symbol, to);
-    const ret = a !== null && b !== null && a > 0 ? b / a - 1 : null;
-    return { symbol, ret, annualized: ret === null ? null : yearly(ret) };
-  });
-  return ok({ from: calendar[i0], to, portfolio: twr.value.total, annualized: yearly(twr.value.total), compare });
 }

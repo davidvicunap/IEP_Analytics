@@ -302,7 +302,14 @@ function Figures({ r, source, asOf }: { r: RiskReport; source: DataSource; asOf:
 
       {r.monteCarlo.ok && <Outcomes mc={r.monteCarlo.value} value={r.value} source={srcLine} />}
 
-      {r.timeWeighted && <Record twr={r.timeWeighted} />}
+      {r.basis === "holdings" && (
+        <p className="text-ui text-muted-foreground">
+          {R.compare}{" "}
+          <Link href="/#portfolio-summary" className="link inline-flex min-h-11 items-center sm:min-h-6" data-testid="risk-compare-link">
+            {R.compareLink}
+          </Link>
+        </p>
+      )}
 
       <Holdings r={r} />
 
@@ -526,48 +533,6 @@ function Outcomes({
         )}
       </div>
     </ChartFrame>
-  );
-}
-
-// ---- Your record ----------------------------------------------------------------------------------
-
-function Record({ twr }: { twr: NonNullable<RiskReport["timeWeighted"]> }) {
-  const { t, lang } = useI18n();
-  const T = t.risk.twr;
-  const signed = (v: number) => signedPct(v, lang);
-  const tone = (v: number) => (v > 0 ? "text-up" : v < 0 ? "text-down" : undefined);
-  return (
-    <section aria-labelledby="risk-twr" data-testid="risk-twr">
-      <h2 id="risk-twr" className="text-sm font-semibold">
-        {T.title}
-      </h2>
-      <p className="mt-1 max-w-[68ch] text-xs leading-relaxed text-muted-foreground">{T.description}</p>
-      {twr.ok ? (
-        <StatList className="mt-3 grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-x-6 gap-y-5 sm:grid-cols-3">
-          <Stat
-            label={T.yours}
-            value={
-              <span className={tone(twr.value.portfolio)} data-testid="twr-yours">
-                {signed(twr.value.portfolio)}
-              </span>
-            }
-            meta={[fill(T.since, { d: fmtDate(twr.value.from, lang) }), twr.value.annualized !== null ? fill(T.yearly, { p: signed(twr.value.annualized) }) : null].filter(Boolean).join(" · ")}
-          />
-          {twr.value.compare.map((c) => (
-            <Stat
-              key={c.symbol}
-              label={c.symbol}
-              value={c.ret === null ? null : <span className={tone(c.ret)}>{signed(c.ret)}</span>}
-              meta={c.annualized !== null ? fill(T.yearly, { p: signed(c.annualized) }) : fill(T.since, { d: fmtDate(twr.value.from, lang) })}
-            />
-          ))}
-        </StatList>
-      ) : (
-        <p className="mt-3 max-w-[68ch] text-ui text-muted-foreground">
-          {twr.reason === "missing_price" || twr.reason === "invalid_input" || twr.reason === "empty" ? T.fail[twr.reason] : T.fail.other}
-        </p>
-      )}
-    </section>
   );
 }
 

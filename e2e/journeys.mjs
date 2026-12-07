@@ -1833,7 +1833,7 @@ await test("portfolio risk: your followed list at equal weights; volatility and 
   const rows = p.getByTestId("risk-holding");
   assert((await rows.count()) === 3, "three holdings");
   for (const t of await rows.allInnerTexts()) assert(t.includes("33.3%"), `weight: ${t}`);
-  assert((await p.getByTestId("risk-twr").count()) === 0, "a followed list has no record");
+  assert((await p.getByTestId("risk-compare-link").count()) === 0, "a followed list has no result to compare");
   // Correlations: a heat map for the eye and the figures in a table behind it.
   await p.getByTestId("corr-heat").waitFor();
   await p.getByTestId("corr-alike").waitFor();
@@ -1868,7 +1868,7 @@ await test("portfolio risk: your followed list at equal weights; volatility and 
   await p.context().close();
 });
 
-await test("portfolio risk: your holdings weighted by value at the last close, and your record against SPY over the same days; with nothing held, an offer to try the followed list", async () => {
+await test("portfolio risk: your holdings weighted by value at the last close, and the way to your result against SPY and QQQ on the home page; with nothing held, an offer to try the followed list", async () => {
   const p = await page({ lang: "en", watchlist: ["NVDA", "ORCL"], user: newUser(), theme: "dark", colorScheme: "dark" });
   await p.goto(base + "/portfolio");
   const empty = p.getByTestId("risk-empty");
@@ -1890,7 +1890,7 @@ await test("portfolio risk: your holdings weighted by value at the last close, a
   await p.getByTestId("risk-report").waitFor();
   const data = await p.evaluate(async () => {
     const h = async (s) => (await (await fetch(`/api/history/${s}`)).json()).data.days;
-    return { KO: await h("KO"), MSFT: await h("MSFT"), SPY: await h("SPY") };
+    return { KO: await h("KO"), MSFT: await h("MSFT") };
   });
   // 30 KO and 6 MSFT, valued at the last shared close.
   const w = riskFromCloses([data.KO, data.MSFT], [0.5, 0.5], 1);
@@ -1900,17 +1900,11 @@ await test("portfolio risk: your holdings weighted by value at the last close, a
   for (const s of ["KO", "MSFT"]) assert(rows[s]?.includes(fixedPct(value[s] / total)), `${s} weight: ${rows[s]} vs ${fixedPct(value[s] / total)}`);
   const want = riskFromCloses([data.KO, data.MSFT], [value.KO / total, value.MSFT / total], 1);
   assert((await p.getByTestId("risk-volatility").innerText()) === fixedPct(want.vol), `volatility ${await p.getByTestId("risk-volatility").innerText()} vs ${fixedPct(want.vol)}`);
-  // Every trade is before the look-back: the record is what you held, from the close before it starts.
-  const spyDays = data.SPY.map((d) => d.time).filter((t) => t <= want.last);
-  const i0 = spyDays.findIndex((t) => t >= want.from);
-  const baseDay = spyDays[i0 - 1];
-  const at = (s, day) => data[s].filter((c) => c.time <= day).at(-1).close;
-  const record = (30 * at("KO", want.last) + 6 * at("MSFT", want.last)) / (30 * at("KO", baseDay) + 6 * at("MSFT", baseDay)) - 1;
-  const spy = at("SPY", want.last) / at("SPY", baseDay) - 1;
-  const twr = p.getByTestId("risk-twr");
-  assert((await p.getByTestId("twr-yours").innerText()) === fixedPct(record, true), `record ${await p.getByTestId("twr-yours").innerText()} vs ${fixedPct(record, true)}`);
-  assert((await twr.innerText()).includes(fixedPct(spy, true)), `SPY ${fixedPct(spy, true)} not in: ${await twr.innerText()}`);
   await axe(p);
+  // Your result against SPY and QQQ is told once, in the home page's summary: the risk page links there.
+  await p.getByTestId("risk-compare-link").click();
+  await p.waitForURL((u) => u.pathname === "/" && u.hash === "#portfolio-summary");
+  await p.locator("#portfolio-summary").getByTestId("bench-SPY").waitFor();
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
