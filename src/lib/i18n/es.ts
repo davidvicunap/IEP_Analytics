@@ -22,7 +22,6 @@ const es = {
     title: "Más",
     items: {
       portfolio: { name: "Riesgo de la cartera", desc: "Cuánto se mueven tus posiciones, juntas y frente al mercado." },
-      options: { name: "Laboratorio de opciones", desc: "Lo que paga una posición de calls, puts y acciones, y cómo se mueve." },
       backtest: { name: "Backtester", desc: "Cómo le habría ido a una regla sencilla con precios pasados, después de costes." },
       methodology: { name: "Cómo calculamos", desc: "De dónde sale cada número." },
     },
@@ -538,7 +537,6 @@ const es = {
       research: "Mi análisis",
       report: "Leer el último 10-K",
       size: "Tamaño de la posición: parte fija, Kelly o stop por ATR",
-      options: "Laboratorio de opciones: pago, puntos muertos y griegas",
     },
     pages: {
       home: "Mi análisis: tus empresas y tus tesis",
@@ -547,7 +545,6 @@ const es = {
       research: "Mi análisis: todas tus tesis",
       methodology: "Cómo calculamos cada número",
       size: "Calculadora del tamaño de la posición",
-      options: "Laboratorio de opciones: arma una posición con calls, puts y acciones",
       portfolio: "Riesgo de la cartera: volatilidad, días malos, correlación, el abanico de un año",
       backtest: "Backtester: prueba una regla con precios pasados",
     },

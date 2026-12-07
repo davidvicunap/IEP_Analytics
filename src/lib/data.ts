@@ -306,16 +306,6 @@ export interface MarketMovers {
 }
 
 /**
- * US Treasury yields at every maturity, for the options lab's rate (FMP: the same cached call as
- * valuation's 10-year rate). Demo mode has none: it has no market, only simulated prices.
- */
-export async function getTreasuryCurve(): Promise<Result<fmp.TreasuryCurve>> {
-  trace("quote", "treasury");
-  if (isDemo()) return { ok: false, error: "demo_prices" };
-  return fmp.fmpTreasuryCurve();
-}
-
-/**
  * The whole market's biggest movers today (FMP: two calls, cached an hour, asked for only when
  * someone opens the list; "not in your plan" remembered for a day). Demo mode has no market to
  * show: its prices are simulated per stock.

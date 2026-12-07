@@ -256,7 +256,7 @@ const es: MethodologyText = {
       id: "risk",
       title: "Rentabilidad y riesgo",
       body: [
-        "Estas fórmulas sostienen las herramientas de cartera, tamaño de posición y opciones. Son cálculos sobre precios pasados: describen lo que pasó, no predicen lo que pasará.",
+        "Estas fórmulas sostienen las herramientas de cartera y tamaño de posición. Son cálculos sobre precios pasados: describen lo que pasó, no predicen lo que pasará.",
         {
           list: [
             "Rentabilidad de un periodo: precio ÷ precio anterior − 1. Tasa anual compuesta (CAGR): (valor final ÷ valor inicial)^(1 ÷ años) − 1.",
@@ -266,13 +266,12 @@ const es: MethodologyText = {
             "Caída máxima: la mayor caída desde un máximo anterior, y cuánto duró desde ese máximo hasta recuperarlo (o hasta hoy, si no se ha recuperado).",
             "Beta: covarianza con el índice ÷ varianza del índice, en los mismos periodos. Correlación de Pearson, de −1 a 1.",
             "Valor en riesgo (VaR) al 95 %: la pérdida que no se superó en el 95 % de los periodos. Histórico: el percentil 5 de las rentabilidades, interpolado como PERCENTILE.INC de Excel; necesita al menos 20 observaciones. Paramétrico: supone una distribución normal con la media y la desviación de la muestra. El VaR condicional (CVaR) es la pérdida media más allá del VaR.",
-            "Opciones: Black-Scholes-Merton para opciones europeas, con rentabilidad por dividendo continua. Theta se da por año y por día natural (÷ 365); vega y rho, por punto porcentual (÷ 100).",
             "Tamaño de posición: fracción fija (cuenta × % en riesgo ÷ distancia de la entrada al stop, redondeado hacia abajo y nunca más de lo que la cuenta puede pagar); stop por ATR (entrada ∓ n × el rango verdadero medio de las últimas 14 sesiones); criterio de Kelly, f* = p − (1 − p) ÷ b.",
             "Indicadores: media simple; media exponencial (α = 2 ÷ (n + 1), empezando por la media simple); RSI con el suavizado de Wilder.",
             "Tu cartera frente a SPY y QQQ (el resumen de la página de inicio): tu resultado desde la primera operación es lo que tienes hoy, más lo que te dieron tus ventas, menos lo que costaron tus compras, con comisiones. Para compararlo se pone el mismo dinero en el fondo (el método de Long y Nickels): cada compra compra el fondo con los mismos dólares al cierre de ese día y cada venta vende los mismos dólares; si una venta saca más de lo que el fondo tenía entonces, o una operación es anterior a los 5 años de precios guardados, se dice y no se compara. Solo precios: los dividendos no se cuentan en ningún lado. El reparto por industria usa el código SIC de cada empresa en la SEC.",
           ],
         },
-        "Cuando un cálculo no tiene sentido (pocos datos, una serie que no se mueve, una entrada imposible) se dice por qué y no se muestra ningún número. Cada fórmula se comprueba contra valores publicados (por ejemplo, los ejemplos de Hull para Black-Scholes) o calculados aparte con la biblioteca estándar de Python.",
+        "Cuando un cálculo no tiene sentido (pocos datos, una serie que no se mueve, una entrada imposible) se dice por qué y no se muestra ningún número. Cada fórmula se comprueba contra valores publicados (por ejemplo, el ejemplo de Kelly de Thorp) o calculados aparte con la biblioteca estándar de Python.",
       ],
     },
     {
@@ -292,25 +291,6 @@ const es: MethodologyText = {
           ],
         },
         "Las fórmulas se comprueban con una cartera de referencia calculada aparte en Python (la varianza de la matriz igual a la de la serie, las partes del riesgo, el VaR a 10 días, la caída máxima y la rentabilidad ponderada por tiempo con compras, ventas y un split), y el bootstrap con un caso de solución exacta (±1 % al día: una binomial). Coste en FMP: ninguno con las series ya guardadas; como mucho 4 primeras cargas por consulta para una empresa nunca guardada.",
-      ],
-    },
-    {
-      id: "options",
-      title: "Laboratorio de opciones",
-      body: [
-        "En /options: una posición de calls, puts y acciones, valorada con los datos que ves en la página. No tenemos cotizaciones de opciones (ni cadenas ni volatilidad implícita), así que las primas son las tuyas o las del modelo. [lib/quant/strategy.ts, lib/optionsLab.ts]",
-        {
-          list: [
-            "Modelo: Black–Scholes–Merton con rendimiento por dividendo continuo q, para opciones europeas (sin ejercicio anticipado; las de acciones de EE. UU. son americanas). Una sola volatilidad para todos los strikes (sin sonrisa) y un solo vencimiento.",
-            "Precio de la acción: el último de la empresa (`?s=`), o el que escribas. Volatilidad de partida: la desviación típica de las rentabilidades logarítmicas diarias del último año (252 días), anualizada con √252: lo que se movió, no lo que espera el mercado.",
-            "Tasa: el rendimiento del Tesoro de EE. UU. al plazo del vencimiento, interpolado en línea recta entre los dos plazos más cercanos (1, 2, 3 y 6 meses, 1, 2, 3, 5, 7, 10, 20 y 30 años) y pasado de rendimiento semestral a tasa continua: r = 2 ln(1 + y/2).",
-            "Primas del modelo: el precio de Black–Scholes de hoy, redondeado a centavos. Las acciones entran a su precio. Un contrato son 100 acciones.",
-            "Ganancia o pérdida = Σ signo × acciones × (valor − prima): al vencimiento el valor es lo que la opción esté dentro del dinero; antes, el de Black–Scholes con los días que falten.",
-            "Puntos sin ganar ni perder, lo más que puede ganar y lo más que puede perder: el pago al vencimiento es recto entre strikes, así que se miran el precio 0, cada strike y la pendiente por encima del strike más alto (si sube, la ganancia no tiene límite; si baja, la pérdida).",
-            "Griegas de la posición: las de cada opción por sus acciones y su signo: delta en acciones, gamma por $1, theta por día natural (÷ 365), vega y rho por punto porcentual (÷ 100). Las acciones solo tienen delta.",
-          ],
-        },
-        "Comprobado con los ejemplos de Hull (spread alcista, spread bajista, mariposa, straddle), la paridad put–call y diferencias finitas de cada griega.",
       ],
     },
     {
@@ -600,7 +580,7 @@ const en: MethodologyText = {
       id: "risk",
       title: "Return and risk",
       body: [
-        "These formulas sit under the portfolio, position-sizing and options tools. They're calculations on past prices: they describe what happened, not what will.",
+        "These formulas sit under the portfolio and position-sizing tools. They're calculations on past prices: they describe what happened, not what will.",
         {
           list: [
             "A period's return: price ÷ previous price − 1. Compound annual growth (CAGR): (end value ÷ start value)^(1 ÷ years) − 1.",
@@ -610,13 +590,12 @@ const en: MethodologyText = {
             "Maximum drawdown: the largest fall from an earlier peak, and how long it lasted from that peak until it was regained (or until today, if it hasn't been).",
             "Beta: covariance with the index ÷ the index's variance, over the same periods. Pearson correlation, from −1 to 1.",
             "Value at risk (VaR) at 95 %: the loss not exceeded in 95 % of the periods. Historical: the 5th percentile of the returns, interpolated like Excel's PERCENTILE.INC; it needs at least 20 observations. Parametric: assumes a normal distribution with the sample's mean and deviation. Conditional VaR (CVaR) is the average loss beyond the VaR.",
-            "Options: Black–Scholes–Merton for European options, with a continuous dividend yield. Theta is given per year and per calendar day (÷ 365); vega and rho per percentage point (÷ 100).",
             "Position size: fixed fraction (account × % at risk ÷ the distance from entry to stop, rounded down and never more than the account can pay for); ATR stop (entry ∓ n × the average true range of the last 14 sessions); Kelly criterion, f* = p − (1 − p) ÷ b.",
             "Indicators: simple moving average; exponential moving average (α = 2 ÷ (n + 1), starting from the simple average); RSI with Wilder's smoothing.",
             "Your portfolio against SPY and QQQ (the summary on the home page): your result since the first trade is what you hold today, plus what your sales brought in, less what your buys cost, fees included. To compare it, the same money goes into the fund (Long and Nickels' method): each buy buys the fund with the same dollars at that day's close and each sale sells the same dollars of it; when a sale takes out more than the fund held then, or a trade is older than the 5 years of stored prices, we say so and don't compare. Prices only: dividends aren't counted on either side. The industry split uses each company's SIC code at the SEC.",
           ],
         },
-        "When a calculation has no meaning (too little data, a series that doesn't move, an impossible input), we say why and show no number. Every formula is checked against published values (Hull's Black–Scholes examples, for instance) or values computed separately with Python's standard library.",
+        "When a calculation has no meaning (too little data, a series that doesn't move, an impossible input), we say why and show no number. Every formula is checked against published values (Thorp's Kelly example, for instance) or values computed separately with Python's standard library.",
       ],
     },
     {
@@ -636,25 +615,6 @@ const en: MethodologyText = {
           ],
         },
         "The formulas are checked against a reference portfolio computed separately in Python (the matrix's variance equal to the series', the shares of risk, the 10-day VaR, the worst fall and the time-weighted return with buys, sales and a split), and the bootstrap against a case with an exact answer (±1% a day: a binomial). FMP cost: none once the series are stored; at most 4 first fills per request for a company never stored.",
-      ],
-    },
-    {
-      id: "options",
-      title: "Options lab",
-      body: [
-        "On /options: a position of calls, puts and stock, valued from the inputs on the page. We have no option quotes (no chains, no implied volatility), so premiums are yours or the model's. [lib/quant/strategy.ts, lib/optionsLab.ts]",
-        {
-          list: [
-            "Model: Black–Scholes–Merton with a continuous dividend yield q, for European options (no early exercise; US stock options are American). One volatility for every strike (no smile) and one expiry.",
-            "Stock price: the company's last (`?s=`), or the one you type. Starting volatility: the standard deviation of the past year's daily log returns (252 days), annualized by √252: how much it moved, not what the market expects.",
-            "Rate: the US Treasury yield at the expiry's maturity, on a straight line between the two nearest (1, 2, 3 and 6 months, 1, 2, 3, 5, 7, 10, 20 and 30 years), turned from a twice-a-year yield into a continuous rate: r = 2 ln(1 + y/2).",
-            "Model premiums: today's Black–Scholes price, rounded to cents. Stock enters at its price. A contract is 100 shares.",
-            "Profit or loss = Σ sign × shares × (value − premium): at expiry an option is worth what it's in the money; before then, Black–Scholes with the days left.",
-            "Breakevens, the most it can make and the most it can lose: the payoff at expiry is straight between strikes, so we look at a price of 0, each strike and the slope above the highest strike (rising: no limit to the gain; falling: no limit to the loss).",
-            "The position's Greeks: each option's, times its shares and sign: delta in shares, gamma per $1, theta per calendar day (÷ 365), vega and rho per percentage point (÷ 100). Stock has delta only.",
-          ],
-        },
-        "Checked against Hull's examples (bull spread, bear spread, butterfly, straddle), put–call parity and finite differences of every Greek.",
       ],
     },
     {

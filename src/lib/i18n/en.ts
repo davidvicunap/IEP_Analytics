@@ -22,7 +22,6 @@ const en: CoreDict = {
     title: "More",
     items: {
       portfolio: { name: "Portfolio risk", desc: "How much your holdings move, together and against the market." },
-      options: { name: "Options lab", desc: "What a position of calls, puts and stock pays, and how it moves." },
       backtest: { name: "Backtester", desc: "How a simple rule would have done on past prices, after costs." },
       methodology: { name: "How we calculate", desc: "Where every number comes from." },
     },
@@ -538,7 +537,6 @@ const en: CoreDict = {
       research: "My research",
       report: "Read the latest 10-K",
       size: "Position size: fixed share, Kelly or ATR stop",
-      options: "Options lab: payoff, breakevens and Greeks",
     },
     pages: {
       home: "My research: your companies and theses",
@@ -546,7 +544,6 @@ const en: CoreDict = {
       research: "My research: all your theses",
       methodology: "How we calculate every number",
       size: "Position size calculator",
-      options: "Options lab: build a position from calls, puts and stock",
       portfolio: "Portfolio risk: volatility, bad days, correlation, a year's range",
       backtest: "Backtester: test a rule on past prices",
     },

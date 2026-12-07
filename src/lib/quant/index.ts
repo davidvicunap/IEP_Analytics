@@ -6,7 +6,6 @@ export * from "./stats";
 export * from "./normal";
 export * from "./returns";
 export * from "./risk";
-export * from "./options";
 export * from "./sizing";
 export * from "./indicators";
 export * from "./benchmark";
