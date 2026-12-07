@@ -42,8 +42,8 @@ describe("commands for a line", () => {
       "/stock/ORCL?tab=filings&view=insiders",
       "/stock/MSFT",
       "/stock/KO",
-      "page:canvas",
       "page:screener",
+      "page:research",
     ]);
   });
 
@@ -85,7 +85,6 @@ describe("commands for a line", () => {
     expect(hrefs(commandsFor("cartera", ctx()))[0]).toBe("page:portfolio");
     expect(hrefs(commandsFor("riesgo", ctx()))[0]).toBe("page:portfolio");
     expect(hrefs(commandsFor("posiciones", ctx()))[0]).toBe("page:home");
-    expect(hrefs(commandsFor("lienzo", ctx()))[0]).toBe("page:canvas");
   });
 
   it("finds pages and settings by their words", () => {

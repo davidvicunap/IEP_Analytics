@@ -7,13 +7,13 @@ import type { Command } from "./commands";
 export const SEQUENCE_MS = 1500;
 
 /** `g` then one of these goes to a page. */
-export const GO = { h: "home", s: "screener", c: "canvas" } as const;
+export const GO = { h: "home", s: "screener" } as const;
 export type GoPage = (typeof GO)[keyof typeof GO];
-export const GO_HREF: Record<GoPage, string> = { home: "/", screener: "/screener", canvas: "/canvas" };
+export const GO_HREF: Record<GoPage, string> = { home: "/", screener: "/screener" };
 
 /**
  * 1–5 ask the page for a tab with this window event (detail: the tab's index); the stock page
- * answers by cancelling it, so the key is left alone everywhere else (the canvas zooms with 1).
+ * answers by cancelling it, so the key is left alone everywhere else.
  */
 export const TAB_EVENT = "iep-tab";
 

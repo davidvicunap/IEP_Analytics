@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { Component, Suspense, use, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { DeepI18n, fill, useI18n } from "@/lib/i18n";
@@ -16,8 +15,8 @@ import ExplainPanel from "./ExplainPanel";
 import QuarterCard from "./QuarterCard";
 import { FairValueLine, ResearchCard, ThesisButton } from "./research/FairValue";
 import NextEarnings from "./NextEarnings";
-import { CanvasIcon, ClockIcon, ExternalIcon } from "./icons";
-import { Change, IssueNote, Panel, Provenance, Segmented, Skeleton, StatusMessage, WatchButton, buttonClass } from "./ui";
+import { ClockIcon, ExternalIcon } from "./icons";
+import { Change, IssueNote, Panel, Provenance, Segmented, Skeleton, StatusMessage, WatchButton } from "./ui";
 
 // Tabs other than the overview load their code on first visit (then stay mounted).
 const tabLoading = () => <Skeleton className="h-96" />;
@@ -388,18 +387,9 @@ function StockHeader({
             </Suspense>
           </p>
         </div>
-        {/* Phones: the thesis button fills the row and the other two are icons. */}
+        {/* Phones: the thesis button fills the row and following is an icon. */}
         <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
           <ThesisButton symbol={identity.symbol} onOpen={() => goTo("research")} quiet={tab === "research"} className="flex-1 sm:order-last sm:flex-none" />
-          {/* Work this company on a canvas: its own if there is one, else a new one. */}
-          <Link
-            href={`/canvas?s=${encodeURIComponent(identity.symbol)}`}
-            className={buttonClass("secondary", true, "max-sm:w-11 max-sm:!px-0")}
-            title={t.stock.canvasTitle}
-          >
-            <CanvasIcon size={16} />
-            <span className="max-sm:sr-only">{t.stock.canvas}</span>
-          </Link>
           <WatchButton symbol={identity.symbol} inHeader className="max-sm:w-11 max-sm:!px-0" />
         </div>
       </div>

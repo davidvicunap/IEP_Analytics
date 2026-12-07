@@ -6,11 +6,10 @@ Análisis de acciones de EE. UU. en lenguaje simple: entiende el negocio con 10 
 
 ## Funciones
 
-- **Mi análisis** (inicio): tus tesis con el precio de hoy frente a tu valor razonable, lo que tienes de cada acción y tus lienzos.
+- **Mi análisis** (inicio): tus tesis con el precio de hoy frente a tu valor razonable, y lo que tienes de cada acción.
 - **Página de cada acción**: lo esencial del negocio en frases (10 años de 10-K de la SEC, ajustados por splits), estados financieros anuales y trimestrales con su fuente, frente a su industria, valoración (qué crecimiento descuenta el precio, comparables y múltiplos frente a su historia de 5 años), filings, insiders y noticias.
 - **Mi análisis de una acción**: un plan guiado en 3 pasos (por qué te interesa, qué te haría cambiar de idea, cuánto arriesgar), operaciones y notas con fecha.
 - **Tesis vivas**: tu stop, objetivo, valor razonable, fecha de revisión y condiciones propias se revisan varias veces al día; los avisos llegan a la app y al teléfono (Web Push).
-- **Trading Canvas** (`/canvas`): gráficos de TradingView y tu análisis en el mismo lienzo, con ventanas enlazadas por empresa.
 - **Buscador de empresas** (`/screener`) con filtros sobre datos de la SEC, **lista** de seguimiento y **paleta de comandos** (Ctrl/⌘ K).
 - Español e inglés, tema claro y oscuro, accesible (teclado, lectores de pantalla, contraste AA) y sin scroll horizontal desde 320 px.
 
@@ -88,8 +87,8 @@ Mientras se firma la licencia de display de FMP, el sitio solo es accesible con 
 ## Estructura
 
 ```
-src/app/            páginas (inicio, /stock/[ticker], /canvas, /watchlist, /screener) y rutas API
-src/components/     vistas (home/, research/, canvas/, valuation/, ui/ con las piezas comunes sobre shadcn/ui)
+src/app/            páginas (inicio, /stock/[ticker], /watchlist, /screener) y rutas API
+src/components/     vistas (home/, research/, valuation/, ui/ con las piezas comunes sobre shadcn/ui)
 src/lib/            datos (fmp.ts, sec*.ts, data.ts), cálculos y máquinas de estado, con sus tests
 src/lib/i18n/       textos en español e inglés
 src/db/             esquema de Postgres (las migraciones están en drizzle/)

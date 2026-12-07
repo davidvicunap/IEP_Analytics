@@ -35,7 +35,6 @@ export const PAGES = {
   screener: { words: ["buscador", "screener", "filtrar", "filter", "screen"], href: "/screener" },
   research: { words: ["analisis", "research", "tesis", "theses", "cuaderno", "notebook"], href: "/" },
   methodology: { words: ["metodologia", "methodology", "como", "how", "calculamos"], href: "/methodology" },
-  canvas: { words: ["canvas", "lienzo", "mesa", "workspace", "trading", "ventanas", "windows"], href: "/canvas" },
   size: { words: SIZE_WORDS, href: "/size" },
   options: { words: OPTIONS_WORDS, href: "/options" },
   backtest: { words: ["backtest", "backtester", "backtesting", "estrategia", "strategy", "regla", "rule", "walk-forward", "walkforward"], href: "/backtest" },
@@ -168,7 +167,7 @@ export function commandsFor(q: string, ctx: Context): Command[] {
   if (!norm) {
     if (ctx.symbol) for (const s of ["valuation", "research", "statements", "insiders"] as const) push({ type: "stock", symbol: ctx.symbol, section: s });
     for (const s of ctx.recent.slice(0, 4)) push({ type: "stock", symbol: s, section: "overview" });
-    for (const p of ["canvas", "screener", "research"] as const) push({ type: "page", page: p });
+    for (const p of ["screener", "research", "portfolio"] as const) push({ type: "page", page: p });
     push({ type: "shortcuts" });
     return out;
   }

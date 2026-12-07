@@ -300,10 +300,10 @@ await test("keyboard shortcuts: ? lists them, g then h/s/c goes, 1–5 pick a st
   assert(new URL(p.url()).searchParams.get("tab") === "valuation", p.url());
   await p.keyboard.press("5");
   await until(async () => (await p.getByRole("tab", { name: "My research" }).getAttribute("aria-selected")) === "true", "5 didn't pick My research");
-  // g then s, h, c: the half-typed g is shown and read out.
+  // g then s, h: the half-typed g is shown and read out.
   await p.locator("main h1").first().click();
   await p.keyboard.press("g");
-  await p.getByRole("status").filter({ hasText: "Go to: h, Research · s, Screener · c, Canvas" }).waitFor();
+  await p.getByRole("status").filter({ hasText: "Go to: h, Research · s, Screener" }).waitFor();
   await p.keyboard.press("s");
   await p.waitForURL(/\/screener/);
   await p.keyboard.press("g");
@@ -322,19 +322,17 @@ await test("keyboard shortcuts: ? lists them, g then h/s/c goes, 1–5 pick a st
   await sheet.waitFor();
   await p.keyboard.press("Escape");
   await sheet.waitFor({ state: "detached" });
-  await p.keyboard.press("g");
-  await p.keyboard.press("c");
-  await p.waitForURL(/\/canvas/);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
 
-await test("navigation: research, canvas and screener; More holds portfolio risk, the options lab, the backtester and the method; the old list addresses open the hub; a sheet on phones", async () => {
+await test("navigation: research and screener; More holds portfolio risk, the options lab, the backtester and the method; the old list addresses open the hub; a sheet on phones", async () => {
   const p = await page({ lang: "en" });
   await p.goto(base + "/");
   await p.getByRole("heading", { level: 1, name: "My research" }).waitFor();
   const nav = p.getByRole("navigation", { name: /main/i }).first();
-  for (const name of ["Research", "Canvas", "Screener"]) assert((await nav.getByRole("link", { name, exact: true }).count()) === 1, `${name} in the nav`);
+  for (const name of ["Research", "Screener"]) assert((await nav.getByRole("link", { name, exact: true }).count()) === 1, `${name} in the nav`);
+  assert((await nav.getByRole("link", { name: "Canvas", exact: true }).count()) === 0, "the canvas is still in the nav");
   // Tools left out of the MVP aren't offered (their pages still open by URL).
   await nav.getByRole("button", { name: "More" }).click();
   await p.getByRole("link", { name: /How we calculate\s*Where every number/ }).waitFor();
@@ -355,7 +353,8 @@ await test("navigation: research, canvas and screener; More holds portfolio risk
   const m = await page({ lang: "es", width: 390, height: 800, touch: true });
   await m.goto(base + "/");
   const bar = m.getByRole("navigation", { name: /principal/i }).last();
-  for (const name of ["Mi análisis", "Lienzo", "Buscador"]) await bar.getByRole("link", { name }).waitFor();
+  for (const name of ["Mi análisis", "Buscador"]) await bar.getByRole("link", { name }).waitFor();
+  assert((await bar.getByRole("link", { name: "Lienzo" }).count()) === 0, "the canvas is still in the bar");
   assert((await bar.getByRole("link", { name: "Mi lista" }).count()) === 0, "the old list is still in the bar");
   await bar.getByRole("button", { name: "Más" }).click();
   const sheet = m.getByRole("dialog", { name: "Más" });
@@ -390,43 +389,35 @@ await test("stock page: the thesis is the main action; its tab shows only the pl
   await main.click();
   await p.locator("#trades").waitFor();
   await p.getByRole("heading", { name: "Dated notes" }).waitFor();
-  // Phones: the thesis button fills the row; the canvas and follow buttons are icons with names.
+  // Phones: the thesis button fills the row; the follow button is an icon with a name.
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(base + "/stock/ORCL");
   await main.waitFor();
-  assert((await p.getByRole("link", { name: "Canvas" }).first().isVisible()) && (await p.getByRole("button", { name: "Follow" }).first().isVisible()), "icon buttons keep their names");
+  assert(await p.getByRole("button", { name: "Follow" }).first().isVisible(), "the icon button keeps its name");
   const box = await main.boundingBox();
   assert(box && box.width > 150 && box.height >= 44, `thesis button ${JSON.stringify(box)}`);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
 
-await test("research hub: how to start when empty; theses with today's price and their canvas; a stock opens its canvas or starts one", async () => {
+await test("research hub: how to start when empty; theses with today's price; no canvases", async () => {
   const p = await page({ lang: "en", user: newUser() });
   await p.goto(base + "/");
   await p.getByRole("heading", { level: 1, name: "My research" }).waitFor();
   await p.getByRole("heading", { name: "How it works" }).waitFor();
-  await p.getByText("No canvases yet.", { exact: false }).waitFor();
-  assert((await p.getByRole("link", { name: "New canvas" }).getAttribute("href")) === "/canvas?new=1", "new canvas");
   await axe(p);
-  // A thesis on KO and a canvas showing KO.
+  // Theses on KO and MSFT.
   await saveNote(p, "KO", { thesis: "Pricing power holds.", fairValue: 80 });
   await saveNote(p, "MSFT", { thesis: "Cloud keeps compounding." });
-  await p.evaluate(() =>
-    localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-ko", name: "KO desk", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "glance", x: 0, y: 0, w: 400, h: 464, z: 1, symbol: "KO", link: 1 }] }])),
-  );
   await p.reload();
   const theses = p.getByRole("region", { name: "Your companies" }).or(p.locator("section", { has: p.getByRole("heading", { name: "Your companies" }) }));
   await theses.getByText("Pricing power holds.").waitFor();
-  assert((await p.getByRole("link", { name: "Open the canvas for KO" }).getAttribute("href")) === "/canvas?c=c-ko", "KO's canvas");
-  assert((await p.getByRole("link", { name: "Open MSFT in a new canvas" }).getAttribute("href")) === "/canvas?new=1&s=MSFT", "MSFT starts one");
-  await p.getByRole("link", { name: /KO desk/ }).waitFor();
+  await theses.getByText("Cloud keeps compounding.").waitFor();
+  assert((await p.getByRole("link", { name: /canvas/i }).count()) === 0, "a canvas link is still offered");
   await axe(p);
-  // From a stock page: KO opens its canvas; MSFT starts a new one with MSFT picked.
-  await p.goto(base + "/canvas?s=KO");
-  await p.getByText("KO desk").first().waitFor();
-  await p.goto(base + "/canvas?s=MSFT");
-  await p.getByTestId("start-symbol").getByText("MSFT").waitFor();
+  // The old canvas address is gone.
+  const gone = await p.goto(base + "/canvas");
+  assert(gone?.status() === 404, `/canvas answered ${gone?.status()}`);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
@@ -457,7 +448,7 @@ await test("theme: dark on a first visit even on a light system; the choice is r
   await p.context().close();
 });
 
-await test("chart indicators: chosen once, every TradingView chart opens with them (stock page and canvas), kept on reload", async () => {
+await test("chart indicators: chosen once, the TradingView chart opens with them, kept on reload", async () => {
   const p = await page({ lang: "en" });
   await tvStandIn(p);
   const embedded = () => p.evaluate(() => [...document.querySelectorAll(".tradingview-widget-container script")].map((s) => JSON.parse(s.textContent || "{}").studies ?? null));
@@ -477,12 +468,7 @@ await test("chart indicators: chosen once, every TradingView chart opens with th
   await p.reload();
   await p.getByTestId("studies-menu").click();
   assert(await p.getByRole("group", { name: "Saved indicators" }).getByRole("checkbox", { name: "RSI", exact: true }).isChecked(), "kept on reload");
-  // A canvas chart window opens with the same indicators, and the canvas bar has the same menu.
-  await p.evaluate(() => localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-tv", name: "TV", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "chart", x: 0, y: 0, w: 640, h: 400, z: 1, symbol: "ORCL", link: 1, interval: "D", engine: "tv" }] }])));
-  await p.goto(base + "/canvas?c=c-tv");
-  await until(async () => JSON.stringify(await embedded()) === JSON.stringify([["BB@tv-basicstudies", "RSI@tv-basicstudies"]]), "canvas chart studies");
-  await p.getByTestId("studies-menu").click();
-  assert(await p.getByRole("group", { name: "Saved indicators" }).getByRole("checkbox", { name: "Bollinger Bands" }).isChecked(), "canvas menu shows the same list");
+  await until(async () => JSON.stringify(await embedded()) === JSON.stringify([["BB@tv-basicstudies", "RSI@tv-basicstudies"]]), "studies after reload");
   await p.evaluate(() => localStorage.removeItem("iep.chartstudies"));
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
@@ -1091,29 +1077,6 @@ await test("price chart: TradingView one click away and remembered; when it does
   await sec.getByRole("status").filter({ hasText: "The TradingView chart didn't load (blocked or offline), so this is our chart." }).waitFor();
   await sec.getByRole("group", { name: /KO daily price chart/ }).waitFor();
   assert((await p.evaluate(() => localStorage.getItem("iep.chartengine"))) === '"ours"', "a chart that failed is not remembered");
-  assert(p.errors.length === 0, p.errors.join(" | "));
-  await p.context().close();
-});
-
-await test("price chart: a canvas chart window draws ours and switches to TradingView and back", async () => {
-  const p = await page({ lang: "en" });
-  await tvStandIn(p);
-  await p.goto(base + "/");
-  await p.evaluate(() => localStorage.setItem("iep.canvases", JSON.stringify([{ id: "c-ours", name: "Ours", view: { x: 0, y: 0, zoom: 1 }, updatedAt: "2026-11-20T12:00:00.000Z", widgets: [{ id: "w-1", kind: "chart", x: 0, y: 0, w: 720, h: 520, z: 1, symbol: "KO", link: 1, interval: "D" }] }])));
-  await p.goto(base + "/canvas?c=c-ours");
-  const chart = p.getByRole("group", { name: /KO daily price chart, 1 year/ });
-  await chart.waitFor();
-  const box = await chart.boundingBox();
-  assert(box && box.height >= 200, `chart is ${box?.height}px tall`);
-  assert((await p.getByTestId("studies-menu").count()) === 0, "TradingView's indicator menu without a TradingView window");
-  await p.getByRole("button", { name: "Advanced chart (TradingView)" }).click();
-  await p.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" });
-  await p.getByTestId("studies-menu").waitFor();
-  await p.reload();
-  await p.locator(".tradingview-widget-container iframe").waitFor({ state: "attached" }); // kept with the window
-  await p.getByRole("button", { name: "Back to our chart" }).click();
-  await chart.waitFor();
-  await axe(p);
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
@@ -2306,120 +2269,6 @@ await test("institutions: a company's 13F holders on the SEC sample, the quarter
   await m.context().close();
 });
 
-await test("trading canvas: a template, linked windows, notes and a plan written on the canvas land in the company's notebook, a window moved by keyboard and by drag, close and undo, maximize, saved across reloads; a sheet on phones", async () => {
-  const p = await page({ lang: "en" });
-  await p.route(/\/api\/search\?q=/, (r) => {
-    const q = new URL(r.request().url()).searchParams.get("q").toUpperCase();
-    r.fulfill(json([{ symbol: q, name: `${q} Corp.` }]));
-  });
-  await p.goto(base + "/canvas");
-  await p.getByRole("heading", { level: 1, name: "Trading Canvas" }).waitFor();
-  await axe(p);
-  // Start: the company and a template. There's no default company: nothing to create until one is picked.
-  const start = p.getByRole("main");
-  await p.getByTestId("start-symbol").getByText("None yet").waitFor();
-  await p.getByText("Choose a company first.").waitFor();
-  assert(await p.getByRole("button", { name: "Create canvas" }).isDisabled(), "a template canvas was offered without a company");
-  await searchInside(start, "MSFT");
-  await p.getByTestId("start-symbol").getByText("MSFT").waitFor();
-  await p.getByRole("radio", { name: /Technical desk/ }).click();
-  await p.getByRole("button", { name: "Create canvas" }).click();
-  await p.waitForURL(/\/canvas\?c=c-/);
-  const windows = p.locator("[data-window]");
-  await p.getByRole("button", { name: /Switch canvas: MSFT: Technical desk/ }).waitFor();
-  assert((await windows.count()) === 5, `windows ${await windows.count()}`);
-  // Linked windows follow one company.
-  await windows.first().getByRole("button", { name: /Change this window's company: MSFT/ }).click();
-  await searchInside(windows.first(), "NVDA");
-  await p.waitForFunction(() => [...document.querySelectorAll("[data-window] button")].filter((b) => /company: NVDA$/.test(b.getAttribute("aria-label") ?? "")).length === 5);
-  // Notes, from the menu: they follow the group's company and are saved in its notebook.
-  await p.getByRole("button", { name: "Add window" }).click();
-  await p.getByRole("dialog", { name: "Add a window" }).getByRole("button", { name: /^Notes/ }).click();
-  const note = p.locator("[data-window]").filter({ has: p.getByLabel("New note") });
-  await note.getByRole("button", { name: /company: NVDA$/ }).waitFor();
-  await note.getByText("No notes yet.").waitFor();
-  await note.getByLabel("New note").fill("Breakout above the 200-day average.");
-  await note.getByRole("button", { name: "Add note" }).click();
-  await note.getByRole("listitem").getByText("Breakout above the 200-day average.").waitFor();
-  assert((await note.getByLabel("New note").inputValue()) === "", "the box empties once saved");
-  // Moved with the keyboard from its title…
-  const left = async () => Number((await note.getAttribute("style")).match(/left: (-?\d+)px/)[1]);
-  const x0 = await left();
-  await note.getByRole("button", { name: /^Notes\. Move the window/ }).focus();
-  await p.keyboard.press("ArrowRight");
-  await p.keyboard.press("ArrowRight");
-  assert((await left()) === x0 + 16, `keyboard move ${x0} → ${await left()}`);
-  // …and by dragging its title bar (the canvas zoom scales the distance).
-  const handle = note.getByRole("button", { name: /^Notes\. Move the window/ });
-  const box = await handle.boundingBox();
-  await p.mouse.move(box.x + 20, box.y + box.height / 2);
-  await p.mouse.down();
-  await p.mouse.move(box.x + 120, box.y + box.height / 2, { steps: 6 });
-  await p.mouse.up();
-  assert((await left()) > x0 + 60, `drag ${x0} → ${await left()}`);
-  // Close and undo.
-  await note.getByRole("button", { name: "Close window" }).click();
-  await p.getByText("Window closed.").waitFor();
-  assert((await windows.count()) === 5, "note not closed");
-  await p.getByRole("button", { name: "Undo" }).click();
-  await p.getByLabel("New note").waitFor();
-  // Maximize and back with Escape.
-  await note.getByRole("button", { name: "Maximize" }).click();
-  await note.getByRole("button", { name: "Restore" }).waitFor();
-  await p.keyboard.press("Escape");
-  await note.getByRole("button", { name: "Maximize" }).waitFor();
-  // Zoom from the toolbar.
-  await p.getByRole("button", { name: "Zoom in" }).click();
-  await p.getByRole("button", { name: /Back to 100% \(\d+ %\)/ }).waitFor();
-  await p.getByRole("button", { name: "Fit all" }).click();
-  await axe(p);
-  // Everything is still there after a reload.
-  await p.waitForTimeout(700); // saved half a second after the last change
-  await p.reload();
-  await p.getByRole("button", { name: /Switch canvas: MSFT: Technical desk/ }).waitFor();
-  assert((await p.locator("[data-window]").count()) === 6, "windows after reload");
-  await p.locator("[data-window]").getByRole("listitem").getByText("Breakout above the 200-day average.").waitFor();
-  assert((await p.locator("[data-window] button[aria-label$='company: NVDA']").count()) === 6, "linked symbol after reload (the notes too)");
-  // The plan, written in its window: an empty notebook opens on the form.
-  await p.getByRole("button", { name: "Add window" }).click();
-  await p.getByRole("dialog", { name: "Add a window" }).getByRole("button", { name: /^My plan/ }).click();
-  const plan = p.locator("[data-window]").filter({ has: p.getByRole("button", { name: /^My plan\. Move the window/ }) });
-  await plan.getByText("No plan for NVDA yet.").waitFor();
-  await plan.getByLabel("Thesis").fill("Data-center demand keeps growing.");
-  await plan.getByLabel("Fair value").fill("150");
-  await plan.getByRole("button", { name: "Save" }).click();
-  await plan.getByRole("button", { name: "Edit" }).waitFor();
-  await plan.getByText("Data-center demand keeps growing.").waitFor();
-  await axe(p);
-  // Both are in the company's notebook, on its page.
-  await p.goto(base + "/stock/NVDA?tab=research");
-  await p.getByTestId("fair-value-line").getByText("Your fair value: $150.00").waitFor();
-  await p.getByText("Breakout above the 200-day average.").waitFor();
-  assert(p.errors.length === 0, p.errors.join(" | "));
-  await p.context().close();
-
-  // On a phone the add menu is a sheet and nothing scrolls sideways. The first company you follow is the default.
-  const m = await page({ lang: "en", width: 390, height: 844, touch: true, watchlist: ["KO"] });
-  await m.goto(base + "/canvas");
-  await m.getByTestId("start-symbol").getByText("KO").waitFor();
-  await m.getByRole("button", { name: "Create canvas" }).click();
-  await m.waitForURL(/\/canvas\?c=c-/);
-  await m.getByRole("button", { name: "Add window" }).tap();
-  const sheet = m.getByRole("dialog", { name: "Add a window" });
-  await sheet.waitFor();
-  const sb = await sheet.boundingBox();
-  assert(sb.x <= 1 && Math.abs(sb.x + sb.width - 390) <= 1, `sheet ${JSON.stringify(sb)}`);
-  assert((await m.evaluate(() => document.documentElement.scrollWidth)) <= 390, "horizontal scroll");
-  await m.context().close();
-});
-
-/** Types in the search field inside `scope` and picks the first suggestion. */
-async function searchInside(scope, text) {
-  const box = scope.getByRole("combobox").first();
-  await box.fill(text);
-  await scope.page().getByRole("option", { name: new RegExp(text) }).first().click();
-}
-
 await test("stats: the admin funnel counts first-party events (here, the demo's local user)", async () => {
   const p = await page({ lang: "en" });
   // A visit is recorded on arrival (once per device and day).
@@ -3126,7 +2975,7 @@ await test("DCF: bear, base and bull with probabilities, refused inputs explaine
   await p.context().close();
 });
 
-await test("position size: fixed share, ATR stop and Kelly, with refusals explained; on /size, in My research and as a canvas window", async () => {
+await test("position size: fixed share, ATR stop and Kelly, with refusals explained; on /size and in My research", async () => {
   const p = await page({ lang: "en", theme: "dark", user: newUser(), width: 390, height: 844, touch: true });
   await p.goto(base + "/stock/KO?tab=research");
   const box = p.locator("#size");
@@ -3212,28 +3061,6 @@ await test("position size: fixed share, ATR stop and Kelly, with refusals explai
   await axe(q);
   assert(q.errors.length === 0, q.errors.join(" | "));
   await q.context().close();
-
-  // As a canvas window for the canvas's company, starting from its price.
-  const c = await page({ lang: "en", user: newUser() });
-  await c.goto(base + "/canvas?s=KO");
-  await c.getByTestId("start-symbol").getByText("KO").waitFor();
-  await c.getByRole("radio", { name: /Blank/ }).click();
-  await c.getByRole("button", { name: "Create canvas" }).click();
-  await c.waitForURL(/\/canvas\?c=c-/);
-  await c.getByRole("button", { name: "Add window" }).click();
-  const menu = c.getByRole("dialog", { name: "Add a window" });
-  if (await menu.getByRole("button", { name: /^Position size/ }).isDisabled()) await searchInside(menu, "KO");
-  await menu.getByRole("button", { name: /^Position size/ }).click();
-  const win = c.locator("[data-window]").filter({ has: c.getByRole("button", { name: /^Position size\. Move the window/ }) });
-  await win.getByLabel("Stop price").waitFor();
-  const entry = Number((await win.getByLabel("Entry price").inputValue()).replace(/,/g, ""));
-  assert(entry > 0, `the entry starts from KO's price: ${entry}`);
-  await win.getByLabel("Money you invest with (USD)").fill("10000");
-  await win.getByLabel("Stop price").fill(String(Math.floor(entry * 0.9)));
-  await win.locator("dt", { hasText: "Shares" }).waitFor();
-  await axe(c);
-  assert(c.errors.length === 0, c.errors.join(" | "));
-  await c.context().close();
 });
 
 await browser.close();

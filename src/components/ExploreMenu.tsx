@@ -14,7 +14,7 @@ import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
 /**
  * "More": what sits beside the research: your portfolio's risk, the options lab, the backtester
  * and how numbers are calculated.
- * The research itself, the canvas, the list and the screener are in the main navigation.
+ * The research itself, the list and the screener are in the main navigation.
  */
 export const EXPLORE = [
   { key: "portfolio", href: "/portfolio", Icon: RiskIcon },

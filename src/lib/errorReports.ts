@@ -31,7 +31,7 @@ export function scrubMessage(raw: unknown): string {
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, "<url>")
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "<email>")
     .replace(/"[^"]*"|'[^']*'|`[^`]*`|“[^”]*”/g, "<text>")
-    .replace(/\/(?:stock|canvas|api)\/[^\s)]+/g, (m) => routePattern(m))
+    .replace(/\/(?:stock|api)\/[^\s)]+/g, (m) => routePattern(m))
     .replace(/\b[A-Z]{1,5}(?:[.-][A-Z]{1,2})?\b/g, (m) => (KEEP_CAPS.has(m) ? m : "<symbol>"))
     .replace(/[-+$€]?\d[\d,._]*%?/g, "<n>")
     .replace(/\s+/g, " ")
@@ -46,7 +46,7 @@ export function errorName(raw: unknown): string {
 
 // The app's own path words (pages and API routes); any other segment is data (a ticker, an id).
 const PATH_WORDS = new Set(
-  "api beta canvas comps cron earnings events errors explain filings financials fx health history insiders kpis methodology move movers offline portfolio prefs prices push quality quarter quotes ratios report research scores screener search sec sec-metrics securities size snapshot snapshots sparklines stats stock symbols test theses trades valuation verdict watchlist".split(" "),
+  "api beta comps cron earnings events errors explain filings financials fx health history insiders kpis methodology move movers offline portfolio prefs prices push quality quarter quotes ratios report research scores screener search sec sec-metrics securities size snapshot snapshots sparklines stats stock symbols test theses trades valuation verdict watchlist".split(" "),
 );
 
 /** A path as its pattern: /stock/MSFT/report → /stock/[symbol]/report; any segment that isn't one of the app's words becomes [id]. */

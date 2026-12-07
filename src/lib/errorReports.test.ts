@@ -32,7 +32,7 @@ describe("where an error happened", () => {
     expect(routePattern("/")).toBe("/");
     expect(routePattern("/stock/MSFT")).toBe("/stock/[symbol]");
     expect(routePattern("/stock/ko/report?accn=0000021344-26-000010#risk")).toBe("/stock/[symbol]/report");
-    expect(routePattern("/canvas")).toBe("/canvas");
+    expect(routePattern("/screener")).toBe("/screener");
     expect(routePattern("/api/earnings/jpm")).toBe("/api/earnings/[id]");
     expect(routePattern("/api/sec/snapshots")).toBe("/api/sec/snapshots");
     expect(routePattern("/research/NVDA")).toBe("/research/[id]");

@@ -12,7 +12,7 @@ const SHOWN = 3;
 
 /**
  * The financials' first three findings in plain words (growth, margin, cash), from the 10-Ks,
- * with the way into the full "Lo esencial". Shown on the overview and in canvas windows.
+ * with the way into the full "Lo esencial". Shown on the overview.
  */
 export default function HighlightsCard({ symbol, onOpen }: { symbol: string; onOpen?: () => void }) {
   const { t, lang } = useI18n();

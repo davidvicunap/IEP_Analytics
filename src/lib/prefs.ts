@@ -2,21 +2,18 @@
 // value is validated (the server never stores anything the app couldn't read back), and how a
 // device's own settings merge with the account's the first time that device syncs, so nothing
 // you saved before is lost. Pure: storage is prefsStore.ts, the browser side prefsSync.ts.
-import { mergeCanvases, parseCanvases } from "./canvas";
 import { parseStudies } from "./chartStudies";
 import { isDefaultPriceChart, parsePriceChart } from "./priceChartPrefs";
 import { parseRisk } from "./planBuilder";
 import { WATCHLIST_LIMIT, sanitizeList } from "./watchlistShared";
 
-/** `risk`: the account size and % at risk the guided plan sizes positions with; `canvases`: Trading Canvas layouts; `chartstudies`: the indicators TradingView charts open with; `pricechart`: our chart's style and indicators. */
-export const PREF_KEYS = ["watchlist", "screens", "risk", "canvases", "chartstudies", "pricechart"] as const;
+/** `risk`: the account size and % at risk the guided plan sizes positions with; `chartstudies`: the indicators TradingView charts open with; `pricechart`: our chart's style and indicators. */
+export const PREF_KEYS = ["watchlist", "screens", "risk", "chartstudies", "pricechart"] as const;
 export type PrefKey = (typeof PREF_KEYS)[number];
 export const isPrefKey = (k: string): k is PrefKey => (PREF_KEYS as readonly string[]).includes(k);
 
 /** The largest value accepted per key (JSON bytes): far above any real use, a guard against abuse. */
 export const PREF_MAX_BYTES = 64_000;
-/** Canvases hold many windows and notes: a larger allowance. */
-export const prefMaxBytes = (key: PrefKey) => (key === "canvases" ? 256_000 : PREF_MAX_BYTES);
 
 export interface SavedScreen {
   name: string;
@@ -44,7 +41,6 @@ const PARSE: Record<PrefKey, (raw: unknown) => unknown> = {
   watchlist: (raw) => sanitizeList(raw).slice(0, WATCHLIST_LIMIT),
   screens: parseScreens,
   risk: parseRisk,
-  canvases: parseCanvases,
   chartstudies: parseStudies,
   pricechart: parsePriceChart,
 };
@@ -78,8 +74,6 @@ export function mergePref(key: PrefKey, account: unknown, device: unknown): unkn
     case "risk":
       // One choice: the account's, unless it has none yet.
       return parseRisk(account).account !== null ? parseRisk(account) : parseRisk(device);
-    case "canvases":
-      return mergeCanvases(account, device);
     case "chartstudies":
       // One choice: the account's, unless it has none yet.
       return parseStudies(account).length ? parseStudies(account) : parseStudies(device);

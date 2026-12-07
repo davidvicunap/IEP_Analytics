@@ -98,9 +98,6 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
           <NavLink href="/" active={onHome || path.startsWith("/research")} keys="g h">
             {t.nav.home}
           </NavLink>
-          <NavLink href="/canvas" active={path.startsWith("/canvas")} keys="g c">
-            {t.nav.canvas}
-          </NavLink>
           <NavLink href="/screener" active={path.startsWith("/screener")} keys="g s">
             {t.nav.screener}
           </NavLink>

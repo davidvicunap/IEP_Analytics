@@ -65,13 +65,10 @@ const LEVEL_STYLE: Record<LevelKind, LineStyle> = { entry: LineStyle.Solid, stop
 
 export default function PriceChart({
   symbol,
-  fill = false,
   actions,
   notice,
 }: {
   symbol: string;
-  /** Fill the parent's height (a canvas window). */
-  fill?: boolean;
   /** Extra controls at the end of the toolbar (the switch to TradingView). */
   actions?: React.ReactNode;
   /** A message above the chart (TradingView failed to load). */
@@ -107,7 +104,6 @@ export default function PriceChart({
   const marks = useMemo(() => tradeMarks(mine, info.splits, symbol, all), [mine, info.splits, symbol, all]);
   const summary = useMemo(() => summarize(days, levels), [days, levels]);
 
-  const box = fill ? "flex h-full min-h-0 flex-col" : "";
   const toolbar = (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <Segmented
@@ -140,21 +136,21 @@ export default function PriceChart({
 
   if (state.status === "loading")
     return (
-      <div className={box} aria-busy="true" aria-label={P.loading}>
+      <div aria-busy="true" aria-label={P.loading}>
         {toolbar}
-        <Skeleton className={`mt-3 w-full ${fill ? "min-h-0 flex-1" : HEIGHT}`} />
+        <Skeleton className={`mt-3 w-full ${HEIGHT}`} />
       </div>
     );
   if (state.status === "error")
     return (
-      <div className={box}>
+      <div>
         {toolbar}
         <IssueNote issue={state.issue} onRetry={retry} className="mt-3" />
       </div>
     );
   if (!days.length || !summary)
     return (
-      <div className={box}>
+      <div>
         {toolbar}
         <p className="mt-3 text-sm text-muted-foreground">{fillIn(P.empty, { s: symbol })}</p>
       </div>
@@ -256,7 +252,7 @@ export default function PriceChart({
   );
 
   return (
-    <div className={box}>
+    <div>
       {toolbar}
       {notice}
       {/* The day under the pointer or the keyboard crosshair; the last day otherwise. */}
@@ -290,7 +286,7 @@ export default function PriceChart({
         {spoken}
       </p>
       <ChartFrame
-        className={fill ? "mt-2 flex min-h-0 flex-1 flex-col [&>div:first-child]:flex [&>div:first-child]:min-h-0 [&>div:first-child]:flex-1 [&>div:first-child]:flex-col" : "mt-2"}
+        className="mt-2"
         legend={legend}
         table={table}
         tableLabel={P.tableLabel}
@@ -304,7 +300,7 @@ export default function PriceChart({
           marks={marks}
           style={prefs.style}
           cursor={cursor}
-          heightClass={fill ? "min-h-[200px] flex-1" : HEIGHT}
+          heightClass={HEIGHT}
           label={fillIn(P.region, { s: symbol, tf: P.periods[tf] })}
           levelNames={P.levels}
           onCursor={(next, byKeyboard) => {

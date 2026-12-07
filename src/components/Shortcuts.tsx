@@ -89,7 +89,6 @@ export default function Shortcuts({ mac }: { mac: boolean }) {
         { label: S.help, keys: ["?"] },
         { label: S.home, keys: ["g", "h"], seq: true },
         { label: S.screener, keys: ["g", "s"], seq: true },
-        { label: S.canvas, keys: ["g", "c"], seq: true },
       ],
     },
     { title: S.stock, rows: TAB_KEYS.map((k, i) => ({ label: fill(S.tab, { tab: t.stock.tabs[k] }), keys: [String(i + 1)] })) },

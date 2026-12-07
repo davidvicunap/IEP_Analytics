@@ -51,7 +51,6 @@ export default function TradingViewWidget({
   attribution,
   attributionHref = "https://www.tradingview.com/",
   fullscreen,
-  fill = false,
   onError,
   extra,
 }: {
@@ -63,8 +62,6 @@ export default function TradingViewWidget({
   attributionHref?: string;
   /** Labels for a full-screen button; no button when omitted. */
   fullscreen?: { enter: string; exit: string };
-  /** Fill the parent's height (a canvas window) instead of using `heightClass`. */
-  fill?: boolean;
   /** TradingView's script failed, or no chart appeared within LOAD_TIMEOUT_MS (blocked or offline). */
   onError?: () => void;
   /** A control beside the attribution (switching back to our chart). */
@@ -125,8 +122,8 @@ export default function TradingViewWidget({
   }, [widget, key, title]);
 
   return (
-    <div className={fill ? "flex h-full flex-col" : undefined}>
-      <div ref={frame} className={`w-full bg-panel ${isFull || fill ? "h-full" : heightClass} ${fill ? "min-h-0 flex-1" : ""}`}>
+    <div>
+      <div ref={frame} className={`w-full bg-panel ${isFull ? "h-full" : heightClass}`}>
         <div ref={ref} className="tradingview-widget-container h-full w-full overflow-hidden rounded-lg" style={{ height: "100%" }} aria-label={title} role="region" />
       </div>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2">

@@ -230,7 +230,7 @@ const es: MethodologyText = {
           list: [
             "Mi análisis (tesis, puntos a favor y en contra, valor razonable, notas): se guarda en la base de datos, ligado a tu invitación de la beta. Cada cambio de valor razonable queda registrado con el precio de ese momento.",
             "Tesis vivas: una tesis abierta con stop, objetivo, valor razonable, fecha de revisión o condiciones propias se vigila al abrir la app, tres veces con el mercado abierto y una después del cierre, en días hábiles (precio de Financial Modeling Prep con su hora; «Lo que dicen los datos», informes y fechas de resultados de la SEC). El stop y el objetivo se juzgan según lo que esperas (que suba o que baje); el valor razonable, cuando el precio lo cruza desde el lado en que estaba al guardarlo (si lo pusiste por debajo del precio, te avisamos si baja hasta él). Una alerta salta una vez mientras su condición se cumple, no se repite en 24 horas y se apaga cuando deja de cumplirse. Si un dato no está disponible, lo decimos y no apagamos ni inventamos alertas. Al cerrar una tesis se guardan el resultado, lo aprendido y el precio de ese momento. Si activas los avisos en un teléfono o navegador, cada alerta nueva te llega también allí (Web Push; no guardamos más que la dirección que da tu navegador para recibirlos).",
-            "Las empresas que sigues, los indicadores del gráfico, los lienzos y las búsquedas guardadas: en tu cuenta, iguales en todos tus dispositivos. La primera vez que un dispositivo se sincroniza, lo que ya tenía guardado se suma a lo de tu cuenta, sin perder nada. Sin conexión se guardan en el navegador y se suben después.",
+            "Las empresas que sigues, los indicadores del gráfico y las búsquedas guardadas: en tu cuenta, iguales en todos tus dispositivos. La primera vez que un dispositivo se sincroniza, lo que ya tenía guardado se suma a lo de tu cuenta, sin perder nada. Sin conexión se guardan en el navegador y se suben después.",
             "En cada navegador: acciones vistas recientemente y pares elegidos en Comparables.",
           ],
         },
@@ -240,7 +240,7 @@ const es: MethodologyText = {
       id: "position-size",
       title: "Calculadora del tamaño de la posición",
       body: [
-        "En Mi análisis de cada acción, en una ventana del Trading Canvas y en /size: cuántas acciones da una regla, con el valor de la posición, el dinero en riesgo y la parte de tu dinero, en tu moneda. Usa las mismas fórmulas que el paso «Cuánto arriesgar» del plan guiado. [lib/sizer.ts]",
+        "En Mi análisis de cada acción y en /size: cuántas acciones da una regla, con el valor de la posición, el dinero en riesgo y la parte de tu dinero, en tu moneda. Usa las mismas fórmulas que el paso «Cuánto arriesgar» del plan guiado. [lib/sizer.ts]",
         {
           list: [
             "Stop: un precio que eliges, o n veces el ATR (14 sesiones) desde la entrada, con n = 2 por defecto. El ATR sale del historial diario de 5 años que comparten Valoración y el plan guiado, y solo se pide al elegir esta regla.",
@@ -590,7 +590,7 @@ const en: MethodologyText = {
           list: [
             "Research (thesis, points for and against, fair value, notes): saved in the database, tied to your beta invite. Every fair-value change is logged with the price at that moment.",
             "Live theses: an open thesis with a stop, target, fair value, review date or conditions of your own is checked when you open the app, three times while the market is open and once after the close, on weekdays (price from Financial Modeling Prep with its time; \"What the data says\", reports and results dates from the SEC). The stop and target follow what you expect (a rise or a fall); the fair value alerts when the price crosses it from the side it was on when you saved it (set below the price, it alerts if the price falls to it). An alert fires once while its condition holds, doesn't repeat within 24 hours and clears when the condition no longer holds. When some data is unavailable we say so, and we neither clear nor invent alerts. Closing a thesis records its outcome, what you learned and the price at that moment. If you turn alerts on for a phone or browser, each new alert also reaches you there (Web Push; we keep only the address your browser gives us to receive them).",
-            "The companies you follow, chart indicators, canvases and saved screens: in your account, the same on all your devices. The first time a device syncs, what it already had is added to your account, so nothing is lost. Offline, they are kept in the browser and saved later.",
+            "The companies you follow, chart indicators and saved screens: in your account, the same on all your devices. The first time a device syncs, what it already had is added to your account, so nothing is lost. Offline, they are kept in the browser and saved later.",
             "Kept in each browser: recently viewed stocks and chosen comps peers.",
           ],
         },
@@ -600,7 +600,7 @@ const en: MethodologyText = {
       id: "position-size",
       title: "Position size calculator",
       body: [
-        "In each stock's My research, in a Trading Canvas window and at /size: how many shares a rule gives, with the position value, the money at risk and the share of your money, in your currency. It uses the same formulas as the guided plan's \"How much to risk\" step. [lib/sizer.ts]",
+        "In each stock's My research and at /size: how many shares a rule gives, with the position value, the money at risk and the share of your money, in your currency. It uses the same formulas as the guided plan's \"How much to risk\" step. [lib/sizer.ts]",
         {
           list: [
             "Stop: a price you choose, or n times the ATR (14 sessions) from the entry, n = 2 by default. The ATR comes from the 5-year daily history shared with Valuation and the guided plan, and is asked for only when you pick that rule.",

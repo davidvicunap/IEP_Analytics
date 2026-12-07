@@ -4,9 +4,7 @@
 // globals.css). The region scrolls sideways when the table is wider than the screen, takes
 // keyboard focus and is named by `label` (also the table's caption). Cells mark what they hold:
 // `num` right-aligns a figure, `pin` keeps the first column in view.
-import { useContext } from "react";
 import { cn } from "@/lib/utils";
-import { InWindow } from "./index";
 
 type Bleed = "panel" | "page" | "none";
 
@@ -43,10 +41,8 @@ export function DataTable({
   className?: string;
   children: React.ReactNode;
 }) {
-  // Pinned cells and a sticky header take the surface they sit on: a Panel or a canvas window
-  // (card), otherwise the page.
-  const inWindow = useContext(InWindow);
-  const surface = bleed === "panel" || inWindow ? "var(--card)" : "var(--background)";
+  // Pinned cells and a sticky header take the surface they sit on: a Panel (card), otherwise the page.
+  const surface = bleed === "panel" ? "var(--card)" : "var(--background)";
   return (
     <div
       ref={scrollRef}

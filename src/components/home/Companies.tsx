@@ -5,8 +5,6 @@ import Link from "next/link";
 import { useCallback } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtDate, fmtNum, fmtPrice } from "@/lib/format";
-import type { CanvasDoc } from "@/lib/canvas";
-import { symbolsOf, useCanvasesByDate } from "@/lib/canvasClient";
 import { nextEvent, type NextEvent } from "@/lib/companies";
 import { fmtMoney } from "@/lib/money";
 import { holdingLight, holdingReasons, type Light, type Reason } from "@/lib/portfolio";
@@ -17,7 +15,6 @@ import { useSparklines, type SparkState } from "@/lib/sparklinesClient";
 import { isWatched } from "@/lib/thesis";
 import type { Position } from "@/lib/trades";
 import { Sparkline } from "../chart/Sparkline";
-import { CanvasIcon } from "../icons";
 import SyncNote from "../SyncNote";
 import { signedPct } from "../research/ResearchPanel";
 import { StatusBadge } from "../research/Thesis";
@@ -33,16 +30,13 @@ const REASON_TONE: Record<Light, string> = { red: "text-down", amber: "text-warn
 /**
  * Your companies: every notebook, every stock you hold and every one you follow, in one list.
  * Today's price next to your fair value, what you own and what it's worth, the next thing to
- * know (an alert, a new filing, results soon) and a way into its canvas.
+ * know (an alert, a new filing, results soon).
  */
 export default function Companies({ initialFollowed = null }: { initialFollowed?: string[] | null }) {
   const { t, lang } = useI18n();
   const R = t.research;
   const H = t.hub;
-  const { notesRes, notes, tradesRes, trades, info, ledger, open, hydrated, followed, rows, symbols, ready, q, snaps, today } = useHubCompanies(initialFollowed);
-  // Canvases live in this browser: none on the server render and hydration.
-  const canvases = useCanvasesByDate();
-  const canvasFor = (symbol: string): CanvasDoc | null => (hydrated ? (canvases.find((c) => symbolsOf(c).includes(symbol)) ?? null) : null);
+  const { notesRes, notes, tradesRes, trades, info, ledger, open, followed, rows, symbols, ready, q, snaps, today } = useHubCompanies(initialFollowed);
   const price = (s: string) => q.items.find((i) => i.symbol === s)?.quote?.price ?? null;
   const theses = useTheses();
   const statusOf = (s: string) => (theses.state.status === "ok" ? theses.state.data.items.find((i) => i.symbol === s)?.status : undefined);
@@ -127,7 +121,7 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
       )}
       {tradesRes.state.status === "error" && <IssueNote issue={tradesRes.state.issue} onRetry={tradesRes.retry} className="mt-2" />}
       {/* Column names once, above the list; each value also carries its name for screen readers. */}
-      <div className="mt-3 hidden items-end gap-2 pb-2 text-xs text-muted-foreground sm:flex" aria-hidden="true">
+      <div className="mt-3 hidden items-end pb-2 text-xs text-muted-foreground sm:flex" aria-hidden="true">
         <span className="flex-1" />
         <span className="num flex gap-4 pr-2 text-right">
           {showSpark && <span className="w-16">{H.spark.col}</span>}
@@ -135,7 +129,6 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
           <span className="w-24">{R.cols.price}</span>
           {showGap && <span className="w-16">{R.cols.gap}</span>}
         </span>
-        <span className="w-9" />
       </div>
       <ul className="mt-2 divide-y divide-line border-y border-line sm:mt-0" data-testid="companies">
         {rows.map(({ symbol: s, followed: isFollowed }) => {
@@ -144,15 +137,13 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
           const quote = quoteOf(s);
           const p = quote?.price ?? null;
           const gap = n ? upside(n.fairValue, p) : null;
-          const canvas = canvasFor(s);
           const status = n?.closed ? "closed" : n && isWatched(n) ? statusOf(s) : undefined;
           const snap = snaps.state[s];
           const filings = snap?.status === "ok" && snap.data.filings.ok ? snap.data.filings.data : null;
           // Held stocks say what matters about the position; the rest, the next thing to know.
           const next = pos ? null : nextEvent({ alerts: unseenAlerts(s), recent: filings?.recent ?? [], nextResults: filings?.nextResults ?? null, today });
-          const canvasLabel = canvas ? fill(H.openCanvasTitle, { s }) : fill(H.newCanvasFor, { s });
           return (
-            <li key={s} className="group flex items-start gap-2" data-testid={`company-${s}`}>
+            <li key={s} className="flex items-start" data-testid={`company-${s}`}>
               {/* The whole row opens the stock (the ticker's link stretches over it); your fair value is its own control on top. */}
               <div className="relative -ml-2 flex min-w-0 flex-1 items-start gap-4 rounded-lg px-2 py-3 hover:bg-panel-2">
                 <span className="min-w-0 flex-1">
@@ -204,16 +195,6 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
                   )}
                 </span>
               </div>
-              {/* Into its canvas. With a mouse it shows on the row you're on; on touch it's always there. */}
-              <Link
-                href={canvas ? `/canvas?c=${encodeURIComponent(canvas.id)}` : `/canvas?new=1&s=${encodeURIComponent(s)}`}
-                prefetch={false}
-                title={canvasLabel}
-                aria-label={canvasLabel}
-                className="mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition-opacity duration-150 hover:bg-panel-2 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 pointer-fine:opacity-0 sm:mt-1.5 sm:h-9 sm:w-9"
-              >
-                <CanvasIcon size={16} />
-              </Link>
             </li>
           );
         })}
