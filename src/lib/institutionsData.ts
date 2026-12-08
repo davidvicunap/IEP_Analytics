@@ -7,6 +7,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { cusips as cusipsTable, instCoverage, instPositions, instQuarters } from "@/db/schema";
 import { symbolsInUse } from "./dailyPricesData";
+import { largeExits, type HolderExit } from "./filingWatch";
 import { secRange, secStream, secText } from "./sec";
 import { usingSample } from "./secSample";
 import {
@@ -338,6 +339,33 @@ export async function readInstitutions(db: Db, symbol: string, top = 10): Promis
     ownership: { ...own, top: own.top.map((t) => ({ ...t, name: names.get(t.cik) ?? "" })) },
     loadedAt: latest.processedAt.toISOString(),
   };
+}
+
+export type HolderExitsAnswer =
+  | { kind: "exits"; period: string; previous: string; due: string; exits: HolderExit[]; loadedAt: string }
+  /** No CUSIP, nothing loaded, or the quarter before isn't loaded, so there's nothing to compare. */
+  | { kind: "none"; why: "no_cusip" | "not_loaded" | "no_quarter" | "no_previous" };
+
+/** The latest quarter's large exits: of the largest holders a quarter before, those that sold all or more than half. */
+export async function readHolderExits(db: Db, symbol: string): Promise<HolderExitsAnswer> {
+  const [c] = await db.select().from(cusipsTable).where(eq(cusipsTable.symbol, symbol));
+  if (!c?.cusip) return { kind: "none", why: "no_cusip" };
+  const quarters = (await db.select().from(instQuarters).orderBy(desc(instQuarters.period)).limit(8)).filter((q) => q.status === "ok");
+  if (!quarters.length) return { kind: "none", why: "no_quarter" };
+  const covered = new Set((await db.select({ period: instCoverage.period }).from(instCoverage).where(eq(instCoverage.cusip, c.cusip))).map((r) => r.period));
+  const latest = quarters.find((q) => covered.has(q.period));
+  if (!latest) return { kind: "none", why: "not_loaded" };
+  const prev = previousPeriod(latest.period);
+  if (!quarters.some((q) => q.period === prev) || !covered.has(prev)) return { kind: "none", why: "no_previous" };
+  const rows = await db
+    .select({ period: instPositions.period, cik: instPositions.cik, name: instPositions.name, shares: instPositions.shares })
+    .from(instPositions)
+    .where(and(eq(instPositions.cusip, c.cusip), inArray(instPositions.period, [latest.period, prev])));
+  const exits = largeExits(
+    rows.filter((r) => r.period === latest.period),
+    rows.filter((r) => r.period === prev),
+  );
+  return { kind: "exits", period: latest.period, previous: prev, due: dueDate(latest.period), exits, loadedAt: latest.processedAt.toISOString() };
 }
 
 /** The read for the API: the database (the sample's in demo mode), or why there's none. */

@@ -1434,6 +1434,52 @@ await test("condition score in lists: a column in your companies and in the scre
   await p.context().close();
 });
 
+await test("filing watch: the Filings tab opens on a timeline of reports with their red flags, figures against a year before folded, what was checked; phones from 320 px", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  const w = await p.request.get(base + "/api/sec/watch/NVDA").then((r) => r.json());
+  assert(w.ok, `watch: ${JSON.stringify(w).slice(0, 200)}`);
+  const flags = w.data.cards.reduce((n, c) => n + c.flags.length, 0);
+  await p.goto(base + "/stock/NVDA?tab=filings");
+  const view = p.getByTestId("watch");
+  await view.getByRole("heading", { name: "Filing watch" }).waitFor();
+  await view.getByTestId("watch-summary").getByText(flags === 1 ? "One red flag in the last two years." : `${flags} red flags in the last two years.`).waitFor();
+  // Every card the API gives, each flag with its words, and each card's filing at the SEC.
+  assert((await view.locator("[data-testid^=watch-card-]").count()) === w.data.cards.length, "a card per filing");
+  const late = w.data.cards.find((c) => c.flags.some((f) => f.kind === "lateFiling"));
+  if (late) {
+    const card = view.getByTestId(`watch-card-${late.id}`);
+    await card.locator("[data-flag=lateFiling]").getByText(/^Filed late\./).waitFor();
+    assert((await card.getByRole("link", { name: new RegExp(`^${late.form} of .* at the SEC$`) }).getAttribute("href")) === late.url, "links the filing");
+  }
+  // The figures fold open into their table.
+  const report = w.data.cards.find((c) => c.figures.some((f) => f.before !== null));
+  const fold = view.getByTestId(`watch-card-${report.id}`).getByTestId("watch-figures");
+  await fold.locator("summary").click();
+  await fold.getByRole("region", { name: new RegExp(`^${report.form} of .*: figures against the same period a year before$`) }).getByRole("row", { name: /^Revenue/ }).waitFor();
+  // Only the flagged cards, when asked.
+  await view.getByLabel("Only cards with red flags").check();
+  assert((await view.locator("[data-testid^=watch-card-]").count()) === w.data.cards.filter((c) => c.flags.length).length, "only flagged cards");
+  // What wasn't read is said once, not on every card.
+  await view.getByTestId("watch-checked").getByText("not in the demo sample").first().waitFor();
+  assert((await view.getByText(/didn't record reports' text/).count()) === 0, "the demo note is said once, under what was checked");
+  assert((await view.getByRole("link", { name: "How each red flag is found" }).getAttribute("href")) === "/methodology#filing-watch", "methodology link");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // A company whose recent list doesn't reach two years back says where the timeline starts.
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/stock/JPM?tab=filings&view=watch");
+  await phone.getByTestId("watch-covered").getByText(/^Esta empresa presenta tantos documentos/).waitFor();
+  await phone.getByTestId("watch-figures").first().locator("summary").click();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  const h = await phone.getByTestId("watch-figures").first().locator("summary").evaluate((e) => e.getBoundingClientRect().height);
+  assert(h >= 44, `fold is ${h}px tall`);
+  await axe(phone);
+  await phone.context().close();
+});
+
 await test("methodology: the condition score's track record is drawn from past years' filings", async () => {
   const p = await page({ lang: "en", secSample: true });
   await p.goto(base + "/methodology#condition-track-record");

@@ -365,3 +365,43 @@ export const instPositions = pgTable(
   },
   (t) => [primaryKey({ columns: [t.period, t.cusip, t.cik] }), index("inst_positions_cusip_idx").on(t.cusip, t.period)],
 );
+
+/**
+ * Filing watch (lib/filingWatch.ts): what a 10-K or 10-Q's text says (going concern, material
+ * weakness, outlook and lawsuits against the same form before it), read once per filing.
+ * A failed read is kept with its time and retried later.
+ */
+export const filingTexts = pgTable(
+  "filing_texts",
+  {
+    cik: integer("cik").notNull(),
+    accn: text("accn").notNull(),
+    form: text("form").notNull(),
+    filed: text("filed").notNull(), // YYYY-MM-DD
+    status: text("status").notNull(), // "ok" | "failed"
+    result: jsonb("result"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.accn] })],
+);
+
+/** Every card and flag the watch has seen for a company, so each is announced once. */
+export const watchEvents = pgTable(
+  "watch_events",
+  {
+    cik: integer("cik").notNull(),
+    key: text("key").notNull(), // "card:<id>" or "flag:<id>:<kind>"
+    date: text("date").notNull(), // the card's date
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+    /** When it was pushed to the followers' phones; null when recorded without telling (first check, old news). */
+    announcedAt: timestamp("announced_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.key] })],
+);
+
+/** When the watch job last checked a company (the first check records what's there without announcing it). */
+export const watchChecks = pgTable("watch_checks", {
+  cik: integer("cik").primaryKey(),
+  firstAt: timestamp("first_at", { withTimezone: true }).notNull(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+});

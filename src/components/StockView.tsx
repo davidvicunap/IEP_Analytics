@@ -27,14 +27,15 @@ const FinancialHighlights = dynamic(() => import("./FinancialHighlights"), { loa
 const FilingsPanel = dynamic(() => import("./FilingsPanel"), { loading: tabLoading });
 const InsidersPanel = dynamic(() => import("./InsidersPanel"), { loading: tabLoading });
 const InstitutionsPanel = dynamic(() => import("./InstitutionsPanel"), { loading: tabLoading });
+const FilingWatch = dynamic(() => import("./watch/FilingWatch"), { loading: tabLoading });
 const ResearchPanel = dynamic(() => import("./research/ResearchPanel"), { loading: tabLoading });
 
 type Tab = "overview" | "business" | "valuation" | "filings" | "research";
 const TABS: Tab[] = ["overview", "business", "valuation", "filings", "research"];
 type BusinessView = "highlights" | "income" | "balance" | "cashflow";
-type FilingsView = "filings" | "insiders" | "institutions";
+type FilingsView = "watch" | "filings" | "insiders" | "institutions";
 const BUSINESS_VIEWS: BusinessView[] = ["highlights", "income", "balance", "cashflow"];
-const FILINGS_VIEWS: FilingsView[] = ["filings", "insiders", "institutions"];
+const FILINGS_VIEWS: FilingsView[] = ["watch", "filings", "insiders", "institutions"];
 type ValuationView = "comps" | "history" | "dcf";
 const VALUATION_VIEWS: ValuationView[] = ["comps", "history", "dcf"];
 
@@ -61,7 +62,7 @@ function useStockUrlState() {
   const OLD_VIEWS: Record<string, string> = { statements: "income", summary: "highlights" };
   const rawView = legacy?.view ?? OLD_VIEWS[params.get("view") ?? ""] ?? params.get("view");
   const businessView: BusinessView = (BUSINESS_VIEWS as string[]).includes(rawView ?? "") ? (rawView as BusinessView) : "highlights";
-  const filingsView: FilingsView = (FILINGS_VIEWS as string[]).includes(rawView ?? "") ? (rawView as FilingsView) : "filings";
+  const filingsView: FilingsView = (FILINGS_VIEWS as string[]).includes(rawView ?? "") ? (rawView as FilingsView) : "watch";
   const valuationView: ValuationView = (VALUATION_VIEWS as string[]).includes(rawView ?? "") ? (rawView as ValuationView) : "comps";
 
   // Rewrite an old link to its new address once, without a history entry.
@@ -269,7 +270,11 @@ export default function StockView({
         "filings",
         <div className="space-y-6">
           <SubNav label={t.stock.tabs.filings} value={filingsView} onChange={setView} options={FILINGS_VIEWS.map((v) => ({ value: v, label: t.stock.views[v] }))} />
-          {filingsView === "filings" ? (
+          {filingsView === "watch" ? (
+            <Deep>
+              <FilingWatch symbol={symbol} />
+            </Deep>
+          ) : filingsView === "filings" ? (
             <FilingsPanel symbol={symbol} />
           ) : filingsView === "insiders" ? (
             <Deep>

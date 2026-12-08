@@ -71,6 +71,31 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "filing-watch",
+      title: "Vigilancia de informes",
+      body: [
+        "En la pestaña Informes de cada acción: una ficha por cada informe de los dos últimos años (10-K, 10-Q, 20-F, 40-F), cada aviso de presentación tardía y cada 8-K con una señal de alerta, más las ventas agrupadas de directivos y las salidas de grandes accionistas 13F. Todo sale de la SEC (ninguna consulta a FMP). Una señal es un motivo para leer el informe, no un veredicto. [lib/filingWatch.ts]",
+        "Las señales de alerta:",
+        {
+          list: [
+            "Reexpresión: un 8-K con el punto 4.02 (ya no debe confiarse en estados financieros anteriores).",
+            "Cambio de auditor: un 8-K con el punto 4.01.",
+            "Presentación tardía: un formulario NT 10-K, NT 10-Q o NT 20-F.",
+            "Duda sobre la continuidad: una frase del informe que la afirma («substantial doubt… going concern»). No cuentan la descripción de la norma («evaluamos si…»), las hipótesis («podría», «si») ni las dudas ya resueltas («alleviated»). Se muestra la frase tal cual.",
+            "Debilidad material: una frase que dice que la hay, o que los controles «no fueron eficaces». No cuentan la definición, las hipótesis, «ninguna debilidad material» ni las ya corregidas. Se muestra la frase tal cual.",
+            "Dilución: acciones diluidas un 5 % o más por encima del mismo periodo un año antes (cifras XBRL del propio informe, ajustadas por splits).",
+            "Beneish M por encima de −1,78 o Altman Z en zona de riesgo (por debajo de 1,81; Z″ por debajo de 1,10), en el año que reporta un 10-K. Son las mismas puntuaciones de Finanzas › Lo esencial. Un crecimiento rápido de las ventas, por sí solo, sube la M.",
+            "Directivos vendiendo a la vez: al menos 3 directivos distintos vendiendo en el mercado (código S del Form 4) en 30 días o menos, sin contar las ventas de planes 10b5-1, que se programan meses antes. Los periodos que se solapan son un solo grupo.",
+            "Grandes accionistas que salen: de los 10 mayores accionistas 13F del trimestre anterior, los que vendieron todo o más de la mitad. Los informes 13F llegan hasta 45 días después del trimestre.",
+          ],
+        },
+        "Las comparaciones de cada informe: sus cifras (ingresos, resultado operativo, beneficio neto, flujo de caja operativo y libre, acciones diluidas) frente al mismo periodo un año antes; las frases sobre perspectivas del MD&A («esperamos», «prevemos», «guidance»…) frente al mismo formulario anterior: nuevas, con otras cifras y las que ya no están (dos frases son la misma si comparten la mayoría de sus palabras, la misma medida que la lectura de los 10-K usa para los riesgos); y las frases sobre demandas (demandas colectivas, derivadas, «se presentó una demanda»…) que no estaban en el informe anterior.",
+        "El texto de cada 10-K y 10-Q se lee una vez y se guarda; si la SEC no responde, se intenta de nuevo pasadas 6 horas. Al abrir la ficha se lee el informe más reciente si nadie lo había leído; los demás, la tarea de vigilancia.",
+        "La tarea de vigilancia comprueba las empresas que alguien sigue (lista, cuaderno u operaciones), las menos recientes primero, tres veces los días laborables. Envía a tu teléfono, si tienes los avisos activados, cada ficha nueva y cada señal nueva de los últimos 14 días, una vez. La primera vez que comprueba una empresa solo anota lo que hay. Límite: Vercel ejecuta nuestras tareas solo a horas fijas, así que un aviso llega en unas horas desde la presentación, no en minutos.",
+        "Límites: las frases se buscan con reglas, no se entienden; una señal puede faltar si el informe la redacta de otra forma, y la ficha enlaza siempre al informe para leerlo entero. La muestra de demostración no grabó el texto de los informes ni los Form 4. Las empresas que presentan muchísimos documentos (folletos de emisión, por ejemplo) tienen en la lista reciente de la SEC menos de dos años: la cronología lo dice y empieza donde empieza la lista.",
+      ],
+    },
+    {
       id: "glance",
       title: "Lo que dicen los datos",
       body: [
@@ -425,6 +450,31 @@ const en: MethodologyText = {
         "To see whether the score says anything, it is recomputed for past years (up to 6 before the year before the reference year, without direction: quarters aren't kept that far back) and checked against what happened the next year in the figures, never in the share price: median revenue growth, the share of companies with a loss and the median change in operating margin. A score needs at least 20 companies before its figures are shown. [lib/conditionData.ts]",
         { widget: "conditionTrackRecord" },
         "Limits: only companies still listed today are counted, so those that went bust or were bought are missing (survivorship bias, which flatters the low scores). It describes the past; it isn't a forecast.",
+      ],
+    },
+    {
+      id: "filing-watch",
+      title: "Filing watch",
+      body: [
+        "In each stock's Filings tab: a card for every report of the last two years (10-K, 10-Q, 20-F, 40-F), every late-filing notice and every 8-K with a red flag, plus insiders' clustered selling and large 13F holders leaving. All of it comes from the SEC (no FMP calls). A red flag is a reason to read the filing, not a verdict. [lib/filingWatch.ts]",
+        "The red flags:",
+        {
+          list: [
+            "Restatement: an 8-K with item 4.02 (earlier financial statements should no longer be relied on).",
+            "Change of auditor: an 8-K with item 4.01.",
+            "Filed late: a form NT 10-K, NT 10-Q or NT 20-F.",
+            "Going-concern doubt: a sentence in the report that states it (“substantial doubt… going concern”). Not counted: the accounting standard's description (“we evaluate whether…”), hypotheticals (“could”, “if”) and doubts stated as resolved (“alleviated”). The sentence is shown as written.",
+            "Material weakness: a sentence saying there is one, or that controls “were not effective”. Not counted: the definition, hypotheticals, “no material weakness” and ones already remediated. The sentence is shown as written.",
+            "Dilution: diluted shares up 5% or more on the same period a year before (the report's own XBRL figures, adjusted for splits).",
+            "Beneish M above −1.78, or Altman Z in its distress zone (below 1.81; Z″ below 1.10), for the year a 10-K reports. The same scores as in Business › Highlights. Fast sales growth alone pushes M up.",
+            "Insiders selling together: at least 3 different insiders selling on the open market (Form 4 code S) within 30 days, leaving out sales under 10b5-1 plans, which are set up months before. Overlapping windows are one cluster.",
+            "Large holders out: of the 10 largest 13F holders a quarter before, those that sold everything or more than half. 13F reports arrive up to 45 days after the quarter.",
+          ],
+        },
+        "Each report's comparisons: its figures (revenue, operating income, net income, operating and free cash flow, diluted shares) against the same period a year before; the outlook sentences in its MD&A (“we expect”, “we anticipate”, “guidance”…) against the same form before it: new, with other figures, and no longer there (two sentences are the same when they share most of their words, the measure the 10-K reader uses for risks); and the sentences about lawsuits (class actions, derivative suits, “a complaint was filed”…) that weren't in the report before.",
+        "Each 10-K and 10-Q's text is read once and kept; when the SEC doesn't answer, it's tried again after 6 hours. Opening the card reads the newest report if nobody has; the watch job reads the rest.",
+        "The watch job checks the companies someone follows (list, notebook or trades), least recently checked first, three times on weekdays. If your alerts are on, it sends each new card and each new red flag of the last 14 days to your phone, once. The first time it checks a company it only records what's there. Limit: Vercel runs our jobs only at fixed times, so an alert arrives within hours of the filing, not minutes.",
+        "Limits: the sentences are found by rules, not understood; a flag can be missed when a report words it differently, and every card links to the filing to read in full. The demo sample didn't record reports' text or Form 4s. Companies that file a great deal (prospectus supplements, for instance) have less than two years in the SEC's recent list: the timeline says so and starts where the list starts.",
       ],
     },
     {

@@ -1,7 +1,8 @@
 // Phone alerts (Web Push), the pure part: what a browser subscription must look like to be
 // stored, and the notification text for newly fired thesis alerts or a test. Sending lives in
 // pushServer.ts; the browser side in pushClient.ts.
-import type { Lang } from "./format";
+import type { CardKind, FlagKind } from "./filingWatch";
+import { fmtDate, type Lang } from "./format";
 import type { CoreDict } from "./i18n/es";
 import { fill } from "./i18n/fill";
 import type { Signal, SignalKind } from "./thesis";
@@ -81,4 +82,37 @@ export function uncheckedMessage(list: { symbol: string; kinds: SignalKind[] }[]
 
 export function testMessage(t: CoreDict): PushMessage {
   return { title: t.push.msgTestTitle, body: t.push.msgTestBody, url: "/", tag: "test" };
+}
+
+/** New filing-watch cards for one company: a new report, or new red flags on one already seen. */
+export interface WatchNews {
+  symbol: string;
+  items: { form: string | null; kind: CardKind; date: string; flags: FlagKind[]; isNew: boolean; textChecked: boolean }[];
+}
+
+/** One notification per company (a summary above MAX_STOCK_NOTIFICATIONS), red flags first. */
+export function watchMessages(news: WatchNews[], t: CoreDict, lang: Lang): PushMessage[] {
+  const P = t.push;
+  const list = news.filter((n) => n.items.length > 0);
+  if (list.length > MAX_STOCK_NOTIFICATIONS) {
+    const flagged = list.filter((n) => n.items.some((i) => i.flags.length)).length;
+    return [{ title: fill(P.msgWatchMany, { n: list.length }), body: `${list.map((n) => n.symbol).join(" · ")}${flagged ? `\n${fill(P.msgWatchManyFlags, { n: flagged })}` : ""}`, url: "/", tag: "watch" }];
+  }
+  return list.map(({ symbol, items }) => {
+    const flags = items.reduce((n, i) => n + i.flags.length, 0);
+    const ordered = [...items].sort((a, b) => b.flags.length - a.flags.length || (a.date < b.date ? 1 : -1));
+    const lines = ordered.slice(0, MAX_LINES).map((i) => {
+      const what = `${i.form && i.kind !== "insiders" && i.kind !== "institutions" ? i.form : P.watchKinds[i.kind]} · ${fmtDate(i.date, lang)}`;
+      const said = i.flags.length ? i.flags.map((f) => P.watchFlags[f]).join(", ") : i.textChecked ? P.msgWatchNoFlags : P.msgWatchNoFlagsYet;
+      return `${what}: ${said}`;
+    });
+    if (items.length > MAX_LINES) lines.push("…");
+    const report = items.length === 1 && items[0].isNew && !flags ? items[0].form : null;
+    return {
+      title: flags ? fill(flags === 1 ? P.msgWatchFlag : P.msgWatchFlags, { s: symbol, n: flags }) : report ? fill(P.msgWatchFiled, { s: symbol, form: report }) : fill(P.msgWatchNew, { s: symbol }),
+      body: lines.join("\n"),
+      url: `/stock/${encodeURIComponent(symbol)}?tab=filings&view=watch`,
+      tag: `watch-${symbol}`,
+    };
+  });
 }
