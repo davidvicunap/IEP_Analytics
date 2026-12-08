@@ -21,7 +21,7 @@ describe("reading key presses", () => {
     expect(s.press({ key: "h" }, 20)).toBeNull();
     s.press({ key: "g" }, 30);
     expect(s.press({ key: "g" }, 40)).toBe("wait"); // g, g starts again
-    expect(s.press({ key: "c" }, 50)).toEqual({ type: "go", page: "canvas" });
+    expect(s.press({ key: "s" }, 50)).toEqual({ type: "go", page: "screener" });
   });
 
   it("? opens the list, 1–5 pick a tab, j and k move", () => {
@@ -66,7 +66,6 @@ describe("shortcuts shown in the palette", () => {
     expect(shortcutFor({ type: "page", page: "home" })).toEqual(["g", "h"]);
     expect(shortcutFor({ type: "page", page: "research" })).toEqual(["g", "h"]);
     expect(shortcutFor({ type: "page", page: "screener" })).toEqual(["g", "s"]);
-    expect(shortcutFor({ type: "page", page: "canvas" })).toEqual(["g", "c"]);
     expect(shortcutFor({ type: "page", page: "methodology" })).toBeNull();
     expect(shortcutFor({ type: "shortcuts" })).toEqual(["?"]);
     expect(shortcutFor({ type: "stock", symbol: "MSFT", section: "valuation" }, "MSFT")).toEqual(["3"]);

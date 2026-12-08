@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import ref from "../__fixtures__/quant-reference.json";
-import { horizonReturns, portfolioReturns, riskShares, timeWeightedReturn, type ValuedDay } from "./portfolio";
+import { horizonReturns, portfolioReturns, riskShares } from "./portfolio";
 import { must } from "./result";
 import { simpleReturns } from "./returns";
 import { annualizedVolatility, beta, covarianceMatrix, historicalCVaR, historicalVaR, maxDrawdown } from "./risk";
@@ -60,50 +60,5 @@ describe("a portfolio at fixed weights (reference: scripts/reference/quant_refer
     expect(riskShares([1, 0], [[0, 0], [0, 0]])).toEqual({ ok: false, reason: "zero_variance" });
     expect(horizonReturns([0.1], 2)).toEqual({ ok: false, reason: "too_short" });
     expect(horizonReturns([0.1], 0)).toEqual({ ok: false, reason: "invalid_input" });
-  });
-});
-
-describe("time-weighted return", () => {
-  it("agrees with the reference record: buys above the close, a partial sale, both sold out", () => {
-    const prices: Record<string, number[]> = { A: ref.series.asset, C: P.third };
-    const held: Record<string, number> = { A: 0, C: 0 };
-    const days: ValuedDay[] = [];
-    for (let d = 0; d < prices.A.length; d++) {
-      let inflow = 0;
-      let outflow = 0;
-      for (const [day, sym, side, shares, price, fees] of ref.timeWeighted.trades as [number, string, string, number, number, number][]) {
-        if (day !== d) continue;
-        held[sym] += side === "buy" ? shares : -shares;
-        if (side === "buy") inflow += shares * price + fees;
-        else outflow += shares * price - fees;
-      }
-      days.push({ value: held.A * prices.A[d] + held.C * prices.C[d], inflow, outflow });
-    }
-    const twr = must(timeWeightedReturn(days));
-    expect(twr.total).toBeCloseTo(ref.timeWeighted.total, 13);
-    // Nothing is held after the last sale, so those days don't count.
-    expect(twr.returns.length).toBe(ref.timeWeighted.untilDay + 1);
-  });
-
-  it("the textbook case: money added halfway doesn't count as return", () => {
-    // 100 grows to 110 (+10 %); 50 is added; 160 grows to 176 (+10 %): 1.1 × 1.1 − 1 = 21 %.
-    const days = [
-      { value: 100, inflow: 100, outflow: 0 },
-      { value: 110, inflow: 0, outflow: 0 },
-      { value: 176, inflow: 50, outflow: 0 },
-    ];
-    expect(must(timeWeightedReturn(days)).total).toBeCloseTo(0.21, 14);
-  });
-
-  it("without money moving it is the change in value", () => {
-    const days = [100, 104, 99, 120].map((value, i) => ({ value, inflow: i === 0 ? 100 : 0, outflow: 0 }));
-    expect(must(timeWeightedReturn(days)).total).toBeCloseTo(0.2, 14);
-  });
-
-  it("refuses an inconsistent record", () => {
-    expect(timeWeightedReturn([])).toEqual({ ok: false, reason: "empty" });
-    expect(timeWeightedReturn([{ value: 10, inflow: 0, outflow: 0 }])).toEqual({ ok: false, reason: "invalid_input" });
-    expect(timeWeightedReturn([{ value: -1, inflow: 1, outflow: 0 }])).toEqual({ ok: false, reason: "invalid_input" });
-    expect(timeWeightedReturn([{ value: 0, inflow: 0, outflow: 0 }])).toEqual({ ok: false, reason: "empty" });
   });
 });

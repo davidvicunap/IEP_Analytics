@@ -30,6 +30,8 @@ export interface SizerInput {
   risk: RiskRule;
   /** The broker sells fractions of a share (sizes round down to thousandths, else to whole shares). */
   fractions: boolean;
+  /** The plan's target, when it has one: what the size would gain there. */
+  target?: number | null;
 }
 
 /** Which input is missing or out of range; the calculator marks that field and says why. */
@@ -46,6 +48,8 @@ export interface Sized {
   kellyHigh: boolean;
   /** The position is worth more than CONCENTRATED of the account. */
   concentrated: boolean;
+  /** At the target, when it lies on the gaining side: the money gained and its multiple of the money at risk. */
+  reward: { money: number; ratio: number } | null;
 }
 
 export type SizerOutcome =
@@ -101,6 +105,9 @@ export function sizePosition(input: SizerInput): SizerOutcome {
   if (issues.length || stop === null || riskFraction === null) return { ok: false, issues };
   const size = fixedFractional({ account: input.account!, riskFraction, entry: input.entry!, stop, direction: side(input.direction), step: input.fractions ? 0.001 : 1 });
   if (!size.ok) return { ok: false, issues: ["stopSide"] };
+  const t = input.target;
+  const gain = pos(t ?? null) ? (input.direction === "up" ? t! - input.entry! : input.entry! - t!) : null;
+  const reward = gain !== null && gain > 0 ? { money: Math.round(size.value.shares * gain * 100) / 100, ratio: gain / size.value.perShare } : null;
   return {
     ok: true,
     value: {
@@ -110,6 +117,7 @@ export function sizePosition(input: SizerInput): SizerOutcome {
       size: size.value,
       kellyHigh: kelly !== null && kelly.chosen > KELLY_WARN,
       concentrated: size.value.fractionOfAccount > CONCENTRATED,
+      reward,
     },
   };
 }

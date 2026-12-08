@@ -362,58 +362,16 @@ export interface Rate {
 /** 4.86 → 0.0486 without float noise (FMP sends percentages with two decimals). */
 const pct = (v: number) => Math.round(v * 10_000) / 1_000_000;
 
-/** The last two weeks of Treasury yields: one call, cached 12 h, shared by valuation and the options lab. */
-function treasuryRows(): Promise<Fetched> {
-  const from = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);
-  return get("treasury-rates", { from }, TTL.rates);
-}
-
 /** Latest 10-year US Treasury yield (constant maturity). */
 export function fmpTreasury10y(): Promise<Result<Rate>> {
+  const from = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);
   return attempt("treasury-rates", async () => {
-    const { rows, fetchedAt } = await treasuryRows();
+    const { rows, fetchedAt } = await get("treasury-rates", { from }, TTL.rates);
     const latest = rows
       .filter((r) => str(r.date) && num(r.year10) !== undefined)
       .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
     if (!latest) throw new ProviderError("not_found");
     return { data: { value: pct(num(latest.year10)!), date: String(latest.date).slice(0, 10) }, fetchedAt };
-  });
-}
-
-export interface TreasuryCurve {
-  date: string;
-  /** Constant-maturity yields as quoted (bond-equivalent), as fractions, shortest first. */
-  points: { years: number; yield: number }[];
-}
-
-const MATURITIES: readonly (readonly [string, number])[] = [
-  ["month1", 1 / 12],
-  ["month2", 2 / 12],
-  ["month3", 3 / 12],
-  ["month6", 6 / 12],
-  ["year1", 1],
-  ["year2", 2],
-  ["year3", 3],
-  ["year5", 5],
-  ["year7", 7],
-  ["year10", 10],
-  ["year20", 20],
-  ["year30", 30],
-];
-
-/** The latest day's Treasury yields at every maturity (the same call as the 10-year rate). */
-export function fmpTreasuryCurve(): Promise<Result<TreasuryCurve>> {
-  return attempt("treasury-rates", async () => {
-    const { rows, fetchedAt } = await treasuryRows();
-    const latest = rows
-      .filter((r) => str(r.date) && MATURITIES.some(([k]) => num(r[k]) !== undefined))
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
-    if (!latest) throw new ProviderError("not_found");
-    const points = MATURITIES.flatMap(([k, years]) => {
-      const v = num(latest[k]);
-      return v === undefined ? [] : [{ years, yield: pct(v) }];
-    });
-    return { data: { date: String(latest.date).slice(0, 10), points }, fetchedAt };
   });
 }
 

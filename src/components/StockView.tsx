@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { Component, Suspense, use, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { DeepI18n, fill, useI18n } from "@/lib/i18n";
@@ -9,15 +8,14 @@ import { fmtAsOf, fmtBig, fmtDate, fmtNum, fmtPrice, rangePosition } from "@/lib
 import type { StockIdentity, StockSections } from "@/lib/data";
 import type { DataIssue, DataSource, Profile, Quote, Result } from "@/lib/types";
 import { TAB_EVENT } from "@/lib/shortcuts";
-import { CRYPTO_EXCHANGE, isCrypto } from "@/lib/crypto";
 import { useRecent } from "@/lib/watchlist";
-import HighlightsCard, { HighlightsCardSkeleton } from "./HighlightsCard";
+import AtAGlance from "./AtAGlance";
 import ExplainPanel from "./ExplainPanel";
 import QuarterCard from "./QuarterCard";
 import { FairValueLine, ResearchCard, ThesisButton } from "./research/FairValue";
 import NextEarnings from "./NextEarnings";
-import { CanvasIcon, ClockIcon, ExternalIcon } from "./icons";
-import { Change, IssueNote, Panel, Provenance, Segmented, Skeleton, StatusMessage, WatchButton, buttonClass } from "./ui";
+import { ClockIcon, ExternalIcon } from "./icons";
+import { Change, IssueNote, Panel, Provenance, Segmented, Skeleton, StatusMessage, WatchButton } from "./ui";
 
 // Tabs other than the overview load their code on first visit (then stay mounted).
 const tabLoading = () => <Skeleton className="h-96" />;
@@ -29,18 +27,14 @@ const FinancialHighlights = dynamic(() => import("./FinancialHighlights"), { loa
 const FilingsPanel = dynamic(() => import("./FilingsPanel"), { loading: tabLoading });
 const InsidersPanel = dynamic(() => import("./InsidersPanel"), { loading: tabLoading });
 const InstitutionsPanel = dynamic(() => import("./InstitutionsPanel"), { loading: tabLoading });
-const NewsPanel = dynamic(() => import("./NewsPanel"), { loading: tabLoading });
 const ResearchPanel = dynamic(() => import("./research/ResearchPanel"), { loading: tabLoading });
-const CoinOverview = dynamic(() => import("./crypto/CoinOverview"), { loading: tabLoading });
 
 type Tab = "overview" | "business" | "valuation" | "filings" | "research";
 const TABS: Tab[] = ["overview", "business", "valuation", "filings", "research"];
-/** A coin has no company: its price and your research only (lib/crypto.ts). */
-const COIN_TABS: Tab[] = ["overview", "research"];
 type BusinessView = "highlights" | "income" | "balance" | "cashflow";
-type FilingsView = "filings" | "insiders" | "institutions" | "news";
+type FilingsView = "filings" | "insiders" | "institutions";
 const BUSINESS_VIEWS: BusinessView[] = ["highlights", "income", "balance", "cashflow"];
-const FILINGS_VIEWS: FilingsView[] = ["filings", "insiders", "institutions", "news"];
+const FILINGS_VIEWS: FilingsView[] = ["filings", "insiders", "institutions"];
 type ValuationView = "comps" | "history" | "dcf";
 const VALUATION_VIEWS: ValuationView[] = ["comps", "history", "dcf"];
 
@@ -50,7 +44,8 @@ const LEGACY: Record<string, { tab: Tab; view?: string }> = {
   fundamentals: { tab: "business" },
   financials: { tab: "business", view: "income" },
   insiders: { tab: "filings", view: "insiders" },
-  news: { tab: "filings", view: "news" },
+  // The news view is gone: its SEC releases are in the filings list.
+  news: { tab: "filings" },
 };
 
 // ---- URL state -------------------------------------------------------------------------
@@ -142,11 +137,7 @@ export default function StockView({
   sections: StockSections;
 }) {
   const { t } = useI18n();
-  const coin = isCrypto(identity.symbol);
-  const TABS_HERE = coin ? COIN_TABS : TABS;
-  const url = useStockUrlState();
-  const { setTab, businessView, filingsView, valuationView, setView } = url;
-  const tab: Tab = TABS_HERE.includes(url.tab) ? url.tab : "overview";
+  const { tab, setTab, businessView, filingsView, valuationView, setView } = useStockUrlState();
   const [visited, setVisited] = useState<Set<Tab>>(() => new Set([tab]));
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const { record } = useRecent();
@@ -187,13 +178,13 @@ export default function StockView({
 
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
     let n: number | null = null;
-    if (e.key === "ArrowRight") n = (i + 1) % TABS_HERE.length;
-    else if (e.key === "ArrowLeft") n = (i - 1 + TABS_HERE.length) % TABS_HERE.length;
+    if (e.key === "ArrowRight") n = (i + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") n = (i - 1 + TABS.length) % TABS.length;
     else if (e.key === "Home") n = 0;
-    else if (e.key === "End") n = TABS_HERE.length - 1;
+    else if (e.key === "End") n = TABS.length - 1;
     if (n === null) return;
     e.preventDefault();
-    choose(TABS_HERE[n]);
+    choose(TABS[n]);
     tabRefs.current[n]?.focus();
   };
 
@@ -201,9 +192,9 @@ export default function StockView({
   useEffect(() => {
     const onTab = (e: Event) => {
       const i = (e as CustomEvent<number>).detail;
-      if (!TABS_HERE[i]) return;
+      if (!TABS[i]) return;
       e.preventDefault();
-      choose(TABS_HERE[i]);
+      choose(TABS[i]);
       tabRefs.current[i]?.focus({ preventScroll: true });
     };
     window.addEventListener(TAB_EVENT, onTab);
@@ -224,7 +215,7 @@ export default function StockView({
       <div ref={pinMark} aria-hidden="true" className="!mb-0 h-px scroll-mt-[var(--app-header,57px)]" />
       <div className="sticky top-[var(--app-header,57px)] z-20 -mx-4 flex items-stretch bg-bg px-4 sm:mx-0 sm:px-0">
       <div role="tablist" aria-label={fill(t.ux.sectionsOf, { s: symbol })} className="-mx-4 pl-4 pr-12 sm:mx-0 sm:px-0 flex min-w-0 flex-1 gap-1 overflow-x-auto border-b border-line scrollbar-none [mask-image:linear-gradient(to_right,black_80%,transparent)] sm:[mask-image:none]">
-        {TABS_HERE.map((k, i) => (
+        {TABS.map((k, i) => (
           <button
             key={k}
             ref={(el) => {
@@ -248,15 +239,8 @@ export default function StockView({
         <PinnedQuote symbol={symbol} quote={quote} shown={pinned} />
       </div>
 
+      {panel("overview", <Overview identity={identity} quote={quote} goTo={setTab} />)}
       {panel(
-        "overview",
-        coin ? (
-          <CoinOverview symbol={symbol} name={identity.name} exchange={identity.exchange} price={quote?.price ?? null} onResearch={() => setTab("research")} />
-        ) : (
-          <Overview identity={identity} quote={quote} goTo={setTab} />
-        ),
-      )}
-      {!coin && panel(
         "business",
         <div className="space-y-6">
           <SubNav label={t.stock.tabs.business} value={businessView} onChange={setView} options={BUSINESS_VIEWS.map((v) => ({ value: v, label: t.stock.views[v] }))} />
@@ -280,8 +264,8 @@ export default function StockView({
           )}
         </div>,
       )}
-      {!coin && panel("valuation", <Deep><ValuationPanel symbol={symbol} view={valuationView} onView={setView} /></Deep>)}
-      {!coin && panel(
+      {panel("valuation", <Deep><ValuationPanel symbol={symbol} view={valuationView} onView={setView} /></Deep>)}
+      {panel(
         "filings",
         <div className="space-y-6">
           <SubNav label={t.stock.tabs.filings} value={filingsView} onChange={setView} options={FILINGS_VIEWS.map((v) => ({ value: v, label: t.stock.views[v] }))} />
@@ -291,12 +275,10 @@ export default function StockView({
             <Deep>
               <InsidersPanel symbol={symbol} />
             </Deep>
-          ) : filingsView === "institutions" ? (
+          ) : (
             <Deep>
               <InstitutionsPanel symbol={symbol} />
             </Deep>
-          ) : (
-            <NewsPanel symbol={symbol} exchange={identity.exchange} onSeeAllFilings={() => setView("filings")} />
           )}
         </div>,
       )}
@@ -305,7 +287,7 @@ export default function StockView({
   );
 }
 
-/** The views inside a tab (Business: summary or statements; Filings: filings, insiders, news). */
+/** The views inside a tab (Business: summary or statements; Filings: filings, insiders, institutions). */
 function SubNav<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
   // Scrolls on its own when it doesn't fit (five views on a 320 px phone), never the page.
   return (
@@ -380,7 +362,7 @@ function StockHeader({
             {identity.exchange && (
               <>
                 <Dot />
-                <span>{identity.exchange === CRYPTO_EXCHANGE ? t.crypto.label : identity.exchange}</span>
+                <span>{identity.exchange}</span>
               </>
             )}
             <Suspense fallback={null}>
@@ -388,18 +370,9 @@ function StockHeader({
             </Suspense>
           </p>
         </div>
-        {/* Phones: the thesis button fills the row and the other two are icons. */}
+        {/* Phones: the thesis button fills the row and following is an icon. */}
         <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
           <ThesisButton symbol={identity.symbol} onOpen={() => goTo("research")} quiet={tab === "research"} className="flex-1 sm:order-last sm:flex-none" />
-          {/* Work this company on a canvas: its own if there is one, else a new one. */}
-          <Link
-            href={`/canvas?s=${encodeURIComponent(identity.symbol)}`}
-            className={buttonClass("secondary", true, "max-sm:w-11 max-sm:!px-0")}
-            title={t.stock.canvasTitle}
-          >
-            <CanvasIcon size={16} />
-            <span className="max-sm:sr-only">{t.stock.canvas}</span>
-          </Link>
           <WatchButton symbol={identity.symbol} inHeader className="max-sm:w-11 max-sm:!px-0" />
         </div>
       </div>
@@ -443,7 +416,7 @@ function StockHeader({
         </div>
       )}
       {quote && <KeyFacts quote={quote} />}
-      {!isCrypto(identity.symbol) && <NextEarnings symbol={identity.symbol} />}
+      <NextEarnings symbol={identity.symbol} />
       <FairValueLine symbol={identity.symbol} price={quote?.price ?? null} onOpen={() => goTo("research")} />
     </section>
   );
@@ -540,7 +513,7 @@ function Overview({
   goTo: (t: Tab, view?: string) => void;
 }) {
   return (
-    // Phones: highlights → your thesis (once written) → chart → quarter.
+    // Phones: at a glance → your thesis (once written) → chart → quarter.
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start">
       <div className="max-lg:contents lg:col-span-2 lg:space-y-4 min-w-0">
         <div className="order-3 min-w-0 scroll-mt-[calc(var(--app-header,57px)+3.5rem)]" id="price">
@@ -553,11 +526,7 @@ function Overview({
       </div>
       <div className="max-lg:contents lg:space-y-4 min-w-0">
         <div className="order-1">
-          <Section fallback={<HighlightsCardSkeleton />}>
-            <DeepI18n>
-              <HighlightsCard symbol={identity.symbol} onOpen={() => goTo("business", "highlights")} />
-            </DeepI18n>
-          </Section>
+          <AtAGlance symbol={identity.symbol} onOpen={goTo} />
         </div>
         <div className="order-2 empty:hidden">
           <ResearchCard symbol={identity.symbol} price={quote?.price ?? null} onOpen={() => goTo("research")} />

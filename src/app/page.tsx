@@ -14,7 +14,7 @@ import { QuoteSeedProvider, SeedProvider } from "@/lib/seed";
 import type { Trade } from "@/lib/trades";
 
 /**
- * Home: your research (theses with your holdings, and canvases). The server reads your
+ * Home: your research (theses with your holdings). The server reads your
  * notebooks and trades first, and this browser's remembered layout (the followed list, the
  * alerts box's height, whether alerts are on), so the page doesn't change shape once it's on
  * screen. Prices stream in: the list goes out at once without them, and the same list with

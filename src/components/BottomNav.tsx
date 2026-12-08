@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { ExploreSheet, isExplorePath } from "./ExploreMenu";
-import { CanvasIcon, MoreIcon, NotebookIcon, SlidersIcon } from "./icons";
+import { MoreIcon, NotebookIcon, SlidersIcon } from "./icons";
 
 /** Phone navigation. Hidden while a text field has focus, so it never rides on the keyboard. */
 export default function BottomNav() {
@@ -30,7 +30,6 @@ export default function BottomNav() {
   const [exploring, setExploring] = useState(false);
   const items = [
     { href: "/", label: t.nav.home, Icon: NotebookIcon, active: path === "/" || path.startsWith("/research") },
-    { href: "/canvas", label: t.nav.canvas, Icon: CanvasIcon, active: path.startsWith("/canvas") },
     { href: "/screener", label: t.nav.screener, Icon: SlidersIcon, active: path.startsWith("/screener") },
   ];
   const exploreActive = exploring || isExplorePath(path);
@@ -42,7 +41,7 @@ export default function BottomNav() {
         aria-label={t.ux.mainNav}
         className={`md:hidden fixed bottom-0 inset-x-0 z-30 bg-bg border-t border-line pb-[env(safe-area-inset-bottom)] ${typing ? "hidden" : ""}`}
       >
-        <ul className="grid grid-cols-5">
+        <ul className="grid grid-cols-3">
           {items.map(({ href, label, Icon, active }) => (
             <li key={href}>
               <Link

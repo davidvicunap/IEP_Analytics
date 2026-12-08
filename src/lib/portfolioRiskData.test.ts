@@ -31,10 +31,10 @@ function deps(calls: string[], splits: Split[] = []): HistoryDeps {
 const trade = (symbol: string, side: "buy" | "sell", date: string, shares: number, price: number): Trade => ({ id: `${symbol}${date}${side}`, symbol, side, date, shares, price, fees: 0, stop: null, note: "", createdAt: date });
 
 describe("portfolio risk's reads", () => {
-  it("holdings from your record; stored series cost nothing; a first fill goes to holdings before the funds", async () => {
+  it("holdings from your record; stored series cost nothing; a first fill goes to holdings before the market", async () => {
     const calls: string[] = [];
     const d = deps(calls);
-    for (const [s, k] of [["MSFT", 0.3], ["SPY", 0.2], ["QQQ", 0.25]] as const) await write(d, s, wiggle(100, k));
+    for (const [s, k] of [["MSFT", 0.3], ["SPY", 0.2]] as const) await write(d, s, wiggle(100, k));
     const trades = [trade("MSFT", "buy", DAYS[0], 10, 100), trade("KO", "buy", DAYS[3], 20, 60), trade("JPM", "buy", DAYS[5], 5, 200), trade("JPM", "sell", DAYS[9], 5, 205)];
     const { answer, asOf } = await getPortfolioRisk({ basis: "holdings", years: 1, trades }, d, 1);
     // KO has no stored series and takes the one first fill; JPM is sold, so it isn't a holding.
@@ -43,8 +43,6 @@ describe("portfolio risk's reads", () => {
     if (answer.kind !== "report") return;
     expect(answer.report.holdings.map((h) => h.symbol).sort()).toEqual(["KO", "MSFT"]);
     expect(answer.report.leftOut).toEqual([]);
-    // JPM, sold, has no series and no fill left: the record's return says it can't value it.
-    expect(answer.report.timeWeighted).toEqual({ ok: false, reason: "missing_price" });
     expect(asOf).toBe("2026-11-20T23:00:00Z");
   });
 

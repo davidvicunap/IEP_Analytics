@@ -3,7 +3,7 @@
 // (storedAsIs: no FMP call once the after-close refresh has stored them, at most `fills` first
 // fills). The report itself is pure: portfolioRisk.ts.
 import { storedAsIs, type HistoryDeps } from "./dailyPricesData";
-import { buildRisk, COMPARE, type Close, type Lookback, type RiskAnswer, type RiskBasis } from "./portfolioRisk";
+import { buildRisk, MARKET, type Close, type Lookback, type RiskAnswer, type RiskBasis } from "./portfolioRisk";
 import type { Split } from "./splits";
 import { book, positions, type Trade } from "./trades";
 
@@ -22,19 +22,16 @@ export async function getPortfolioRisk(
   fills: number,
 ): Promise<RiskPayload> {
   let held: { symbol: string; shares: number | null }[];
-  let record: { trades: Trade[]; splits: Split[] } | undefined;
-  let traded: string[] = [];
   if (input.basis === "holdings") {
     const trades = [...(input.trades ?? [])];
-    traded = [...new Set(trades.map((t) => t.symbol))];
+    const traded = [...new Set(trades.map((t) => t.symbol))];
     const splits = (await Promise.all(traded.map((s) => deps.splits(s).catch(() => [] as Split[])))).flat();
     held = positions(book(trades, splits).open).map((p) => ({ symbol: p.symbol, shares: p.shares }));
-    record = trades.length ? { trades, splits } : undefined;
   } else {
     held = [...new Set(input.list ?? [])].slice(0, MAX_RISK_LIST).map((symbol) => ({ symbol, shares: null }));
   }
-  // Holdings first, so a first fill goes to them before the funds and what you've sold.
-  const wanted = [...held.map((h) => h.symbol), ...COMPARE, ...traded];
+  // Holdings first, so a first fill goes to them before the market.
+  const wanted = [...held.map((h) => h.symbol), MARKET];
   const read = held.length ? await storedAsIs(wanted, deps, fills) : new Map();
   const series = new Map<string, Close[]>();
   const leftOut: { symbol: string; reason: string }[] = [];
@@ -45,9 +42,9 @@ export async function getPortfolioRisk(
         symbol,
         r.data.map((d: { time: string; close: number }) => ({ time: d.time, close: d.close })),
       );
-      if (held.some((h) => h.symbol === symbol) || symbol === COMPARE[0]) asOf = asOf === null || r.fetchedAt < asOf ? r.fetchedAt : asOf;
+      if (held.some((h) => h.symbol === symbol) || symbol === MARKET) asOf = asOf === null || r.fetchedAt < asOf ? r.fetchedAt : asOf;
     } else if (held.some((h) => h.symbol === symbol)) leftOut.push({ symbol, reason: r.error });
   }
-  const answer = buildRisk({ basis: input.basis, years: input.years, positions: held, series, leftOut, record });
+  const answer = buildRisk({ basis: input.basis, years: input.years, positions: held, series, leftOut });
   return { answer, asOf };
 }

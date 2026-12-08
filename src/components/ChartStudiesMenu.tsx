@@ -9,7 +9,7 @@ import { buttonClass } from "./ui";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 /**
- * The indicators every TradingView chart opens with (on the stock page and in your canvases),
+ * The indicators every TradingView chart opens with (on the stock page),
  * saved to your account: one small button that opens the list, instead of a wall of chips.
  */
 export default function ChartStudiesMenu({ align = "right" }: { align?: "left" | "right" }) {

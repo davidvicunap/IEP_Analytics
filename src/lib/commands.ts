@@ -4,10 +4,8 @@
 // "dcf msft", "seguir ko", "oscuro" and, on a stock page, just "insiders" all work.
 import { TICKER } from "./search";
 
-/** The position-size calculator: a stock's (My research) or the one on its own page. */
+/** How much to risk: the sizing in a stock's plan (My research). */
 const SIZE_WORDS = ["tamano", "size", "sizing", "kelly", "calculadora", "calculator", "dimensionar"] as const;
-/** The options lab: a stock's (`/options?s=`) or an empty one. */
-const OPTIONS_WORDS = ["opciones", "opcion", "options", "option", "call", "calls", "put", "puts", "griegas", "greeks", "straddle", "spread", "condor", "collar", "cubierta", "covered", "payoff"] as const;
 
 export const SECTIONS = {
   overview: { words: ["resumen", "overview", "precio", "price"], path: "" },
@@ -17,15 +15,12 @@ export const SECTIONS = {
   comps: { words: ["comparables", "comps", "peers", "pares"], path: "?tab=valuation&view=comps" },
   history: { words: ["historia", "history", "multiplos", "multiples"], path: "?tab=valuation&view=history" },
   dcf: { words: ["dcf", "descontado", "discounted", "expectativas", "expectations", "implied", "implicito"], path: "?tab=valuation" },
-  filings: { words: ["filings", "informes", "presentaciones", "sec"], path: "?tab=filings" },
+  filings: { words: ["filings", "informes", "presentaciones", "sec", "noticias", "news", "8-k", "8k", "comunicados", "releases"], path: "?tab=filings" },
   insiders: { words: ["insiders", "directivos", "form4"], path: "?tab=filings&view=insiders" },
   institutions: { words: ["institutions", "institucionales", "instituciones", "13f", "holders", "tenedores", "inversores"], path: "?tab=filings&view=institutions" },
-  news: { words: ["noticias", "news"], path: "?tab=filings&view=news" },
   research: { words: ["analisis", "research", "tesis", "thesis", "notas", "notes"], path: "?tab=research" },
   report: { words: ["10-k", "10k", "informe", "report", "lector", "reader", "leer", "read"], path: "/report" },
   size: { words: SIZE_WORDS, path: "?tab=research#size" },
-  // Not a tab of the stock page: its own page, starting from the stock.
-  options: { words: OPTIONS_WORDS, path: "", outside: "/options?s=" },
 } as const;
 export type SectionId = keyof typeof SECTIONS;
 
@@ -35,9 +30,6 @@ export const PAGES = {
   screener: { words: ["buscador", "screener", "filtrar", "filter", "screen"], href: "/screener" },
   research: { words: ["analisis", "research", "tesis", "theses", "cuaderno", "notebook"], href: "/" },
   methodology: { words: ["metodologia", "methodology", "como", "how", "calculamos"], href: "/methodology" },
-  canvas: { words: ["canvas", "lienzo", "mesa", "workspace", "trading", "ventanas", "windows"], href: "/canvas" },
-  size: { words: SIZE_WORDS, href: "/size" },
-  options: { words: OPTIONS_WORDS, href: "/options" },
   backtest: { words: ["backtest", "backtester", "backtesting", "estrategia", "strategy", "regla", "rule", "walk-forward", "walkforward"], href: "/backtest" },
 } as const;
 export type PageId = keyof typeof PAGES;
@@ -85,8 +77,7 @@ const anyWord = (token: string, words: readonly string[]) => words.some((w) => m
 /** The href a stock command opens. */
 export function hrefFor(c: Extract<Command, { type: "stock" }>): string {
   const s = encodeURIComponent(c.symbol);
-  const section = SECTIONS[c.section];
-  return "outside" in section ? `${section.outside}${s}` : `/stock/${s}${section.path}`;
+  return `/stock/${s}${SECTIONS[c.section].path}`;
 }
 
 export interface Parsed {
@@ -168,7 +159,7 @@ export function commandsFor(q: string, ctx: Context): Command[] {
   if (!norm) {
     if (ctx.symbol) for (const s of ["valuation", "research", "statements", "insiders"] as const) push({ type: "stock", symbol: ctx.symbol, section: s });
     for (const s of ctx.recent.slice(0, 4)) push({ type: "stock", symbol: s, section: "overview" });
-    for (const p of ["canvas", "screener", "research"] as const) push({ type: "page", page: p });
+    for (const p of ["screener", "research", "portfolio"] as const) push({ type: "page", page: p });
     push({ type: "shortcuts" });
     return out;
   }

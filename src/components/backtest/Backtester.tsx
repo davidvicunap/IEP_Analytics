@@ -297,20 +297,16 @@ function Data({ url, s, onMore, onFunds }: { url: string; s: Settings; onMore: (
   if (state.status === "error") return <IssueNote issue={state.issue} onRetry={retry} />;
   const p = state.data;
   if (p.companies.length === 0) {
-    // Nothing to test (or only coins, which run on another calendar): the way forward.
-    if (p.universe === "yours" && p.leftOut.every((l) => l.reason === "crypto"))
+    if (p.leftOut.length === 0 && p.universe === "yours")
       return (
-        <div className="space-y-4">
-          <Empty
-            text={B.empty.yours}
-            action={
-              <button type="button" className={buttonClass("secondary")} onClick={onFunds}>
-                {B.universe.funds}
-              </button>
-            }
-          />
-          <LeftOut items={p.leftOut} onMore={onMore} />
-        </div>
+        <Empty
+          text={B.empty.yours}
+          action={
+            <button type="button" className={buttonClass("secondary")} onClick={onFunds}>
+              {B.universe.funds}
+            </button>
+          }
+        />
       );
     return (
       <div className="space-y-4">
@@ -326,8 +322,7 @@ function LeftOut({ items, onMore }: { items: BacktestPayload["leftOut"]; onMore:
   const { t, lang } = useI18n();
   const L = t.backtest.leftOut;
   if (!items.length) return null;
-  const why = (l: BacktestPayload["leftOut"][number]) =>
-    l.reason === "not_stored" ? L.not_stored : l.reason === "crypto" ? L.crypto : l.reason === "stale" && l.through ? fill(L.stale, { d: fmtDate(l.through, lang) }) : L.other;
+  const why = (l: BacktestPayload["leftOut"][number]) => (l.reason === "not_stored" ? L.not_stored : l.reason === "stale" && l.through ? fill(L.stale, { d: fmtDate(l.through, lang) }) : L.other);
   const more = items.some((l) => l.reason === "not_stored");
   return (
     <div className="max-w-[68ch] text-ui leading-relaxed" data-testid="bt-left-out">

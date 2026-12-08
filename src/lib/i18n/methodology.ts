@@ -30,7 +30,7 @@ const es: MethodologyText = {
           list: [
             "SEC EDGAR (dominio público): estados financieros etiquetados en XBRL de cada 10-K y 10-Q, la lista de presentaciones, los formularios 4 de directivos, los documentos 10-K y los «frames» (un dato para todas las empresas a la vez).",
             "Financial Modeling Prep (FMP, con licencia): cotizaciones, precios históricos, valor de mercado, perfil, consenso de analistas, fechas de resultados, bono a 10 años y prima de riesgo. El plan gratuito permite 250 consultas al día.",
-            "TradingView: el gráfico interactivo y los titulares de noticias, servidos directamente por TradingView dentro de la página.",
+            "TradingView: el gráfico interactivo, servido directamente por TradingView dentro de la página.",
           ],
         },
         "Las secciones que usan FMP están detrás del acceso de la beta; las de la SEC son públicas.",
@@ -40,7 +40,7 @@ const es: MethodologyText = {
       id: "glance",
       title: "Lo que dicen los datos",
       body: [
-        "Cinco frases que el plan guiado de «Mi análisis» te ofrece como puntos a favor o en contra, cada una medida igual que en el resto de la app, nunca con reglas fijas del tipo «un PER bajo es bueno»:",
+        "Cinco frases que resumen la empresa en «De un vistazo», al principio del resumen, y que el plan guiado de «Mi análisis» te ofrece como puntos a favor o en contra, cada una medida igual que en el resto de la app, nunca con reglas fijas del tipo «un PER bajo es bueno»:",
         {
           list: [
             "Calidad: las pruebas de Buffett (alta, media o baja; ver más abajo).",
@@ -230,7 +230,7 @@ const es: MethodologyText = {
           list: [
             "Mi análisis (tesis, puntos a favor y en contra, valor razonable, notas): se guarda en la base de datos, ligado a tu invitación de la beta. Cada cambio de valor razonable queda registrado con el precio de ese momento.",
             "Tesis vivas: una tesis abierta con stop, objetivo, valor razonable, fecha de revisión o condiciones propias se vigila al abrir la app, tres veces con el mercado abierto y una después del cierre, en días hábiles (precio de Financial Modeling Prep con su hora; «Lo que dicen los datos», informes y fechas de resultados de la SEC). El stop y el objetivo se juzgan según lo que esperas (que suba o que baje); el valor razonable, cuando el precio lo cruza desde el lado en que estaba al guardarlo (si lo pusiste por debajo del precio, te avisamos si baja hasta él). Una alerta salta una vez mientras su condición se cumple, no se repite en 24 horas y se apaga cuando deja de cumplirse. Si un dato no está disponible, lo decimos y no apagamos ni inventamos alertas. Al cerrar una tesis se guardan el resultado, lo aprendido y el precio de ese momento. Si activas los avisos en un teléfono o navegador, cada alerta nueva te llega también allí (Web Push; no guardamos más que la dirección que da tu navegador para recibirlos).",
-            "Las empresas que sigues, los indicadores del gráfico, los lienzos y las búsquedas guardadas: en tu cuenta, iguales en todos tus dispositivos. La primera vez que un dispositivo se sincroniza, lo que ya tenía guardado se suma a lo de tu cuenta, sin perder nada. Sin conexión se guardan en el navegador y se suben después.",
+            "Las empresas que sigues, los indicadores del gráfico y las búsquedas guardadas: en tu cuenta, iguales en todos tus dispositivos. La primera vez que un dispositivo se sincroniza, lo que ya tenía guardado se suma a lo de tu cuenta, sin perder nada. Sin conexión se guardan en el navegador y se suben después.",
             "En cada navegador: acciones vistas recientemente y pares elegidos en Comparables.",
           ],
         },
@@ -238,12 +238,12 @@ const es: MethodologyText = {
     },
     {
       id: "position-size",
-      title: "Calculadora del tamaño de la posición",
+      title: "Cuánto arriesgar (tamaño de la posición)",
       body: [
-        "En Mi análisis de cada acción, en una ventana del Trading Canvas y en /size: cuántas acciones da una regla, con el valor de la posición, el dinero en riesgo y la parte de tu dinero, en tu moneda. Usa las mismas fórmulas que el paso «Cuánto arriesgar» del plan guiado. [lib/sizer.ts]",
+        "En el plan de cada acción (Mi análisis: el paso «Cuánto arriesgar» del plan guiado, y debajo del plan guardado): cuántas acciones dan su entrada y su stop con una regla, con el valor de la posición, el dinero en riesgo, la parte de tu dinero y, si el plan tiene objetivo, lo que ganaría ahí, en tu moneda. [lib/sizer.ts]",
         {
           list: [
-            "Stop: un precio que eliges, o n veces el ATR (14 sesiones) desde la entrada, con n = 2 por defecto. El ATR sale del historial diario de 5 años que comparten Valoración y el plan guiado, y solo se pide al elegir esta regla.",
+            "Stop: el de tu plan, o n veces el ATR (14 sesiones) desde la entrada, con n = 2 por defecto, que puedes llevar al plan. El ATR sale del historial diario de 5 años que comparten Valoración y el plan guiado, y solo se pide al elegir esta regla.",
             "Parte fija: el % de tu dinero que aceptas perder si se alcanza el stop.",
             "Kelly: entero, medio (por defecto) o un cuarto, con la tasa de acierto y el ratio ganancia/pérdida que escribas, o con los de tus operaciones cerradas cuando haya al menos 20. Por encima de un 25 % de tu dinero en riesgo se avisa: Kelly toma esas probabilidades como exactas.",
             "Si las probabilidades no favorecen la idea (Kelly ≤ 0), no dimensiona nada y lo dice. Una posición de más de una cuarta parte de tu dinero se señala como concentrada.",
@@ -256,23 +256,22 @@ const es: MethodologyText = {
       id: "risk",
       title: "Rentabilidad y riesgo",
       body: [
-        "Estas fórmulas sostienen las herramientas de cartera, tamaño de posición y opciones. Son cálculos sobre precios pasados: describen lo que pasó, no predicen lo que pasará.",
+        "Estas fórmulas sostienen las herramientas de cartera y tamaño de posición. Son cálculos sobre precios pasados: describen lo que pasó, no predicen lo que pasará.",
         {
           list: [
             "Rentabilidad de un periodo: precio ÷ precio anterior − 1. Tasa anual compuesta (CAGR): (valor final ÷ valor inicial)^(1 ÷ años) − 1.",
-            "Un año son 252 sesiones para acciones y ETF, y 365 días para criptomonedas, que cotizan todos los días.",
+            "Un año son 252 sesiones de mercado.",
             "Volatilidad anual: desviación típica muestral (n − 1) de las rentabilidades diarias × √252.",
             "Sharpe: (rentabilidad media − tipo sin riesgo del periodo) ÷ su desviación típica × √252. Sortino: lo mismo, pero dividiendo por la desviación de los periodos por debajo del tipo sin riesgo (Sortino y Price, contando todos los periodos).",
             "Caída máxima: la mayor caída desde un máximo anterior, y cuánto duró desde ese máximo hasta recuperarlo (o hasta hoy, si no se ha recuperado).",
             "Beta: covarianza con el índice ÷ varianza del índice, en los mismos periodos. Correlación de Pearson, de −1 a 1.",
             "Valor en riesgo (VaR) al 95 %: la pérdida que no se superó en el 95 % de los periodos. Histórico: el percentil 5 de las rentabilidades, interpolado como PERCENTILE.INC de Excel; necesita al menos 20 observaciones. Paramétrico: supone una distribución normal con la media y la desviación de la muestra. El VaR condicional (CVaR) es la pérdida media más allá del VaR.",
-            "Opciones: Black-Scholes-Merton para opciones europeas, con rentabilidad por dividendo continua. Theta se da por año y por día natural (÷ 365); vega y rho, por punto porcentual (÷ 100).",
             "Tamaño de posición: fracción fija (cuenta × % en riesgo ÷ distancia de la entrada al stop, redondeado hacia abajo y nunca más de lo que la cuenta puede pagar); stop por ATR (entrada ∓ n × el rango verdadero medio de las últimas 14 sesiones); criterio de Kelly, f* = p − (1 − p) ÷ b.",
             "Indicadores: media simple; media exponencial (α = 2 ÷ (n + 1), empezando por la media simple); RSI con el suavizado de Wilder.",
             "Tu cartera frente a SPY y QQQ (el resumen de la página de inicio): tu resultado desde la primera operación es lo que tienes hoy, más lo que te dieron tus ventas, menos lo que costaron tus compras, con comisiones. Para compararlo se pone el mismo dinero en el fondo (el método de Long y Nickels): cada compra compra el fondo con los mismos dólares al cierre de ese día y cada venta vende los mismos dólares; si una venta saca más de lo que el fondo tenía entonces, o una operación es anterior a los 5 años de precios guardados, se dice y no se compara. Solo precios: los dividendos no se cuentan en ningún lado. El reparto por industria usa el código SIC de cada empresa en la SEC.",
           ],
         },
-        "Cuando un cálculo no tiene sentido (pocos datos, una serie que no se mueve, una entrada imposible) se dice por qué y no se muestra ningún número. Cada fórmula se comprueba contra valores publicados (por ejemplo, los ejemplos de Hull para Black-Scholes) o calculados aparte con la biblioteca estándar de Python.",
+        "Cuando un cálculo no tiene sentido (pocos datos, una serie que no se mueve, una entrada imposible) se dice por qué y no se muestra ningún número. Cada fórmula se comprueba contra valores publicados (por ejemplo, el ejemplo de Kelly de Thorp) o calculados aparte con la biblioteca estándar de Python.",
       ],
     },
     {
@@ -288,29 +287,10 @@ const es: MethodologyText = {
             "Parte del riesgo de cada posición: peso × su covarianza con la cartera ÷ la varianza de la cartera (la asignación de Euler; suman 100 %, y una posición que cubre a las demás puede ser negativa).",
             "Correlación: Pearson entre las rentabilidades diarias de cada par, en los mismos días.",
             "El abanico de un año: 5.000 caminos de 252 días, cada día sacado al azar de los días del periodo (bootstrap con reposición), con una semilla fija para que los mismos datos den lo mismo. Se muestran los percentiles 5, 50 y 95 cada mes y la parte de caminos que terminan perdiendo algo o más de un 10, 20 o 30 %. Conserva la forma de los días reales (colas, asimetría) pero no su orden: no es una previsión.",
-            "Tu historial frente a SPY y QQQ: rentabilidad ponderada por tiempo desde el inicio del periodo (o tu primera operación, si es posterior). Cada día de mercado crece (valor al cierre + dinero de las ventas) ÷ (valor del día anterior + dinero de las compras), con comisiones, y los días se encadenan; lo que ya tenías al empezar el periodo cuenta como dinero puesto ese día. Una operación en un día sin mercado cuenta el siguiente. SPY y QQQ: su precio en los mismos días. Solo precios, sin dividendos.",
+            "Tu resultado frente a SPY y QQQ no se repite aquí: está en el resumen de la cartera de la página de inicio (ver arriba).",
           ],
         },
         "Las fórmulas se comprueban con una cartera de referencia calculada aparte en Python (la varianza de la matriz igual a la de la serie, las partes del riesgo, el VaR a 10 días, la caída máxima y la rentabilidad ponderada por tiempo con compras, ventas y un split), y el bootstrap con un caso de solución exacta (±1 % al día: una binomial). Coste en FMP: ninguno con las series ya guardadas; como mucho 4 primeras cargas por consulta para una empresa nunca guardada.",
-      ],
-    },
-    {
-      id: "options",
-      title: "Laboratorio de opciones",
-      body: [
-        "En /options: una posición de calls, puts y acciones, valorada con los datos que ves en la página. No tenemos cotizaciones de opciones (ni cadenas ni volatilidad implícita), así que las primas son las tuyas o las del modelo. [lib/quant/strategy.ts, lib/optionsLab.ts]",
-        {
-          list: [
-            "Modelo: Black–Scholes–Merton con rendimiento por dividendo continuo q, para opciones europeas (sin ejercicio anticipado; las de acciones de EE. UU. son americanas). Una sola volatilidad para todos los strikes (sin sonrisa) y un solo vencimiento.",
-            "Precio de la acción: el último de la empresa (`?s=`), o el que escribas. Volatilidad de partida: la desviación típica de las rentabilidades logarítmicas diarias del último año (252 días), anualizada con √252: lo que se movió, no lo que espera el mercado.",
-            "Tasa: el rendimiento del Tesoro de EE. UU. al plazo del vencimiento, interpolado en línea recta entre los dos plazos más cercanos (1, 2, 3 y 6 meses, 1, 2, 3, 5, 7, 10, 20 y 30 años) y pasado de rendimiento semestral a tasa continua: r = 2 ln(1 + y/2).",
-            "Primas del modelo: el precio de Black–Scholes de hoy, redondeado a centavos. Las acciones entran a su precio. Un contrato son 100 acciones.",
-            "Ganancia o pérdida = Σ signo × acciones × (valor − prima): al vencimiento el valor es lo que la opción esté dentro del dinero; antes, el de Black–Scholes con los días que falten.",
-            "Puntos sin ganar ni perder, lo más que puede ganar y lo más que puede perder: el pago al vencimiento es recto entre strikes, así que se miran el precio 0, cada strike y la pendiente por encima del strike más alto (si sube, la ganancia no tiene límite; si baja, la pérdida).",
-            "Griegas de la posición: las de cada opción por sus acciones y su signo: delta en acciones, gamma por $1, theta por día natural (÷ 365), vega y rho por punto porcentual (÷ 100). Las acciones solo tienen delta.",
-          ],
-        },
-        "Comprobado con los ejemplos de Hull (spread alcista, spread bajista, mariposa, straddle), la paridad put–call y diferencias finitas de cada griega.",
       ],
     },
     {
@@ -350,22 +330,6 @@ const es: MethodologyText = {
       ],
     },
     {
-      id: "crypto",
-      title: "Criptomonedas (BTC y ETH)",
-      body: [
-        "Bitcoin y Ether se abren en la página de una acción, como /stock/BTCUSD y /stock/ETHUSD: su precio (FMP, con su hora), nuestro gráfico con los precios diarios guardados (el de TradingView a un clic), las cifras de abajo y tu análisis y operaciones. No hay pestañas de empresa: una moneda no tiene estados financieros, informes a la SEC, fechas de resultados ni múltiplos. [lib/crypto.ts]",
-        {
-          list: [
-            "Días: una moneda cotiza todos los días, también los fines de semana. Su día termina a medianoche UTC y la barra se guarda desde una hora después; los fines de semana son días como los demás.",
-            "Último año: el último cierre ÷ el cierre de 365 días antes (o el anterior más cercano) − 1. Volatilidad: la desviación típica muestral de las rentabilidades diarias del último año × √365. Peor caída: desde un máximo, en todos los días guardados (hasta 5 años). Peor día: la peor rentabilidad diaria del último año.",
-            "Riesgo de la cartera: si todas las posiciones son monedas, un año son 365 rentabilidades diarias y el año que viene, 12 meses de 30 días; la beta frente a SPY se mide en los días de mercado (el fin de semana de una moneda cuenta en su movimiento de viernes a lunes). Con acciones, se usan los días que todas tienen (días de mercado): el movimiento del fin de semana de una moneda cuenta en el del lunes, y el año son 252.",
-            "El buscador encuentra las monedas por nombre o código sin llamadas. BTC solo es el ticker de un fondo cotizado, así que las monedas van por su par con el dólar. El backtester no las mezcla con acciones: sus reglas usan los días de mercado.",
-          ],
-        },
-        "Coste en FMP: según su documentación, el plan gratuito incluye la cotización y 5 años de precios diarios de BTCUSD y ETHUSD (lo consultamos en su documentación, no gastando llamadas). Una cotización es 1 llamada por moneda y periodo de caché; la primera carga de su historia, 1; después, como mucho 1 al día. Sin perfil ni fechas de resultados. La cotización conjunta de criptomonedas no está en el plan gratuito.",
-      ],
-    },
-    {
       id: "limits",
       title: "Límites",
       body: [
@@ -390,7 +354,7 @@ const en: MethodologyText = {
           list: [
             "SEC EDGAR (public domain): XBRL-tagged financial statements from every 10-K and 10-Q, the list of filings, insiders' Form 4s, 10-K documents and “frames” (one figure for every company at once).",
             "Financial Modeling Prep (FMP, licensed): quotes, price history, market value, profile, analyst consensus, earnings dates, the 10-year Treasury and the equity risk premium. The free plan allows 250 calls a day.",
-            "TradingView: the interactive chart and news headlines, served by TradingView directly inside the page.",
+            "TradingView: the interactive chart, served by TradingView directly inside the page.",
           ],
         },
         "Sections that use FMP sit behind the beta access; SEC ones are public.",
@@ -400,7 +364,7 @@ const en: MethodologyText = {
       id: "glance",
       title: "What the data says",
       body: [
-        "Five sentences the guided plan in “My research” offers as points for or against, each measured the same way as everywhere else in the app, never with fixed rules like “a low P/E is good”:",
+        "Five sentences that sum up the company in “At a glance”, at the top of the overview, and that the guided plan in “My research” offers as points for or against, each measured the same way as everywhere else in the app, never with fixed rules like “a low P/E is good”:",
         {
           list: [
             "Quality: the Buffett tests (high, mixed or low; see below).",
@@ -590,7 +554,7 @@ const en: MethodologyText = {
           list: [
             "Research (thesis, points for and against, fair value, notes): saved in the database, tied to your beta invite. Every fair-value change is logged with the price at that moment.",
             "Live theses: an open thesis with a stop, target, fair value, review date or conditions of your own is checked when you open the app, three times while the market is open and once after the close, on weekdays (price from Financial Modeling Prep with its time; \"What the data says\", reports and results dates from the SEC). The stop and target follow what you expect (a rise or a fall); the fair value alerts when the price crosses it from the side it was on when you saved it (set below the price, it alerts if the price falls to it). An alert fires once while its condition holds, doesn't repeat within 24 hours and clears when the condition no longer holds. When some data is unavailable we say so, and we neither clear nor invent alerts. Closing a thesis records its outcome, what you learned and the price at that moment. If you turn alerts on for a phone or browser, each new alert also reaches you there (Web Push; we keep only the address your browser gives us to receive them).",
-            "The companies you follow, chart indicators, canvases and saved screens: in your account, the same on all your devices. The first time a device syncs, what it already had is added to your account, so nothing is lost. Offline, they are kept in the browser and saved later.",
+            "The companies you follow, chart indicators and saved screens: in your account, the same on all your devices. The first time a device syncs, what it already had is added to your account, so nothing is lost. Offline, they are kept in the browser and saved later.",
             "Kept in each browser: recently viewed stocks and chosen comps peers.",
           ],
         },
@@ -598,12 +562,12 @@ const en: MethodologyText = {
     },
     {
       id: "position-size",
-      title: "Position size calculator",
+      title: "How much to risk (position size)",
       body: [
-        "In each stock's My research, in a Trading Canvas window and at /size: how many shares a rule gives, with the position value, the money at risk and the share of your money, in your currency. It uses the same formulas as the guided plan's \"How much to risk\" step. [lib/sizer.ts]",
+        "In each stock's plan (My research: the guided plan's \"How much to risk\" step, and below the saved plan): how many shares its entry and stop give under a rule, with the position value, the money at risk, the share of your money and, when the plan has a target, what it would gain there, in your currency. [lib/sizer.ts]",
         {
           list: [
-            "Stop: a price you choose, or n times the ATR (14 sessions) from the entry, n = 2 by default. The ATR comes from the 5-year daily history shared with Valuation and the guided plan, and is asked for only when you pick that rule.",
+            "Stop: your plan's, or n times the ATR (14 sessions) from the entry, n = 2 by default, which you can put into the plan. The ATR comes from the 5-year daily history shared with Valuation and the guided plan, and is asked for only when you pick that rule.",
             "Fixed share: the % of your money you accept to lose if the stop is reached.",
             "Kelly: full, half (the default) or a quarter, from a win rate and payoff ratio you type, or from your closed trades once there are at least 20. Above 25% of your money at risk it warns: Kelly takes those odds as exact.",
             "When the odds don't favour the idea (Kelly ≤ 0), it sizes nothing and says so. A position worth more than a quarter of your money is flagged as concentrated.",
@@ -616,23 +580,22 @@ const en: MethodologyText = {
       id: "risk",
       title: "Return and risk",
       body: [
-        "These formulas sit under the portfolio, position-sizing and options tools. They're calculations on past prices: they describe what happened, not what will.",
+        "These formulas sit under the portfolio and position-sizing tools. They're calculations on past prices: they describe what happened, not what will.",
         {
           list: [
             "A period's return: price ÷ previous price − 1. Compound annual growth (CAGR): (end value ÷ start value)^(1 ÷ years) − 1.",
-            "A year is 252 sessions for stocks and ETFs, and 365 days for crypto, which trades every day.",
+            "A year is 252 market sessions.",
             "Annual volatility: the sample standard deviation (n − 1) of daily returns × √252.",
             "Sharpe: (mean return − the period's risk-free rate) ÷ its standard deviation × √252. Sortino: the same, divided by the deviation of the periods below the risk-free rate instead (Sortino and Price, counting every period).",
             "Maximum drawdown: the largest fall from an earlier peak, and how long it lasted from that peak until it was regained (or until today, if it hasn't been).",
             "Beta: covariance with the index ÷ the index's variance, over the same periods. Pearson correlation, from −1 to 1.",
             "Value at risk (VaR) at 95 %: the loss not exceeded in 95 % of the periods. Historical: the 5th percentile of the returns, interpolated like Excel's PERCENTILE.INC; it needs at least 20 observations. Parametric: assumes a normal distribution with the sample's mean and deviation. Conditional VaR (CVaR) is the average loss beyond the VaR.",
-            "Options: Black–Scholes–Merton for European options, with a continuous dividend yield. Theta is given per year and per calendar day (÷ 365); vega and rho per percentage point (÷ 100).",
             "Position size: fixed fraction (account × % at risk ÷ the distance from entry to stop, rounded down and never more than the account can pay for); ATR stop (entry ∓ n × the average true range of the last 14 sessions); Kelly criterion, f* = p − (1 − p) ÷ b.",
             "Indicators: simple moving average; exponential moving average (α = 2 ÷ (n + 1), starting from the simple average); RSI with Wilder's smoothing.",
             "Your portfolio against SPY and QQQ (the summary on the home page): your result since the first trade is what you hold today, plus what your sales brought in, less what your buys cost, fees included. To compare it, the same money goes into the fund (Long and Nickels' method): each buy buys the fund with the same dollars at that day's close and each sale sells the same dollars of it; when a sale takes out more than the fund held then, or a trade is older than the 5 years of stored prices, we say so and don't compare. Prices only: dividends aren't counted on either side. The industry split uses each company's SIC code at the SEC.",
           ],
         },
-        "When a calculation has no meaning (too little data, a series that doesn't move, an impossible input), we say why and show no number. Every formula is checked against published values (Hull's Black–Scholes examples, for instance) or values computed separately with Python's standard library.",
+        "When a calculation has no meaning (too little data, a series that doesn't move, an impossible input), we say why and show no number. Every formula is checked against published values (Thorp's Kelly example, for instance) or values computed separately with Python's standard library.",
       ],
     },
     {
@@ -648,29 +611,10 @@ const en: MethodologyText = {
             "Each holding's share of risk: weight × its covariance with the portfolio ÷ the portfolio's variance (Euler's allocation; they add up to 100%, and a holding that hedges the rest can be negative).",
             "Correlation: Pearson, between each pair's daily returns on the same days.",
             "The year's range: 5,000 paths of 252 days, each day drawn at random from the window's days (a bootstrap with replacement), with a fixed seed so the same data gives the same answer. It shows the 5th, 50th and 95th percentiles each month and the share of paths that end with any loss, or one over 10, 20 or 30%. It keeps the shape of real days (tails, skew) but not their order: it isn't a forecast.",
-            "Your record against SPY and QQQ: the time-weighted return from the window's start (or your first trade, if later). Each market day grows by (value at the close + money from sales) ÷ (the day before's value + money for buys), fees included, and the days are chained; what you already held when the window starts counts as money put in that day. A trade on a day the market was shut counts on the next one. SPY and QQQ: their price over the same days. Prices only, without dividends.",
+            "Your result against SPY and QQQ isn't repeated here: it's in the portfolio summary on the home page (see above).",
           ],
         },
         "The formulas are checked against a reference portfolio computed separately in Python (the matrix's variance equal to the series', the shares of risk, the 10-day VaR, the worst fall and the time-weighted return with buys, sales and a split), and the bootstrap against a case with an exact answer (±1% a day: a binomial). FMP cost: none once the series are stored; at most 4 first fills per request for a company never stored.",
-      ],
-    },
-    {
-      id: "options",
-      title: "Options lab",
-      body: [
-        "On /options: a position of calls, puts and stock, valued from the inputs on the page. We have no option quotes (no chains, no implied volatility), so premiums are yours or the model's. [lib/quant/strategy.ts, lib/optionsLab.ts]",
-        {
-          list: [
-            "Model: Black–Scholes–Merton with a continuous dividend yield q, for European options (no early exercise; US stock options are American). One volatility for every strike (no smile) and one expiry.",
-            "Stock price: the company's last (`?s=`), or the one you type. Starting volatility: the standard deviation of the past year's daily log returns (252 days), annualized by √252: how much it moved, not what the market expects.",
-            "Rate: the US Treasury yield at the expiry's maturity, on a straight line between the two nearest (1, 2, 3 and 6 months, 1, 2, 3, 5, 7, 10, 20 and 30 years), turned from a twice-a-year yield into a continuous rate: r = 2 ln(1 + y/2).",
-            "Model premiums: today's Black–Scholes price, rounded to cents. Stock enters at its price. A contract is 100 shares.",
-            "Profit or loss = Σ sign × shares × (value − premium): at expiry an option is worth what it's in the money; before then, Black–Scholes with the days left.",
-            "Breakevens, the most it can make and the most it can lose: the payoff at expiry is straight between strikes, so we look at a price of 0, each strike and the slope above the highest strike (rising: no limit to the gain; falling: no limit to the loss).",
-            "The position's Greeks: each option's, times its shares and sign: delta in shares, gamma per $1, theta per calendar day (÷ 365), vega and rho per percentage point (÷ 100). Stock has delta only.",
-          ],
-        },
-        "Checked against Hull's examples (bull spread, bear spread, butterfly, straddle), put–call parity and finite differences of every Greek.",
       ],
     },
     {
@@ -707,22 +651,6 @@ const en: MethodologyText = {
             "Loading: a daily job reads the SEC's data set in pieces (its directory, the two small tables and the holdings table inflated as it streams) and keeps only the companies someone follows, holds or researches, one quarter a run. If a data set can't be read, that quarter is marked as missing and the page says so rather than showing the one before as the latest. It spends no FMP calls.",
           ],
         },
-      ],
-    },
-    {
-      id: "crypto",
-      title: "Crypto (BTC and ETH)",
-      body: [
-        "Bitcoin and Ether open on the stock page, as /stock/BTCUSD and /stock/ETHUSD: their price (FMP, with its time), our chart on the stored daily prices (TradingView's one click away), the figures below and your research and trades. There are no company tabs: a coin has no financial statements, SEC filings, results dates or multiples. [lib/crypto.ts]",
-        {
-          list: [
-            "Days: a coin trades every day, weekends too. Its day ends at midnight UTC and the bar is stored from an hour later; weekends are days like any other.",
-            "Past year: the last close ÷ the close 365 days earlier (or the nearest before it) − 1. Volatility: the sample standard deviation of the last year's daily returns × √365. Worst fall: from a peak, over every stored day (up to 5 years). Worst day: the worst daily return of the last year.",
-            "Portfolio risk: when every holding is a coin, a year is 365 daily returns and the year ahead 12 months of 30 days; beta against SPY is measured on market days (a coin's weekend counts in its Friday-to-Monday move). With stocks, the days used are those every holding has (market days): a coin's weekend move counts in Monday's, and the year is 252.",
-            "The search finds coins by name or code without a call. BTC alone is an exchange-traded fund's ticker, so coins go by their pair with the dollar. The backtester doesn't mix them with stocks: its rules run on market days.",
-          ],
-        },
-        "FMP cost: by its documentation, the free plan includes the quote and 5 years of daily prices for BTCUSD and ETHUSD (checked in the documentation, not by spending calls). A quote is 1 call per coin per cache period; the first fill of its history, 1; then at most 1 a day. No profile or results dates. The batch crypto quote isn't on the free plan.",
       ],
     },
     {

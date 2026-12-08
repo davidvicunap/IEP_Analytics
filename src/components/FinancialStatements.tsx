@@ -20,7 +20,6 @@ type Lang = "es" | "en";
 type Kind = "actual" | "ttm";
 type Range = "5" | "10" | "all";
 const RANGES: Range[] = ["5", "10", "all"];
-const STATEMENTS: StatementKey[] = ["income", "balance", "cashflow"];
 const MODES: Mode[] = ["values", "common", "growth"];
 
 interface DisplayColumn {
@@ -63,13 +62,10 @@ const columnOf = (lines: Partial<Record<LineKey, Cell[]>>, i: number): Column =>
  * One SEC statement as a printed annual report reads: one unit for the table, subtotals in
  * bold, negatives in parentheses, the latest year on the right next to its 5-year growth and
  * trend. Three readings: values, share of revenue (or assets), change on the year before.
- * On the stock page the statement is chosen by the tab's sub-navigation; in a canvas window
- * (no `statement`) it has its own switch.
+ * The statement is chosen by the stock page tab's sub-navigation.
  */
-export default function FinancialStatements({ symbol, statement: fixed }: { symbol: string; statement?: StatementKey }) {
+export default function FinancialStatements({ symbol, statement }: { symbol: string; statement: StatementKey }) {
   const { t, lang } = useI18n();
-  const [own, setOwn] = useState<StatementKey>("income");
-  const statement = fixed ?? own;
   const [period, setPeriod] = useState<"annual" | "quarterly">("annual");
   const [range, setRange] = useState<Range>("10");
   const [mode, setMode] = useState<Mode>("values");
@@ -130,9 +126,6 @@ export default function FinancialStatements({ symbol, statement: fixed }: { symb
 
   return (
     <div className="space-y-3">
-      {!fixed && (
-        <Segmented label={t.fin.statementLabel} value={own} onChange={setOwn} options={STATEMENTS.map((s) => ({ value: s, label: t.fin.statements[s] }))} />
-      )}
       <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
         <Segmented
           label={t.fin.periodLabel}

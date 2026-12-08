@@ -1,10 +1,11 @@
 "use client";
 
-// The position-size calculator (My research, a canvas window and /size): shares for an account,
-// an entry, a stop (a price, or n ATRs from the entry) and a risk rule (a fixed share, or a
-// fraction of Kelly from odds you type or from your own closed trades). The maths is lib/sizer.ts
-// over quant/sizing.ts, the same the guided plan uses. The price history (for the ATR) and your
-// trades are asked for only once a rule needs them. Text: `size` in the deep dictionary.
+// How much to risk: the plan's own sizing (the guided plan's third step, and the saved plan in My
+// research). Shares for your money from the plan's entry and stop (or a stop n ATRs from the entry,
+// which it can put into the plan) and a risk rule (a fixed share, or a fraction of Kelly from odds
+// you type or from your own closed trades). The levels are the plan's: it keeps none of its own.
+// The maths is lib/sizer.ts over quant/sizing.ts. The price history (for the ATR) and your trades
+// are asked for only once a rule needs them. Text: `size` in the deep dictionary.
 import { useEffect, useId, useMemo, useState } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtAsOf, fmtDate, fmtNum, fmtPrice } from "@/lib/format";
@@ -20,7 +21,7 @@ import { book } from "@/lib/trades";
 import { useTrades } from "@/lib/tradesClient";
 import type { PriceHistory } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
-import { IssueNote, Panel, Segmented, Skeleton, SourceNote } from "./ui";
+import { IssueNote, Panel, Segmented, Skeleton, SourceNote, buttonClass } from "./ui";
 import { Stat, StatList } from "./ui/stat";
 import { NumberField } from "./valuation/fields";
 import MoneySettings from "./research/MoneySettings";
@@ -34,25 +35,29 @@ const cents = (v: number) => Math.round(v * 100) / 100;
 /** What the ATR rule knows so far: the price history is asked for only when the rule is picked. */
 type AtrState = { status: "none" } | { status: "loading" } | { status: "error"; node: React.ReactNode } | { status: "ok"; atr: number | null; date: string | null; fetchedAt: string };
 
+/** The plan's levels the size is worked out from. */
+export interface PlanLevels {
+  direction: Direction;
+  entry: number | null;
+  stop: number | null;
+  target: number | null;
+}
+
 export default function SizeCalculator({
   symbol,
-  price,
-  initial,
-  bare = false,
+  plan,
+  onStop,
+  boxed = false,
 }: {
-  symbol: string | null;
-  price: number | null;
-  /** The notebook's levels, when there are any: the calculator starts from them. */
-  initial?: { entry: number | null; stop: number | null; direction: Direction };
-  /** Without its own box and title (the /size page has its own heading). */
-  bare?: boolean;
+  symbol: string;
+  plan: PlanLevels;
+  onStop: (stop: number) => void;
+  /** In its own box with a title (the saved plan); the guided plan's step has its own. */
+  boxed?: boolean;
 }) {
   const { t } = useI18n();
   const S = t.size;
-  const [direction, setDirection] = useState<Direction>(initial?.direction ?? "up");
-  const [entry, setEntry] = useState<number | null>(initial?.entry ?? (price ? cents(price) : null));
   const [stopKind, setStopKind] = useState<StopKind>("price");
-  const [stopPrice, setStopPrice] = useState<number | null>(initial?.stop ?? null);
   const [multiple, setMultiple] = useState<number | null>(DEFAULT_ATR_MULTIPLE);
   const risk = useRisk();
   const [riskKind, setRiskKind] = useState<RiskKind>("fixed");
@@ -63,67 +68,68 @@ export default function SizeCalculator({
   const [fraction, setFraction] = useState<KellyMultiple>(DEFAULT_KELLY);
   const issuesId = useId();
 
-  // Opened from the palette (…?tab=research#size): bring the calculator into view once it's here.
+  // Opened from the palette (…?tab=research#size): bring the sizing into view once it's here.
   useEffect(() => {
-    if (!bare && window.location.hash === "#size") document.getElementById("size")?.scrollIntoView({ block: "start" });
-  }, [bare]);
+    if (window.location.hash === "#size") document.getElementById("size")?.scrollIntoView({ block: "start" });
+  }, []);
 
-  const form = { direction, entry, stopKind, stopPrice, multiple, riskKind, pct, oddsKind, winRate, payoff, fraction };
-  const inputs = (
-    <Inputs
-      symbol={symbol}
-      price={price}
-      form={form}
-      issuesId={issuesId}
-      set={{ setDirection, setEntry, setStopKind, setStopPrice, setMultiple, setRiskKind, setPct, setOddsKind, setWinRate, setPayoff, setFraction }}
-    />
-  );
-  // Side by side only when the calculator itself is wide (a canvas window can be narrow on a wide screen).
+  // A fixed share you settle on is remembered with your money, up to the 10 % the settings keep
+  // (the trades panel suggests sizes with it).
+  const choosePct = (v: number | null) => {
+    setPct(v);
+    if (v !== null && v > 0 && v <= 0.1) riskStore.write({ ...risk, pct: v });
+  };
+  const form: Form = { ...plan, stopPrice: plan.stop, stopKind, multiple, riskKind, pct, oddsKind, winRate, payoff, fraction };
+  const useStop = (stop: number) => {
+    onStop(stop);
+    setStopKind("price");
+  };
   const body = (
-    <div className="@container">
-      <div className="grid gap-x-10 gap-y-8 @3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        {inputs}
-        <div className="@3xl:sticky @3xl:top-24 @3xl:self-start">
-          <h3 className="control-label mb-2">{S.resultLabel}</h3>
-          <div aria-live="polite">
-            <WithAtr symbol={symbol} on={stopKind === "atr"}>
-              {(atr) => (
-                <WithOdds on={riskKind === "kelly" && oddsKind === "trades"}>{(odds) => <Result form={form} atr={atr} odds={odds} issuesId={issuesId} />}</WithOdds>
-              )}
-            </WithAtr>
+    <div>
+      <div className="@container">
+        <div className="grid gap-x-10 gap-y-8 @3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          <Inputs
+            symbol={symbol}
+            form={form}
+            issuesId={issuesId}
+            onStop={useStop}
+            set={{ setStopKind, setMultiple, setRiskKind, setPct: choosePct, setOddsKind, setWinRate, setPayoff, setFraction }}
+          />
+          <div className="@3xl:sticky @3xl:top-24 @3xl:self-start">
+            <h3 className="control-label mb-2">{S.resultLabel}</h3>
+            <div aria-live="polite">
+              <WithAtr symbol={symbol} on={stopKind === "atr"}>
+                {(atr) => (
+                  <WithOdds on={riskKind === "kelly" && oddsKind === "trades"}>{(odds) => <Result form={form} atr={atr} odds={odds} issuesId={issuesId} />}</WithOdds>
+                )}
+              </WithAtr>
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">{S.note}</p>
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">{S.note}</p>
         </div>
       </div>
+      <SourceNote
+        className="mt-6"
+        source={S.source}
+        how={S.method.map((m) => (
+          <p key={m.slice(0, 24)}>{m}</p>
+        ))}
+      />
     </div>
   );
-  const note = (
-    <SourceNote
-      className="mt-6"
-      source={price !== null && symbol ? `${S.source} ${fill(S.sourcePrice, { s: symbol })}` : S.source}
-      how={S.method.map((m) => (
-        <p key={m.slice(0, 24)}>{m}</p>
-      ))}
-    />
-  );
-  if (bare)
-    return (
-      <section aria-label={S.title}>
-        {body}
-        {note}
-      </section>
-    );
-  return (
-    <Panel title={S.title} description={S.intro} id="size">
+  return boxed ? (
+    <Panel title={t.plan.sizeTitle} description={S.intro} id="size">
       {body}
-      {note}
     </Panel>
+  ) : (
+    body
   );
 }
 
 type Form = {
   direction: Direction;
   entry: number | null;
+  target: number | null;
   stopKind: StopKind;
   stopPrice: number | null;
   multiple: number | null;
@@ -135,10 +141,7 @@ type Form = {
   fraction: KellyMultiple;
 };
 type Setters = {
-  setDirection: (v: Direction) => void;
-  setEntry: (v: number | null) => void;
   setStopKind: (v: StopKind) => void;
-  setStopPrice: (v: number | null) => void;
   setMultiple: (v: number | null) => void;
   setRiskKind: (v: RiskKind) => void;
   setPct: (v: number | null) => void;
@@ -148,7 +151,7 @@ type Setters = {
   setFraction: (v: KellyMultiple) => void;
 };
 
-function Inputs({ symbol, price, form: f, set, issuesId }: { symbol: string | null; price: number | null; form: Form; set: Setters; issuesId: string }) {
+function Inputs({ symbol, form: f, set, issuesId, onStop }: { symbol: string; form: Form; set: Setters; issuesId: string; onStop: (stop: number) => void }) {
   const { t, lang } = useI18n();
   const S = t.size;
   const P = t.plan;
@@ -158,8 +161,6 @@ function Inputs({ symbol, price, form: f, set, issuesId }: { symbol: string | nu
   const pctText = (v: number) => `${fmtNum(v * 100, lang, 1)}%`;
   // Ranges the engine refuses, marked on their field as soon as they're typed (empty fields aren't errors).
   const bad = {
-    entry: f.entry !== null && !(f.entry > 0),
-    stop: f.stopPrice !== null && f.entry !== null && f.entry > 0 && (!(f.stopPrice > 0) || (f.direction === "up" ? f.stopPrice >= f.entry : f.stopPrice <= f.entry)),
     multiple: f.multiple !== null && !(f.multiple > 0 && f.multiple <= 10),
     pct: f.pct !== null && !(f.pct > 0 && f.pct <= 1),
     winRate: f.winRate !== null && !(f.winRate > 0 && f.winRate < 1),
@@ -187,32 +188,17 @@ function Inputs({ symbol, price, form: f, set, issuesId }: { symbol: string | nu
         <p className="mt-1.5 text-xs text-muted-foreground">{P.accountHint}</p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
-        <div>
-          <p className="control-label mb-1.5">{t.thesis.direction}</p>
-          <Segmented label={t.thesis.direction} value={f.direction} onChange={set.setDirection} options={(["up", "down"] as const).map((d) => ({ value: d, label: t.thesis.directions[d] }))} />
-        </div>
-        <div>
-          <NumberField label={S.entry} value={f.entry} onChange={set.setEntry} suffix="$" invalid={bad.entry} describedBy={issuesId} className="w-36" />
-        </div>
-      </div>
-      {price !== null && f.entry !== cents(price) && (
-        <button type="button" onClick={() => set.setEntry(cents(price))} className="link -mt-4 inline-flex min-h-11 items-center text-xs sm:min-h-0 sm:py-1">
-          {fill(S.usePrice, { p: fmtPrice(price, lang) })}
-        </button>
-      )}
+      <FromPlan form={f} />
 
       <div>
         <p className="control-label mb-1.5">{S.stop}</p>
         <Segmented label={S.stopRule} value={f.stopKind} onChange={set.setStopKind} options={(["price", "atr"] as const).map((k) => ({ value: k, label: S.stopKinds[k] }))} />
-        <div className="mt-3">
-          {f.stopKind === "price" ? (
-            <NumberField label={S.stopPrice} value={f.stopPrice} onChange={set.setStopPrice} suffix="$" invalid={bad.stop} describedBy={issuesId} className="w-36" />
-          ) : (
+        <div className={f.stopKind === "atr" ? "mt-3" : undefined}>
+          {f.stopKind === "atr" && (
             <>
               <NumberField label={S.atrMultiple} value={f.multiple} onChange={set.setMultiple} digits={1} invalid={bad.multiple} describedBy={issuesId} className="w-36" />
               <WithAtr symbol={symbol} on>
-                {(a) => <AtrLine atr={a} form={f} />}
+                {(a) => <AtrLine atr={a} form={f} onStop={onStop} />}
               </WithAtr>
             </>
           )}
@@ -293,10 +279,23 @@ function OddsLine({ odds, kellyText, kellyOf }: { odds: TradeOddsOutcome; kellyT
   );
 }
 
-function AtrLine({ atr, form: f }: { atr: AtrState; form: Form }) {
+/** The plan's levels this size is worked out from: changed in the plan itself. */
+function FromPlan({ form: f }: { form: Form }) {
   const { t, lang } = useI18n();
   const S = t.size;
-  if (atr.status === "none") return <p className="mt-2 max-w-[60ch] text-xs text-muted-foreground">{S.atrNeedsCompany}</p>;
+  const money = (v: number | null) => (v === null ? S.notSet : fmtPrice(v, lang));
+  return (
+    <p className="num max-w-[68ch] text-sm" data-testid="size-from-plan">
+      <span className="text-muted-foreground">{S.fromPlan} </span>
+      {fill(f.target === null ? S.planLevels : S.planLevelsTarget, { d: t.thesis.directions[f.direction], e: money(f.entry), s: money(f.stopPrice), t: money(f.target) })}
+    </p>
+  );
+}
+
+function AtrLine({ atr, form: f, onStop }: { atr: AtrState; form: Form; onStop: (stop: number) => void }) {
+  const { t, lang } = useI18n();
+  const S = t.size;
+  if (atr.status === "none") return null;
   if (atr.status === "loading") return <p className="mt-2 text-xs text-muted-foreground">{S.atrLoading}</p>;
   if (atr.status === "error") return <div className="mt-2">{atr.node}</div>;
   if (atr.atr === null || !atr.date) return <p className="mt-2 text-xs text-muted-foreground">{S.atrMissing}</p>;
@@ -305,16 +304,22 @@ function AtrLine({ atr, form: f }: { atr: AtrState; form: Form }) {
   const x = n * atr.atr;
   const stop = cents(f.direction === "up" ? f.entry - x : f.entry + x);
   return (
-    <p className="num mt-2 max-w-[60ch] text-xs leading-relaxed text-muted-foreground">
-      {fill(S.atrLine, { a: fmtPrice(atr.atr, lang), d: fmtDate(atr.date, lang), n: fmtNum(n, lang, 1), x: fmtPrice(x, lang), side: S.atrSide[f.direction], s: fmtPrice(stop, lang) })}
-    </p>
+    <div className="mt-2 max-w-[60ch]">
+      <p className="num text-xs leading-relaxed text-muted-foreground">
+        {fill(S.atrLine, { a: fmtPrice(atr.atr, lang), d: fmtDate(atr.date, lang), n: fmtNum(n, lang, 1), x: fmtPrice(x, lang), side: S.atrSide[f.direction], s: fmtPrice(stop, lang) })}
+      </p>
+      {stop > 0 && stop !== f.stopPrice && (
+        <button type="button" onClick={() => onStop(stop)} className={`${buttonClass("secondary", true)} mt-2`}>
+          {fill(S.useStop, { s: fmtPrice(stop, lang) })}
+        </button>
+      )}
+    </div>
   );
 }
 
 /** The ATR from the shared price history, asked for only when `on` (a stock page view spends no call on it otherwise). */
-function WithAtr({ symbol, on, children }: { symbol: string | null; on: boolean; children: (a: AtrState) => React.ReactNode }) {
+function WithAtr({ symbol, on, children }: { symbol: string; on: boolean; children: (a: AtrState) => React.ReactNode }) {
   if (!on) return <>{children({ status: "none" })}</>;
-  if (!symbol) return <>{children({ status: "none" })}</>;
   return <AtrFetch symbol={symbol}>{children}</AtrFetch>;
 }
 
@@ -378,6 +383,7 @@ function Result({ form: f, atr, odds, issuesId }: { form: Form; atr: AtrState; o
     stop: f.stopKind === "price" ? { kind: "price", price: f.stopPrice } : { kind: "atr", atr: atrValue, multiple: f.multiple },
     risk: f.riskKind === "fixed" ? { kind: "fixed", pct: f.pct } : { kind: "kelly", winRate, payoff, multiple: f.fraction },
     fractions: risk.fractions,
+    target: f.target,
   };
   const r = sizePosition(input);
 
@@ -428,6 +434,7 @@ function Result({ form: f, atr, odds, issuesId }: { form: Form; atr: AtrState; o
         {s.shares === 0 && <p className="text-warn">{S.zero}</p>}
         {s.shares > 0 && s.capped && <p>{fill(S.capped, { n: fmtNum(s.shares, lang, risk.fractions && s.shares % 1 ? 3 : 0), w: word(s.shares) })}</p>}
         {v.kellyHigh && <p className="text-warn">{fill(S.kellyHigh, { c: local(input.account! * v.riskFraction) })}</p>}
+        {s.shares > 0 && v.reward && f.target !== null && <p>{fill(t.plan.reward, { t: fmtPrice(f.target, lang), v: local(v.reward.money), r: fmtNum(v.reward.ratio, lang, 1) })}</p>}
         {s.shares > 0 && v.concentrated && <p className="text-warn">{t.plan.concentrated}</p>}
       </div>
     </div>

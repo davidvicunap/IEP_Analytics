@@ -3,7 +3,7 @@ import { MAX_SCREENS, PREF_KEYS, isEmptyPref, isPrefKey, mergePref, normalizePre
 
 describe("account settings", () => {
   it("knows its keys", () => {
-    expect(PREF_KEYS).toEqual(["watchlist", "screens", "risk", "canvases", "chartstudies", "pricechart"]);
+    expect(PREF_KEYS).toEqual(["watchlist", "screens", "risk", "chartstudies", "pricechart"]);
     expect(isPrefKey("watchlist")).toBe(true);
     expect(isPrefKey("theme")).toBe(false);
   });

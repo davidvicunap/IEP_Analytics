@@ -1,6 +1,5 @@
 import {
   Activity,
-  Sigma,
   Calendar,
   Check,
   ChevronDown,
@@ -19,7 +18,6 @@ import {
   Minus,
   Moon,
   NotebookPen,
-  PanelsTopLeft,
   Plus,
   Scan,
   ScanSearch,
@@ -74,10 +72,8 @@ export const ExpandIcon = icon(Scan);
 export const FileTextIcon = icon(FileText);
 export const CalendarIcon = icon(Calendar);
 export const GridIcon = icon(LayoutGrid);
-export const CanvasIcon = icon(PanelsTopLeft);
 export const KeyboardIcon = icon(Keyboard);
 export const RiskIcon = icon(Activity);
-export const OptionsIcon = icon(Sigma);
 export const BacktestIcon = icon(History);
 export const MoreIcon = icon(Ellipsis);
 export const MinusIcon = icon(Minus);

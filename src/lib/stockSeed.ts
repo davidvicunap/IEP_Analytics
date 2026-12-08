@@ -3,7 +3,6 @@
 // useResource (seed.tsx), the line is in the first paint instead of arriving after hydration
 // and pushing the page down. Capped: if the date isn't ready in time, or no source answers,
 // nothing is seeded and the browser asks as it always did.
-import { isCrypto } from "./crypto";
 import { earningsUrl } from "./apiUrls";
 import { getNextEarnings, type EarningsPayload } from "./earningsData";
 import type { ViewResult } from "./resource";
@@ -16,8 +15,6 @@ export async function stockSeeds(
   symbol: string,
   { capMs = STOCK_SEED_CAP_MS, load = getNextEarnings }: { capMs?: number; load?: (symbol: string) => Promise<Result<EarningsPayload>> } = {},
 ): Promise<Record<string, ViewResult<unknown>>> {
-  // A coin has no results dates: no earnings call.
-  if (isCrypto(symbol)) return {};
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), capMs);

@@ -9,10 +9,9 @@ import { TrashIcon } from "../icons";
 import { Panel, StatusMessage, buttonClass } from "../ui";
 
 /**
- * A company's dated notes, newest first, with a box to add one. The same notes everywhere: the
- * research tab and any canvas note window for the company read and write the notebook. Adding and
- * deleting only touch their own entry, so they never conflict with an edit made elsewhere.
- * The layout follows the space it has (a canvas window can be narrow on a wide screen).
+ * A company's dated notes, newest first, with a box to add one. Adding and deleting only touch
+ * their own entry, so they never conflict with an edit made on another device.
+ * The layout follows the space it has.
  */
 export default function DatedNotes({ symbol, note }: { symbol: string; note: ResearchNote }) {
   const { t, lang } = useI18n();

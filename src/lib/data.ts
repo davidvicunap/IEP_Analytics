@@ -7,7 +7,6 @@ import { processSingleton } from "./demoMemory";
 import { demoSplitSeed, memorySplits, postgresSplits, recordSplitIfAny } from "./splitStore";
 import { getSecurity, searchSecurities } from "./securities";
 import * as mock from "./mock";
-import { coinMatches, CRYPTO_EXCHANGE, isCrypto } from "./crypto";
 import type { Candle, DataIssue, DataSource, Profile, Quote, QuoteEntry, Result, SearchResult } from "./types";
 import { isDemo } from "./demoMode";
 
@@ -244,8 +243,6 @@ export interface StockSections {
  * failure resolves to a typed Result.
  */
 export function getStockSections(symbol: string): StockSections {
-  // A coin has no company profile: no call (the page shows the coin's own tabs).
-  if (isCrypto(symbol)) return { source: isDemo() ? "DEMO" : "FMP", profile: Promise.resolve({ ok: false, error: "not_found" }) };
   trace("profile", symbol);
   if (isDemo()) return { source: "DEMO", profile: demoResult("profile", mock.mockProfile(symbol)) };
   // News comes from TradingView and SEC 8-K filings in the browser, and price history only
@@ -289,35 +286,23 @@ export async function searchSymbols(query: string): Promise<Result<SearchResult[
   trace("search", q);
   if (isDemo()) return demoResult("search", mock.mockSearch(q));
 
-  // Coins first (lib/crypto.ts: a fixed list, no call), then the SEC securities list: instant
-  // and uses no FMP quota. FMP is the fallback when neither has a match.
-  const coins: SearchResult[] = coinMatches(q).map((c) => ({ symbol: c.symbol, name: c.name, exchange: CRYPTO_EXCHANGE }));
+  // Local search over the SEC securities list: instant and uses no FMP quota.
+  // FMP is the fallback when the database is missing, failing or has no match.
   const db = getDb();
   if (db) {
     try {
       const data = await searchSecurities(db, q);
-      if (data.length > 0 || coins.length > 0) return { ok: true, data: [...coins, ...data.filter((d) => !isCrypto(d.symbol))], fetchedAt: now() };
+      if (data.length > 0) return { ok: true, data, fetchedAt: now() };
     } catch (e) {
       console.error(JSON.stringify({ event: "db_search_error", message: e instanceof Error ? e.message : String(e) }));
     }
   }
-  if (coins.length > 0) return { ok: true, data: coins, fetchedAt: now() };
   return fmp.fmpSearch(q);
 }
 
 export interface MarketMovers {
   gainers: fmp.MarketMover[];
   losers: fmp.MarketMover[];
-}
-
-/**
- * US Treasury yields at every maturity, for the options lab's rate (FMP: the same cached call as
- * valuation's 10-year rate). Demo mode has none: it has no market, only simulated prices.
- */
-export async function getTreasuryCurve(): Promise<Result<fmp.TreasuryCurve>> {
-  trace("quote", "treasury");
-  if (isDemo()) return { ok: false, error: "demo_prices" };
-  return fmp.fmpTreasuryCurve();
 }
 
 /**

@@ -6,7 +6,7 @@ const failures = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("./errorStore", () => ({ recordProviderFailure: failures }));
 
 import {
-  fmpEquityRiskPremium, fmpQuote, fmpQuotes, fmpSearch, fmpTreasury10y, fmpTreasuryCurve,
+  fmpEquityRiskPremium, fmpQuote, fmpQuotes, fmpSearch, fmpTreasury10y,
   kindFromMessage, kindFromStatus,
 } from "./fmp";
 
@@ -153,31 +153,6 @@ describe("valuation inputs", () => {
     );
     const r = await fmpTreasury10y();
     expect(r.ok && r.data).toEqual({ value: 0.0486, date: "2026-11-06" });
-  });
-
-  it("reads the latest day's curve at every maturity it has, shortest first", async () => {
-    vi.stubGlobal(
-      "fetch",
-      respond(200, [
-        { date: "2026-12-03", month1: 4.4, month3: 4.3, year10: 4.1 },
-        { date: "2026-12-04", month1: 4.31, month2: 4.29, month3: 4.25, month6: 4.18, year1: 4.05, year10: 4.12, year30: 4.4 },
-      ]),
-    );
-    const r = await fmpTreasuryCurve();
-    expect(r.ok && r.data).toEqual({
-      date: "2026-12-04",
-      points: [
-        { years: 1 / 12, yield: 0.0431 },
-        { years: 2 / 12, yield: 0.0429 },
-        { years: 0.25, yield: 0.0425 },
-        { years: 0.5, yield: 0.0418 },
-        { years: 1, yield: 0.0405 },
-        { years: 10, yield: 0.0412 },
-        { years: 30, yield: 0.044 },
-      ],
-    });
-    vi.stubGlobal("fetch", respond(200, []));
-    expect(await fmpTreasuryCurve()).toEqual({ ok: false, error: "not_found" });
   });
 
   it("reads the US equity risk premium", async () => {

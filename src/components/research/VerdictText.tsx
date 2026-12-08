@@ -1,7 +1,7 @@
 "use client";
 
-// The plain-language reading of a quality verdict point (used by the plan builder's checks):
-// the coloured mark of its level and the figures it rests on.
+// The plain-language reading of an "At a glance" point (the overview's summary and the plan
+// builder's reasons): the mark of its level (shape and colour) and the figures it rests on.
 import { fill, type useI18n } from "@/lib/i18n";
 import { fmtNum } from "@/lib/format";
 import type { VerdictLevel, VerdictPoint } from "@/lib/verdict";

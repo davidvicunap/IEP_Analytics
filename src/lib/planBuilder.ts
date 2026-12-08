@@ -128,7 +128,6 @@ export interface RiskPrefs {
   /** Their broker sells fractions of a share. */
   fractions: boolean;
 }
-export const RISK_PCTS = [0.005, 0.01, 0.02] as const;
 export const DEFAULT_RISK: RiskPrefs = { account: null, pct: 0.01, currency: "USD", fractions: true };
 
 export function parseRisk(raw: unknown): RiskPrefs {

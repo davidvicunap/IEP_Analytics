@@ -21,23 +21,6 @@ const quick = process.argv.includes("--quick");
 mkdirSync(outDir, { recursive: true });
 
 const WATCHLIST = ["ORCL", "MSFT", "NVDA", "BRK.B", "GOOGL", "JPM"];
-// A Trading Canvas with windows of several kinds (charts are TradingView embeds, blocked below).
-const CANVASES = [
-  {
-    id: "c-audit",
-    name: "ORCL: audit",
-    view: { x: 24, y: 24, zoom: 1 }, // content zooms with the canvas; window controls keep their size at any zoom
-    updatedAt: "2026-11-01T00:00:00.000Z",
-    widgets: [
-      { id: "w-1", kind: "chart", x: 0, y: 0, w: 760, h: 464, z: 1, symbol: "ORCL", link: 1, interval: "D" },
-      { id: "w-2", kind: "glance", x: 776, y: 0, w: 400, h: 464, z: 2, symbol: "ORCL", link: 1 },
-      { id: "w-3", kind: "financials", x: 0, y: 480, w: 760, h: 520, z: 3, symbol: "ORCL", link: 1 },
-      { id: "w-4", kind: "plan", x: 776, y: 480, w: 400, h: 360, z: 4, symbol: "ORCL", link: 1 },
-      { id: "w-5", kind: "note", x: 1192, y: 0, w: 320, h: 240, z: 5, symbol: null, link: 0, text: "Gross margin trending up." },
-    ],
-  },
-];
-
 const PAGES = [
   { name: "home", path: "/" },
   { name: "stock", path: "/stock/ORCL" },
@@ -50,9 +33,7 @@ const PAGES = [
   { name: "plan", path: "/stock/ADBE", tab: "research" }, // an empty notebook: the guided plan
   { name: "reader", path: "/stock/ORCL/report" },
   { name: "methodology", path: "/methodology" },
-  { name: "stats", path: "/stats" },
-  { name: "canvas-start", path: "/canvas" },
-  { name: "canvas", path: "/canvas", canvas: true }, // a saved canvas with five windows // the demo's local user is the admin
+  { name: "stats", path: "/stats" }, // the demo's local user is the admin
   { name: "home-new", path: "/", empty: true },
   { name: "beta", path: "/beta" },
   { name: "notfound", path: "/stock/1NOPE" },
@@ -85,14 +66,13 @@ async function open(browser, page, width, lang, theme) {
   });
   await ctx.addCookies([{ name: "lang", value: lang, url: base }]);
   await ctx.addInitScript(
-    ([theme, list, canvases]) => {
+    ([theme, list]) => {
       try {
         localStorage.setItem("iep.theme", theme);
         localStorage.setItem("iep.watchlist", JSON.stringify(list));
-        if (canvases) localStorage.setItem("iep.canvases", JSON.stringify(canvases));
       } catch {}
     },
-    [theme, page.empty ? [] : WATCHLIST, page.canvas ? CANVASES : null],
+    [theme, page.empty ? [] : WATCHLIST],
   );
   // No stubs for SEC sections: the demo answers them from its recorded SEC sample (MSFT, NVDA,
   // KO, JPM, ORCL), so the audit sees the real tables. Valuation answers demo_prices by itself.
