@@ -4,7 +4,7 @@
 // database. Nothing here touches the network, and sample figures never go into the data cache
 // beside live ones.
 import { getDb, type Db } from "@/db/client";
-import { companyMetrics, securities } from "@/db/schema";
+import { companyMetrics, companyQuarters, securities } from "@/db/schema";
 import { isDemo } from "./data";
 import { SAMPLE_DIR, type SampleManifest } from "./secSampleShared";
 import type { DataIssue } from "./types";
@@ -99,7 +99,9 @@ export function sampleJson(url: string): unknown {
 }
 
 type SecurityRow = { symbol: string; cik: number; name: string; exchange: string | null; rank: number | null; sic: number | null; sicDescription: string | null };
-type MetricsRow = { cik: number; year: number; inputs: Record<string, number> };
+type Sources = Record<string, { c: string; a: string; e: string; s?: string }>;
+type MetricsRow = { cik: number; year: number; inputs: Record<string, number>; sources?: Sources | null };
+type QuarterRow = { cik: number; quarter: string; inputs: Record<string, number>; sources?: Sources | null };
 
 /** An in-memory Postgres (PGlite) holding the sample's companies and yearly figures. */
 async function openSampleDb(m: SampleManifest): Promise<Db> {
@@ -109,13 +111,16 @@ async function openSampleDb(m: SampleManifest): Promise<Db> {
   const { migrate } = load("drizzle-orm/pglite/migrator") as typeof import("drizzle-orm/pglite/migrator");
   const pg = new PGlite();
   await migrate(drizzle(pg), { migrationsFolder: `${process.cwd()}/drizzle` });
-  const db = drizzle(pg, { schema: { securities, companyMetrics } }) as unknown as Db;
+  const db = drizzle(pg, { schema: { securities, companyMetrics, companyQuarters } }) as unknown as Db;
   const at = new Date(m.recordedAt);
   const rows = readJson("securities.json") as SecurityRow[];
   // SIC codes were checked when recording: nothing asks the SEC for them again.
   await db.insert(securities).values(rows.map((r) => ({ ...r, active: true, source: "SEC", sicCheckedAt: at, updatedAt: at })));
   const metrics = readJson("metrics.json") as MetricsRow[];
-  for (let i = 0; i < metrics.length; i += 500) await db.insert(companyMetrics).values(metrics.slice(i, i + 500).map((r) => ({ ...r, updatedAt: at })));
+  for (let i = 0; i < metrics.length; i += 500) await db.insert(companyMetrics).values(metrics.slice(i, i + 500).map((r) => ({ ...r, sources: r.sources ?? null, updatedAt: at })));
+  // The condition score's quarters (recorded since the score was added).
+  const quarters = exists("quarters.json") ? (readJson("quarters.json") as QuarterRow[]) : [];
+  for (let i = 0; i < quarters.length; i += 500) await db.insert(companyQuarters).values(quarters.slice(i, i + 500).map((r) => ({ ...r, sources: r.sources ?? null, updatedAt: at })));
   return db;
 }
 

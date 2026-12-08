@@ -1,7 +1,8 @@
 // The methodology page's text (only loaded by /methodology). Every figure here mirrors a
 // constant in the code; when one changes, change it here too (see the comments in brackets).
 
-export type Block = string | { list: string[] };
+/** A paragraph, a list, or a live table drawn by the page (the condition score's track record). */
+export type Block = string | { list: string[] } | { widget: "conditionTrackRecord" };
 export interface MethodSection {
   id: string;
   title: string;
@@ -37,10 +38,43 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "condition",
+      title: "Estado del negocio (nota del 1 al 10)",
+      body: [
+        "Lo primero del resumen de cada acción. Una nota del 1 al 10 que dice cómo está el negocio frente a las demás empresas cotizadas de su industria, solo con sus informes a la SEC (ninguna consulta a FMP). No mira el precio: un buen negocio puede estar caro. [lib/condition.ts]",
+        "La industria es la más estrecha de su código SIC de la SEC (4, 3 o 2 dígitos) que reúne al menos 10 empresas con cifras. Las cifras son los «frames» de la SEC: el mismo dato, del mismo periodo, para todas las empresas a la vez, así que la empresa y sus pares se miden igual.",
+        "Seis partes, cada una con varias medidas:",
+        {
+          list: [
+            "Rentabilidad: ROIC, margen operativo, margen bruto y margen de flujo de caja libre (ROE y ROA en bancos y aseguradoras; margen operativo, de flujo de caja libre y ROA en REIT).",
+            "Crecimiento: ingresos a 1 año y a 2 años (anualizado), BPA y flujo de caja libre a 1 año (BPA y valor contable por acción en financieras).",
+            "Solidez financiera: deuda/patrimonio, deuda neta/EBITDA (solo con EBITDA positivo), cobertura de intereses, liquidez corriente y Z de Altman (patrimonio/activos en financieras).",
+            "Calidad de caja y beneficios: flujo de caja operativo ÷ beneficio neto (con beneficio positivo), devengos (beneficio neto − flujo de caja operativo, ÷ activos medios) y F de Piotroski. No se aplica a bancos ni aseguradoras: su flujo de caja no es comparable.",
+            "Trato al accionista: variación de las acciones diluidas (un salto que parece un split, de 2, 3, 4, 5… veces con un 3 % de margen, no cuenta como dilución), pago en acciones ÷ ingresos, y dividendos más recompras cubiertos con el flujo de caja libre (con el beneficio neto en financieras).",
+            "Dirección: de los últimos 4 trimestres de calendario, los que la empresa presentó en ambos años frente al mismo trimestre del año anterior (al menos 3 emparejados): ingresos y margen operativo (beneficio neto en financieras). Un trimestre cuenta como presentado 50 días después de cerrar. El cuarto trimestre suele faltar, porque el 10-K no lo da por separado.",
+          ],
+        },
+        "Cada medida se ordena dentro de la industria (se necesitan al menos 5 valores; las de «mejor cuanto más baja» se invierten): su percentil es la parte de las empresas por debajo, con los empates a medias. Una parte es la media de los percentiles de sus medidas, si al menos la mitad tienen valor, y su nota es su decil dentro de la industria: 1 = el 10 % más flojo, 10 = el 10 % mejor. La nota general es el decil de la media de las partes, si se pudieron medir al menos 4 (o todas las que se aplican, si son menos).",
+        "Junto a la nota: el puesto en su industria y la parte de las demás empresas con nota que quedan por debajo. Cada parte abre sus pruebas: el valor de cada medida, la mediana de la industria, su nota y las líneas de los informes de las que salen las cifras (concepto XBRL, formulario, fecha de presentación y periodo, con enlace a la presentación en la SEC).",
+        "La nota se guarda cada día que cambia (la nota, una parte, una medida o el último informe de la empresa). Cuando cambia, la tarjeta dice por qué: la parte que más se movió y, dentro de ella, la medida, y si fue por un informe de la propia empresa o porque se movió su industria. Mientras no hay dos registros, compara las cifras anuales de este año con las del anterior.",
+        "El precio va aparte, debajo de una línea, y nunca entra en la nota: dónde está el PER de hoy (precio/ventas sin beneficios; precio/valor contable en financieras) dentro de su propia historia de 5 años, del 1 (la décima parte más barata de su historia) al 10 (la más cara). Usa la cotización en caché de la ficha y los precios guardados: ninguna consulta más.",
+        "La nota también está en la lista de tus empresas y en el buscador de acciones (columna, orden y mínimo), y en /compare para dos empresas lado a lado. Describe; no recomienda comprar ni vender.",
+      ],
+    },
+    {
+      id: "condition-track-record",
+      title: "Historial de la nota",
+      body: [
+        "Para saber si la nota dice algo, se recalcula para años pasados (hasta 6 antes del año anterior al de referencia, sin la dirección: no se guardan trimestres tan antiguos) y se mira qué pasó al año siguiente en las cifras, nunca en el precio de la acción: la mediana del crecimiento de los ingresos, la parte de empresas con pérdidas y la mediana del cambio del margen operativo. Una nota necesita al menos 20 empresas para mostrar sus cifras. [lib/conditionData.ts]",
+        { widget: "conditionTrackRecord" },
+        "Límites: solo cuentan las empresas que siguen cotizando hoy, así que las que quebraron o se vendieron no están (sesgo de supervivencia, que favorece a las notas bajas). Es una descripción del pasado, no una predicción.",
+      ],
+    },
+    {
       id: "glance",
       title: "Lo que dicen los datos",
       body: [
-        "Cinco frases que resumen la empresa en «De un vistazo», al principio del resumen, y que el plan guiado de «Mi análisis» te ofrece como puntos a favor o en contra, cada una medida igual que en el resto de la app, nunca con reglas fijas del tipo «un PER bajo es bueno»:",
+        "Cinco frases que el plan guiado de «Mi análisis» te ofrece como puntos a favor o en contra, cada una medida igual que en el resto de la app, nunca con reglas fijas del tipo «un PER bajo es bueno»:",
         {
           list: [
             "Calidad: las pruebas de Buffett (alta, media o baja; ver más abajo).",
@@ -48,7 +82,7 @@ const es: MethodologyText = {
             "Valoración: el PER de hoy (precio/ventas si no hay beneficios; precio/valor contable en financieras) frente a su propia historia de 5 años. Por debajo o por encima de su media significa a más de una desviación estándar.",
           ],
         },
-        "Si falta un dato para juzgar algo, esa frase no aparece y se dice cuál falta.",
+        "Si falta un dato para juzgar algo, esa frase no aparece.",
       ],
     },
     {
@@ -361,10 +395,43 @@ const en: MethodologyText = {
       ],
     },
     {
+      id: "condition",
+      title: "Business condition (a score from 1 to 10)",
+      body: [
+        "The first thing on each stock's overview. A score from 1 to 10 that says how the business stands against the other listed companies in its industry, from its SEC filings alone (no FMP calls). It doesn't look at the price: a strong business can be expensive. [lib/condition.ts]",
+        "The industry is the narrowest level of its SEC SIC code (4, 3 or 2 digits) with at least 10 companies with figures. The figures are the SEC's frames: the same figure, for the same period, for every company at once, so the company and its peers are measured the same way.",
+        "Six parts, each with several measures:",
+        {
+          list: [
+            "Profitability: ROIC, operating margin, gross margin and free cash flow margin (ROE and ROA for banks and insurers; operating margin, free cash flow margin and ROA for REITs).",
+            "Growth: revenue over 1 year and over 2 years (a year), EPS and free cash flow over 1 year (EPS and book value per share for financials).",
+            "Financial strength: debt/equity, net debt/EBITDA (only with positive EBITDA), interest cover, current ratio and Altman Z (equity/assets for financials).",
+            "Cash and earnings quality: operating cash flow ÷ net income (with positive income), accruals (net income − operating cash flow, ÷ average assets) and Piotroski F. Doesn't apply to banks and insurers: their cash flows aren't comparable.",
+            "Treatment of shareholders: the change in diluted shares (a jump that looks like a split, of 2, 3, 4, 5… times within 3%, isn't counted as dilution), stock-based pay ÷ revenue, and dividends plus buybacks covered by free cash flow (by net income for financials).",
+            "Direction: of the last 4 calendar quarters, those the company reported in both years against the same quarter a year before (at least 3 matched): revenue and operating margin (net income for financials). A quarter counts as reported 50 days after it ends. The fourth quarter is often missing, because the 10-K doesn't report it on its own.",
+          ],
+        },
+        "Each measure is ranked within the industry (at least 5 values are needed; lower-is-better ones are turned round): its percentile is the share of companies below it, ties counting half. A part is the average of its measures' percentiles, when at least half of them have a value, and its score is its decile within the industry: 1 = the weakest 10%, 10 = the strongest 10%. The headline score is the decile of the parts' average, when at least 4 parts could be measured (or all that apply, when fewer).",
+        "Beside the score: its place in the industry and the share of the other scored companies below it. Each part opens its evidence: each measure's value, the industry median, its score and the filing lines the figures came from (XBRL concept, form, filing date and period, linked to the filing at the SEC).",
+        "The score is recorded each day it changes (the score, a part, a measure or the company's newest filing). When it moves, the card says why: the part that moved most and, within it, the measure, and whether a filing of the company's own did it or its industry moved. Until there are two records, it compares this year's annual figures with last year's.",
+        "Price sits apart, below a rule, and never enters the score: where today's P/E (price/sales without profits; price/book for financials) sits in its own 5-year history, from 1 (the cheapest tenth of its history) to 10 (the dearest). It reads the stock page's cached quote and the stored prices: no extra calls.",
+        "The score is also in your companies list and in the stock screener (a column, a sort and a minimum), and at /compare for two companies side by side. It describes; it doesn't recommend buying or selling.",
+      ],
+    },
+    {
+      id: "condition-track-record",
+      title: "The score's track record",
+      body: [
+        "To see whether the score says anything, it is recomputed for past years (up to 6 before the year before the reference year, without direction: quarters aren't kept that far back) and checked against what happened the next year in the figures, never in the share price: median revenue growth, the share of companies with a loss and the median change in operating margin. A score needs at least 20 companies before its figures are shown. [lib/conditionData.ts]",
+        { widget: "conditionTrackRecord" },
+        "Limits: only companies still listed today are counted, so those that went bust or were bought are missing (survivorship bias, which flatters the low scores). It describes the past; it isn't a forecast.",
+      ],
+    },
+    {
       id: "glance",
       title: "What the data says",
       body: [
-        "Five sentences that sum up the company in “At a glance”, at the top of the overview, and that the guided plan in “My research” offers as points for or against, each measured the same way as everywhere else in the app, never with fixed rules like “a low P/E is good”:",
+        "Five sentences that the guided plan in “My research” offers as points for or against, each measured the same way as everywhere else in the app, never with fixed rules like “a low P/E is good”:",
         {
           list: [
             "Quality: the Buffett tests (high, mixed or low; see below).",
@@ -372,7 +439,7 @@ const en: MethodologyText = {
             "Valuation: today's P/E (price/sales without profits; price/book for financials) against its own 5-year history. Below or above its average means by more than one standard deviation.",
           ],
         },
-        "When a figure needed to judge something is missing, that sentence isn't shown and the card says which one.",
+        "When a figure needed to judge something is missing, that sentence isn't shown.",
       ],
     },
     {

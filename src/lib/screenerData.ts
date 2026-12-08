@@ -5,6 +5,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { companyMetrics, securities } from "@/db/schema";
+import { conditionScores } from "./conditionData";
 import { latestMetricsYear } from "./peers";
 import { secDb } from "./secSample";
 import { cleanInputs } from "./secFrames";
@@ -48,7 +49,10 @@ export async function loadUniverse(db: Db): Promise<Universe | null> {
     rows.push(screenRow({ symbol: r.symbol, name: r.name, cik: r.cik, rank: r.rank, sic: r.sic, industry: r.industry }, cleanInputs(r.inputs), prior.get(r.cik) ?? null));
   }
   // Factor percentiles within each SEC industry, once per load: requests only filter and sort.
-  return { year: latest.year, updatedAt: latest.updatedAt.toISOString(), rows: scoreRows(rows) };
+  // The condition score comes from its own universe (same figures, same memo length).
+  const condition = await conditionScores(db).catch(() => null);
+  const scored = scoreRows(rows).map((r) => ({ ...r, condition: condition?.get(r.cik) ?? null }));
+  return { year: latest.year, updatedAt: latest.updatedAt.toISOString(), rows: scored };
 }
 
 /** The screener's universe, or why it's unavailable (no database, no SEC data loaded yet). */

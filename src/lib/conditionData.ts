@@ -279,17 +279,28 @@ async function sourcesOf(db: Db, cik: number, year: number, quarters: string[]) 
   };
 }
 
-function evidence(
+/** Annual and quarterly reports: the filings a figure is shown as coming from. */
+const PERIODIC = /^(10-K|10-Q|20-F|40-F)(\/A)?$/;
+
+/**
+ * The filing lines behind a measure. The SEC's frames name the latest filing that reported a
+ * figure, which can be a proxy statement (its pay-versus-performance table repeats net income) or
+ * an 8-K: such a line points to the period's own 10-K or 10-Q instead, when the list has it.
+ */
+export function evidence(
   m: ConditionMeasure,
   row: ConditionInput,
-  src: Awaited<ReturnType<typeof sourcesOf>>,
+  src: { cur: InputSources; prior: InputSources; quarters: { quarter: string; sources: InputSources; inputs: Record<string, number> }[] },
   filed: Map<string, { form: string; filed: string }>,
+  periodic: Map<string, { accn: string; form: string; filed: string }> = new Map(),
 ): SourceLine[] {
   const out: SourceLine[] = [];
   const line = (input: string, value: number | null | undefined, s: { c: string; a: string; e: string; s?: string } | undefined) => {
     if (!s) return;
-    const f = filed.get(s.a);
-    out.push({ input, concept: s.c, value: value ?? null, end: s.e, start: s.s ?? null, accn: s.a, form: f?.form ?? null, filed: f?.filed ?? null, url: filingIndexUrl(row.cik, s.a) });
+    let f: { accn: string; form: string; filed: string } | undefined = filed.has(s.a) ? { accn: s.a, ...filed.get(s.a)! } : undefined;
+    if (!f || !PERIODIC.test(f.form)) f = periodic.get(s.e) ?? f;
+    const accn = f?.accn ?? s.a;
+    out.push({ input, concept: s.c, value: value ?? null, end: s.e, start: s.s ?? null, accn, form: f?.form ?? null, filed: f?.filed ?? null, url: filingIndexUrl(row.cik, accn) });
   };
   for (const ref of MEASURE_INPUTS[m]) {
     if (ref.from === "cur") line(ref.input, (row.cur as Record<string, number | undefined>)[ref.input], src.cur[ref.input]);
@@ -329,7 +340,14 @@ export async function getCondition(symbol: string): Promise<Result<ConditionPayl
       pastUniverses(db, lu.year),
     ]);
     const filed = new Map<string, { form: string; filed: string }>();
-    if (filings.ok) for (const f of filings.data.filings) filed.set(f.accn, { form: f.form, filed: f.filed });
+    const periodic = new Map<string, { accn: string; form: string; filed: string }>();
+    if (filings.ok) {
+      for (const f of filings.data.filings) {
+        filed.set(f.accn, { form: f.form, filed: f.filed });
+        // The first report for each period end (the list is newest first, so the last one seen is the original).
+        if (PERIODIC.test(f.form) && f.reportDate) periodic.set(f.reportDate, { accn: f.accn, form: f.form, filed: f.filed });
+      }
+    }
 
     const parts: PartPayload[] = PARTS.map((part) => ({
       key: part,
@@ -338,7 +356,7 @@ export async function getCondition(symbol: string): Promise<Result<ConditionPayl
       measures: partMeasures(r.type, part).map((key) => {
         const mr = r.parts[part].measures[key];
         const med = groupMedian(lu.u, key, r.group);
-        return { key, value: mr?.value ?? null, decile: mr?.decile ?? null, median: med.median, n: med.n, sources: evidence(key, row, src, filed) };
+        return { key, value: mr?.value ?? null, decile: mr?.decile ?? null, median: med.median, n: med.n, sources: evidence(key, row, src, filed, periodic) };
       }),
     }));
 
@@ -353,8 +371,11 @@ export async function getCondition(symbol: string): Promise<Result<ConditionPayl
     for (let k = snaps.length - 1; k > 0 && !change; k--) {
       const e = explainChange(snaps[k - 1], snaps[k]);
       if (e) {
-        const f = e.filing ? filed.get(e.filing.accn) : undefined;
-        change = { ...e, kind: "filing", at: snaps[k].at, fromYear: null, form: f?.form ?? null, filed: f?.filed ?? null, url: e.filing ? filingIndexUrl(m.cik, e.filing.accn) : null };
+        // As in the evidence: a proxy statement or an 8-K stands for the period's own report.
+        let f = e.filing && filed.has(e.filing.accn) ? { accn: e.filing.accn, ...filed.get(e.filing.accn)! } : undefined;
+        if (e.filing && (!f || !PERIODIC.test(f.form))) f = periodic.get(e.filing.end) ?? f;
+        const accn = f?.accn ?? e.filing?.accn ?? null;
+        change = { ...e, kind: "filing", at: snaps[k].at, fromYear: null, form: f?.form ?? null, filed: f?.filed ?? null, url: accn ? filingIndexUrl(m.cik, accn) : null };
       }
     }
     const last = past.at(-1);
@@ -418,11 +439,17 @@ export async function getConditionSummaries(symbols: string[]): Promise<Result<{
   }
 }
 
+/** One company's headline score, for the hub's row summary (null when it has none). */
+export async function conditionForCik(db: Db, cik: number): Promise<{ score: number | null; scored: number } | null> {
+  const lu = await universe(db);
+  const i = lu?.byCik.get(cik);
+  if (!lu || i === undefined) return null;
+  return { score: lu.u.results[i].score, scored: lu.u.results[i].scored };
+}
+
 /** Condition scores by CIK, for the screener's universe (null when the figures aren't loaded). */
-export async function conditionByCik(): Promise<Map<number, number | null> | null> {
-  const db = await secDb().catch(() => null);
-  if (!db) return null;
-  const lu = await universe(db).catch(() => null);
+export async function conditionScores(db: Db): Promise<Map<number, number | null> | null> {
+  const lu = await universe(db);
   if (!lu) return null;
   return new Map(lu.meta.map((m, i) => [m.cik, lu.u.results[i].score]));
 }

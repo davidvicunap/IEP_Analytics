@@ -2,6 +2,7 @@
 
 import { useI18n } from "@/lib/i18n";
 import { methodology, type Block } from "@/lib/i18n/methodology";
+import TrackRecord from "./TrackRecord";
 
 /** How every number is sourced and calculated, in the reader's language. */
 export default function MethodologyView() {
@@ -42,6 +43,7 @@ export default function MethodologyView() {
 
 function BlockView({ b }: { b: Block }) {
   if (typeof b === "string") return <p className="text-body leading-7">{b}</p>;
+  if ("widget" in b) return <TrackRecord />;
   return (
     <ul className="list-disc space-y-1.5 pl-5 text-body leading-7 marker:text-muted-foreground">
       {b.list.map((x) => (

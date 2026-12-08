@@ -1311,43 +1311,140 @@ await test("financials: highlights in words, statements in one unit, three readi
   await phone.context().close();
 });
 
-await test("overview: at a glance says why when no source can answer", async () => {
+await test("overview: the condition score says why when no source can answer", async () => {
   const p = await page();
-  await p.route(/\/api\/verdict\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
   await p.goto(base + "/stock/ORCL");
-  await p.locator("#glance").getByText("La fuente de datos no está configurada.").waitFor();
+  await p.locator("#condition").getByText("La fuente de datos no está configurada.").first().waitFor();
   await p.context().close();
 });
 
-await test("overview: at a glance on the SEC sample: the verdict's lines, why valuation is missing, each line opens its detail", async () => {
+await test("overview: the condition score on the SEC sample: the score and its industry, six parts with their evidence, price apart", async () => {
   const p = await page({ lang: "en", secSample: true });
   await p.goto(base + "/stock/KO");
-  const card = p.locator("#glance");
-  await card.getByRole("heading", { name: "At a glance" }).waitFor();
-  const v = await p.evaluate(() => fetch("/api/verdict/KO").then((r) => r.json()));
-  assert(v.ok && v.data.points.length > 0, `verdict: ${JSON.stringify(v).slice(0, 200)}`);
-  const lines = card.locator("button[data-level]");
-  await lines.first().waitFor();
-  assert((await lines.count()) === v.data.points.length, `${await lines.count()} lines for ${v.data.points.length} points`);
-  for (let i = 0; i < v.data.points.length; i++) assert((await lines.nth(i).getAttribute("data-level")) === v.data.points[i].level, `line ${i} level`);
-  // Demo prices are simulated, so valuation says why it's missing instead of a reading.
-  assert(v.data.issues.valuation === "demo_prices", `valuation issue: ${v.data.issues.valuation}`);
-  await card.getByTestId("glance-missing-valuation").getByText(/^No valuation: This needs real market prices\./).waitFor();
-  assert((await card.getByRole("link", { name: "How it's calculated" }).getAttribute("href")) === "/methodology#glance", "methodology link");
+  const card = p.locator("#condition");
+  await card.getByRole("heading", { name: "Business condition" }).waitFor();
+  const c = await p.evaluate(() => fetch("/api/sec/condition/KO").then((r) => r.json()));
+  assert(c.ok && c.data.score !== null, `condition: ${JSON.stringify(c).slice(0, 200)}`);
+  assert((await card.getByTestId("condition-score").innerText()) === String(c.data.score), "the headline is the API's score");
+  await card.getByText(new RegExp(`^Better than ${Math.round(c.data.betterThan * 100)}% of the other ${c.data.scored - 1} companies`)).waitFor();
+  for (const part of c.data.parts) {
+    const shown = await card.getByTestId(`condition-part-${part.key}`).innerText();
+    assert(shown.replace(/\s/g, "") === (part.score === null ? "—" : `${part.score}/10`), `${part.key}: ${shown}`);
+  }
+  // A part opens its evidence: each measure with the industry median, and the filing lines behind them.
+  const quality = card.locator("li[data-part=quality] > button");
+  await quality.click();
+  assert((await quality.getAttribute("aria-expanded")) === "true", "the part says it's open");
+  const table = card.getByRole("region", { name: "Cash and earnings quality: each measure against the industry" });
+  await table.getByRole("row", { name: /Operating cash flow \/ net income/ }).getByText(/^median /).waitFor();
+  const filing = card.getByRole("link", { name: /^10-K filed / }).first();
+  assert(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/21344\//.test(await filing.getAttribute("href")), "links the filing at the SEC");
+  // Price stays apart, and in the demo it says why there's no reading.
+  await card.getByTestId("condition-price").getByText(/^This needs real market prices\./).waitFor();
+  assert((await card.getByRole("link", { name: "How it's calculated" }).getAttribute("href")) === "/methodology#condition", "methodology link");
+  assert((await card.getByRole("link", { name: "Compare with another company" }).getAttribute("href")) === "/compare?a=KO", "compare link");
+  // The year-on-year change says which part moved.
+  await card.getByTestId("condition-change").waitFor();
   await axe(p);
-  await lines.first().click();
-  await p.waitForURL(/tab=business&view=highlights/);
+  assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 
   const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
   await phone.goto(base + "/stock/KO");
-  await phone.locator("#glance button[data-level]").first().waitFor();
+  await phone.locator("#condition").getByRole("heading", { name: "Estado del negocio" }).waitFor();
+  await phone.locator("#condition li[data-part=strength] > button").click();
+  await phone.getByRole("region", { name: "Solidez financiera: cada medida frente a la industria" }).waitFor();
   const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert(over <= 0, `page overflows by ${over}px`);
-  const h = await phone.locator("#glance button[data-level]").first().evaluate((b) => b.getBoundingClientRect().height);
-  assert(h >= 44, `line is ${h}px tall`);
+  const h = await phone.locator("#condition li[data-part] > button").first().evaluate((b) => b.getBoundingClientRect().height);
+  assert(h >= 44, `part row is ${h}px tall`);
   await axe(phone);
   await phone.context().close();
+});
+
+await test("compare: two companies side by side from the address; tickers are checked; each column opens its stock", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  await p.goto(base + "/compare?a=MSFT&b=ORCL");
+  await p.getByRole("heading", { level: 1, name: "Compare two companies" }).waitFor();
+  const [a, b] = await p.evaluate(() => Promise.all(["MSFT", "ORCL"].map((s) => fetch(`/api/sec/condition/${s}`).then((r) => r.json()))));
+  for (const [s, c] of [["MSFT", a], ["ORCL", b]]) {
+    const shown = (await p.getByTestId(`compare-score-${s}`).innerText()).replace(/\s/g, "");
+    assert(shown === `${c.data.score}/10`, `${s}: ${shown}`);
+  }
+  const table = p.getByRole("region", { name: "Condition scores of MSFT and ORCL" });
+  await table.getByRole("row", { name: /^Financial strength/ }).waitFor();
+  await table.getByRole("row", { name: /^Debt \/ equity/ }).getByText(/^median /).first().waitFor();
+  // The same ticker twice, or junk, is refused in place.
+  const form = p.locator("form");
+  await form.getByLabel("Second company").fill("msft");
+  await form.getByRole("button", { name: "Compare" }).click();
+  await p.getByRole("alert").getByText("Pick two different companies.").waitFor();
+  await form.getByLabel("Second company").fill("12");
+  await form.getByRole("button", { name: "Compare" }).click();
+  await p.getByRole("alert").getByText(/^Type a ticker/).waitFor();
+  await form.getByLabel("Second company").fill("ko");
+  await form.getByRole("button", { name: "Compare" }).click();
+  await p.waitForURL(/\?a=MSFT&b=KO$/);
+  await p.getByTestId("compare-score-KO").waitFor();
+  await axe(p);
+  await p.getByRole("link", { name: "Open KO" }).click();
+  await p.waitForURL(/\/stock\/KO$/);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/compare?a=KO&b=NVDA");
+  await phone.getByTestId("compare-score-NVDA").waitFor();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  await axe(phone);
+  await phone.context().close();
+});
+
+await test("condition score in lists: a column in your companies and in the screener, sortable and filtered by a minimum", async () => {
+  const p = await page({ lang: "en", secSample: true, user: newUser(), watchlist: ["KO", "ORCL", "JPM"] });
+  const want = await p.request.get(base + "/api/sec/condition?s=KO,ORCL,JPM").then((r) => r.json());
+  assert(want.ok, `batch: ${JSON.stringify(want).slice(0, 200)}`);
+  const score = (s) => want.data.items[s]?.score ?? null;
+  await p.goto(base + "/");
+  for (const s of ["KO", "ORCL", "JPM"]) {
+    const cell = p.getByTestId(`condition-${s}`);
+    await p.waitForFunction((s) => document.querySelector(`[data-testid="condition-${s}"]`)?.textContent.trim().length > 0, s);
+    const shown = (await cell.locator("[aria-hidden=true]").first().innerText()).replace(/\s/g, "");
+    assert(shown === (score(s) === null ? "—" : `${score(s)}/10`), `${s}: ${shown} vs ${score(s)}`);
+  }
+  await axe(p);
+
+  // The screener: sorted by the score, best first; a minimum keeps only those at or above it.
+  const all = (await (await fetch(base + "/api/sec/screener?size=all")).json()).data.rows;
+  const scored = all.filter((r) => r.condition !== null).sort((a, b) => b.condition - a.condition);
+  assert(scored.length >= 20, `scored: ${scored.length}`);
+  await p.goto(base + "/screener?size=all&sort=condition");
+  const cells = p.getByTestId("screener-condition");
+  await p.waitForFunction(() => !document.querySelector("[aria-busy=true]") && document.querySelector("[data-testid=screener-condition]"));
+  const first = (await cells.first().innerText()).trim();
+  assert(first === String(scored[0].condition), `top ${first} vs ${scored[0].condition}`);
+  await p.getByLabel("Condition: minimum (1–10)").fill("8");
+  await p.waitForURL(/cs=8/);
+  await p.waitForFunction(() => !document.querySelector("[aria-busy=true]"));
+  await p.getByText(`${all.filter((r) => r.condition !== null && r.condition >= 8).length} of ${all.length} companies match`).waitFor();
+  const shown = (await cells.allInnerTexts()).map((t) => Number(t.trim()));
+  assert(shown.length > 0 && shown.every((n) => n >= 8), `shown ${shown}`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("methodology: the condition score's track record is drawn from past years' filings", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  await p.goto(base + "/methodology#condition-track-record");
+  const section = p.locator("#condition-track-record");
+  const t = await p.evaluate(() => fetch("/api/sec/condition/track-record").then((r) => r.json()));
+  assert(t.ok && t.data.years.length > 0, `track record: ${JSON.stringify(t).slice(0, 200)}`);
+  const table = section.getByRole("region", { name: new RegExp(`scores from ${t.data.years[0]} to ${t.data.years.at(-1)}$`) });
+  for (let score = 1; score <= 10; score++) await table.getByRole("row", { name: new RegExp(`^${score} `) }).waitFor();
+  await section.getByText(/survivorship bias/).waitFor();
+  await axe(p);
+  await p.context().close();
 });
 
 // ---- Data tabs (the shared resource state machine, lib/resource.ts) -----------------------------
@@ -2602,7 +2699,7 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
     await box.press("Enter");
     await p.waitForURL(/\/stock\//);
     await p.getByRole("heading", { level: 1 }).waitFor();
-    await p.getByRole("heading", { name: lang === "es" ? "De un vistazo" : "At a glance" }).first().waitFor();
+    await p.getByRole("heading", { name: lang === "es" ? "Estado del negocio" : "Business condition" }).first().waitFor();
     await axe(p);
     const symbol = p.url().split("/stock/")[1];
     await p.getByRole("button", { name: lang === "es" ? "Seguir" : "Follow", exact: true }).tap();
@@ -2619,12 +2716,12 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
 await test("language switch loads the other dictionary and keeps the page working", async () => {
   const p = await page();
   await p.goto(base + "/stock/ORCL");
-  await p.getByRole("heading", { name: "De un vistazo" }).first().waitFor();
+  await p.getByRole("heading", { name: "Estado del negocio" }).first().waitFor();
   await p.getByRole("button", { name: /^ES,/ }).click();
-  await p.getByRole("heading", { name: "At a glance" }).first().waitFor();
+  await p.getByRole("heading", { name: "Business condition" }).first().waitFor();
   assert((await p.evaluate(() => document.documentElement.lang)) === "en", "html lang not updated");
   await p.reload();
-  await p.getByRole("heading", { name: "At a glance" }).first().waitFor(); // remembered (cookie)
+  await p.getByRole("heading", { name: "Business condition" }).first().waitFor(); // remembered (cookie)
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
@@ -2657,7 +2754,7 @@ await test("demo SEC sample: real statements for its companies, labeled; others 
   await p.getByText(/^Source: SEC EDGAR/).first().waitFor();
   // A bank's quality checks, from the same sample.
   await p.goto(base + "/stock/JPM");
-  await p.getByRole("heading", { name: "At a glance" }).first().waitFor();
+  await p.getByRole("heading", { name: "Business condition" }).first().waitFor();
   assert(!(await p.getByText("The data source isn't configured.").count()), "no 'not configured' on a sample company");
   // A company outside the sample says so; it isn't "not found" or "not configured".
   await p.goto(base + "/stock/HIMS?tab=business");

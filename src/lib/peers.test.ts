@@ -85,6 +85,7 @@ describe("yearly peer inputs", () => {
       if (url.endsWith("NetIncomeLoss/USD/CY2024.json")) return frame([[1, 80], [2, 18], [3, 4], [99, 1]]);
       if (url.endsWith("AssetsCurrent/USD/CY2024Q4I.json")) return frame([[1, 40], [3, 10]]);
       if (url.endsWith("Assets/USD/CY2023Q4I.json")) return frame([[1, 280]]);
+      if (url.endsWith("ShareBasedCompensation/USD/CY2024.json")) return frame([[1, 6]]);
       throw notFound();
     };
     expect(await refreshCompanyMetrics(db, new Date("2026-11-07"), prior, 2024)).toEqual({ year: 2024, companies: 3 });

@@ -5,7 +5,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db/client";
-import { loadConditionUniverse, loadPastUniverses, pairYears, snapshotConditions } from "./conditionData";
+import { evidence, loadConditionUniverse, loadPastUniverses, pairYears, snapshotConditions } from "./conditionData";
 import { industry, RECENT } from "./__fixtures__/condition";
 import { scoreUniverse } from "./condition";
 
@@ -97,5 +97,34 @@ describe("the track record's pairs", () => {
     const { years } = pairYears([scored(2024)], 2025, next);
     expect(years[0].scored).toHaveLength(12);
     expect(years[0].scored[11]).toMatchObject({ score: 10, type: "general", next: rows[11].cur });
+  });
+});
+
+describe("the evidence's filing lines", () => {
+  const row = { cik: 19617, sic: 6021, cur: { netIncome: 57e9, equity: 360e9 }, prior: null, quarters: null };
+  const src = {
+    cur: { netIncome: { c: "NetIncomeLoss", a: "PROXY-1", e: "2025-12-31", s: "2025-01-01" }, equity: { c: "StockholdersEquity", a: "10K-1", e: "2025-12-31" } },
+    prior: {},
+    quarters: [],
+  };
+  const filed = new Map([
+    ["PROXY-1", { form: "DEF 14A", filed: "2026-04-06" }],
+    ["10K-1", { form: "10-K", filed: "2026-02-14" }],
+  ]);
+  const periodic = new Map([["2025-12-31", { accn: "10K-1", form: "10-K", filed: "2026-02-14" }]]);
+
+  it("point a figure the SEC took from a proxy statement to the period's own 10-K", () => {
+    const lines = evidence("roe", row, src, filed, periodic);
+    expect(lines.map((l) => [l.input, l.concept, l.form, l.accn])).toEqual([
+      ["netIncome", "NetIncomeLoss", "10-K", "10K-1"],
+      ["equity", "StockholdersEquity", "10-K", "10K-1"],
+    ]);
+    expect(lines[0].url).toBe("https://www.sec.gov/Archives/edgar/data/19617/10K1/10K-1-index.htm");
+    expect(lines[0]).toMatchObject({ value: 57e9, start: "2025-01-01", end: "2025-12-31", filed: "2026-02-14" });
+  });
+
+  it("keep the SEC's filing when the period's report isn't in the list", () => {
+    expect(evidence("roe", row, src, filed)[0]).toMatchObject({ form: "DEF 14A", accn: "PROXY-1" });
+    expect(evidence("roe", row, src, new Map())[0]).toMatchObject({ form: null, filed: null, accn: "PROXY-1" });
   });
 });

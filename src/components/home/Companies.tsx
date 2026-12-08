@@ -94,6 +94,12 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
   // Columns with nothing to show are left out: the gap with no fair value set, the 3-month line when none could be drawn.
   const showGap = rows.some(({ symbol: s }) => upside(notes!.find((n) => n.symbol === s)?.fairValue ?? null, price(s)) !== null);
   const showSpark = !symbols.every((s) => sparks.state[s]?.status === "error");
+  // The condition score (SEC filings, within its industry): only once some row has one.
+  const conditionOf = (s: string) => {
+    const snap = snaps.state[s];
+    return snap?.status === "ok" ? (snap.data.condition?.score ?? null) : null;
+  };
+  const showCondition = symbols.some((s) => conditionOf(s) !== null);
   const sparkThrough = symbols
     .map((s) => sparks.state[s])
     .map((st) => (st?.status === "ok" ? st.data.points.at(-1)?.time : undefined))
@@ -122,6 +128,7 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
       <div className="mt-3 hidden items-end pb-2 text-xs text-muted-foreground sm:flex" aria-hidden="true">
         <span className="flex-1" />
         <span className="num flex gap-4 pr-2 text-right">
+          {showCondition && <span className="w-14">{H.conditionCol}</span>}
           {showSpark && <span className="w-16">{H.spark.col}</span>}
           <span className="w-24">{R.cols.fair}</span>
           <span className="w-24">{R.cols.price}</span>
@@ -156,6 +163,14 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
                     </Link>
                     {status && <StatusBadge status={status} />}
                     {!n && !pos && isFollowed && <span className="text-xs text-muted-foreground">{H.following}</span>}
+                    {conditionOf(s) !== null && (
+                      <span className="num text-xs text-muted-foreground sm:hidden">
+                        <span aria-hidden="true">
+                          {H.conditionCol} {conditionOf(s)}/10
+                        </span>
+                        <span className="sr-only">{fill(H.conditionOf, { n: conditionOf(s)! })}</span>
+                      </span>
+                    )}
                   </span>
                   <span className={`mt-0.5 block line-clamp-2 text-sm leading-relaxed ${n?.thesis ? "" : "text-muted-foreground"}`}>
                     {/* Your thesis; else the company's name, or, for a stock you hold, the nudge to write one. */}
@@ -170,6 +185,11 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
                   {next && <NextLine event={next} lang={lang} />}
                 </span>
                 <span className="num flex shrink-0 gap-4 text-right text-sm">
+                  {showCondition && (
+                    <span className="hidden w-14 sm:block" data-testid={`condition-${s}`}>
+                      <ConditionCell score={conditionOf(s)} />
+                    </span>
+                  )}
                   {showSpark && (
                     <span className="hidden w-16 justify-end pt-0.5 sm:flex" data-testid={`spark-${s}`}>
                       <SparkCell symbol={s} state={sparks.state[s]} lang={lang} />
@@ -216,6 +236,27 @@ export default function Companies({ initialFollowed = null }: { initialFollowed?
         {followed.length > 0 && <SyncNote className="text-xs" />}
       </div>
       {open.length === 0 && <p className="mt-3 max-w-[64ch] text-xs text-muted-foreground">{H.addHolding}</p>}
+    </>
+  );
+}
+
+/** The condition score out of 10, or a dash when the company has none (too few figures, or no industry to compare). */
+function ConditionCell({ score }: { score: number | null }) {
+  const { t } = useI18n();
+  if (score === null)
+    return (
+      <span className="text-muted-foreground">
+        <span aria-hidden="true">—</span>
+        <span className="sr-only">{t.condition.notScored}</span>
+      </span>
+    );
+  return (
+    <>
+      <span aria-hidden="true">
+        {score}
+        <span className="text-xs text-muted-foreground">/10</span>
+      </span>
+      <span className="sr-only">{fill(t.hub.conditionOf, { n: score })}</span>
     </>
   );
 }
