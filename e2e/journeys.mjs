@@ -1480,6 +1480,55 @@ await test("filing watch: the Filings tab opens on a timeline of reports with th
   await phone.context().close();
 });
 
+await test("management: ten years of where the cash went, read year by year with the keys, what the years add up to and capital efficiency; a bank says why there are no shares; phones from 320 px", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  const fin = await p.request.get(base + "/api/sec/financials/NVDA").then((r) => r.json());
+  assert(fin.ok, `financials: ${JSON.stringify(fin).slice(0, 200)}`);
+  const labels = fin.data.annual.periods.map((x) => x.label).slice(-10);
+  await p.goto(base + "/stock/NVDA?tab=business");
+  await p.getByRole("group", { name: "Financials" }).getByRole("button", { name: "Management" }).click();
+  await p.waitForURL(/view=management/);
+  const view = p.getByTestId("management");
+  await view.getByRole("heading", { name: "Where the cash went" }).waitFor();
+  // The readout starts on the latest year; the keys walk the years.
+  const readout = view.getByTestId("management-readout");
+  await readout.getByText(new RegExp(`^${labels.at(-1)}: operating cash flow \\$`)).waitFor();
+  const chart = view.getByTestId("management-chart");
+  await chart.focus();
+  await p.keyboard.press("ArrowLeft");
+  await readout.getByText(new RegExp(`^${labels.at(-2)}: `)).waitFor();
+  await p.keyboard.press("Home");
+  await readout.getByText(new RegExp(`^${labels[0]}: `)).waitFor();
+  // The sentences: the years they cover, the gap in capital spending NVDA's own tag leaves, the return.
+  const says = view.getByTestId("management-says");
+  await says.getByText(new RegExp(`^From ${labels[0]} to ${labels.at(-1)} the business brought in \\$`)).waitFor();
+  await says.getByText(/^Where that cash went: \d+% to capital spending, \d+% to acquisitions, \d+% to dividends, and \d+% to buybacks\.$/).waitFor();
+  await says.getByText(/the filings give no capital spending under the standard XBRL tags/).waitFor();
+  await says.getByText(/each dollar reinvested added about \$/).waitFor();
+  const eff = view.getByTestId("management-efficiency");
+  for (const name of ["Return on money reinvested", "Share count, a year", "Stock pay ÷ free cash flow"]) await eff.getByText(name, { exact: true }).waitFor();
+  // The figures by year: newest first, a missing figure as a dash.
+  await view.getByText("See the figures by year").click();
+  const table = view.getByRole("region", { name: "Where the cash went, NVDA" });
+  await table.getByRole("row", { name: new RegExp(`^${labels.at(-1)} `) }).waitFor();
+  assert((await view.getByRole("link", { name: "How each measure is worked out" }).getAttribute("href")) === "/methodology#management", "methodology link");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // A bank: operating cash flow nets to less than nothing, so no shares; the chart and the share count stay.
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/stock/JPM?tab=business&view=management");
+  const bank = phone.getByTestId("management");
+  await bank.getByTestId("management-says").getByText(/^El flujo de caja operativo sumó −\$.* así que no hay una parte que repartir/).waitFor();
+  await bank.getByTestId("management-efficiency").getByText("Faltan las cifras de algún año en los informes").first().waitFor();
+  await bank.getByTestId("management-chart").tap();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  await axe(phone);
+  await phone.context().close();
+});
+
 await test("methodology: the condition score's track record is drawn from past years' filings", async () => {
   const p = await page({ lang: "en", secSample: true });
   await p.goto(base + "/methodology#condition-track-record");
@@ -2261,8 +2310,12 @@ await test("error tracking: an uncaught error in the browser reaches /stats as i
   await p.getByRole("tab", { name: "Overview" }).waitFor();
   const stamp = Date.now().toString(36).replace(/\d/g, "");
   const sent = p.waitForResponse((r) => r.url().endsWith("/api/errors") && r.request().method() === "POST");
-  await p.evaluate((word) => setTimeout(() => { throw new TypeError(`Boom ${word} for MSFT at $430.25 from "Microsoft" via https://example.com/x?symbol=MSFT`); }), stamp);
-  const body = (await sent).request().postData();
+  // The tab is in the server's HTML; the reporter starts once the page hydrates. Until then a throw
+  // goes unheard, so throw until one is (the same message is reported once).
+  const boom = () => p.evaluate((word) => setTimeout(() => { throw new TypeError(`Boom ${word} for MSFT at $430.25 from "Microsoft" via https://example.com/x?symbol=MSFT`); }), stamp).catch(() => {});
+  const again = setInterval(boom, 300);
+  await boom();
+  const body = await sent.then((r) => r.request().postData()).finally(() => clearInterval(again));
   assert(!/MSFT|430|Microsoft|example\.com/.test(body), `the report carried data: ${body}`);
   assert(JSON.parse(body).route === "/stock/[symbol]", body);
   // The endpoint takes reports from this site only, and only in the expected shape.

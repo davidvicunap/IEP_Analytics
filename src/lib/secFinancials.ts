@@ -21,7 +21,8 @@ export type LineKey =
   | "pretaxIncome" | "incomeTax" | "netIncome" | "epsDiluted" | "dilutedShares"
   | "cash" | "shortTermInvestments" | "receivables" | "inventory" | "currentAssets" | "ppe" | "totalAssets"
   | "currentLiabilities" | "totalLiabilities" | "currentDebt" | "longTermDebt" | "retainedEarnings" | "equity"
-  | "operatingCashFlow" | "depreciation" | "stockComp" | "capex" | "freeCashFlow" | "dividendsPaid" | "buybacks";
+  | "operatingCashFlow" | "depreciation" | "stockComp" | "capex" | "freeCashFlow" | "acquisitions" | "dividendsPaid" | "buybacks"
+  | "debtIssued" | "debtRepaid";
 
 interface LineDef {
   key: LineKey;
@@ -94,8 +95,23 @@ export const LINES: LineDef[] = [
   },
   { key: "stockComp", statement: "cashflow", kind: "flow", unit: "USD", additive: true, concepts: ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"] },
   { key: "capex", statement: "cashflow", kind: "flow", unit: "USD", additive: true, concepts: ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"] },
+  // Businesses bought, net of the cash they held (the management report card's "where the cash went").
+  {
+    key: "acquisitions", statement: "cashflow", kind: "flow", unit: "USD", additive: true,
+    concepts: ["PaymentsToAcquireBusinessesNetOfCashAcquired", "PaymentsToAcquireBusinessesGross", "PaymentsToAcquireBusinessesAndInterestInAffiliates"],
+  },
   { key: "dividendsPaid", statement: "cashflow", kind: "flow", unit: "USD", additive: true, concepts: ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock"] },
   { key: "buybacks", statement: "cashflow", kind: "flow", unit: "USD", additive: true, concepts: ["PaymentsForRepurchaseOfCommonStock"] },
+  // Long-term borrowing raised and paid back (commercial paper's net change isn't counted; debt
+  // "maturing in more than three months" is how some filers, MSFT among them, tag the same lines).
+  {
+    key: "debtIssued", statement: "cashflow", kind: "flow", unit: "USD", additive: true,
+    concepts: ["ProceedsFromIssuanceOfLongTermDebt", "ProceedsFromIssuanceOfDebt", "ProceedsFromIssuanceOfSeniorLongTermDebt", "ProceedsFromDebtNetOfIssuanceCosts", "ProceedsFromDebtMaturingInMoreThanThreeMonths"],
+  },
+  {
+    key: "debtRepaid", statement: "cashflow", kind: "flow", unit: "USD", additive: true,
+    concepts: ["RepaymentsOfLongTermDebt", "RepaymentsOfDebt", "RepaymentsOfSeniorDebt", "RepaymentsOfDebtMaturingInMoreThanThreeMonths"],
+  },
 ];
 
 /** Derived line, computed from others: free cash flow = operating cash flow − capex. */

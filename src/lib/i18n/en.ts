@@ -302,7 +302,7 @@ const en: CoreDict = {
       estimatedNote: "Estimated from the results of {b} (8-K); not confirmed.",
     },
     tabs: { overview: "Overview", business: "Financials", valuation: "Valuation", filings: "Filings", research: "My research" },
-    views: { watch: "Watch", highlights: "Highlights", income: "Income", balance: "Balance sheet", cashflow: "Cash flow", filings: "Filings", insiders: "Insiders", institutions: "Institutions" },
+    views: { watch: "Watch", highlights: "Highlights", management: "Management", income: "Income", balance: "Balance sheet", cashflow: "Cash flow", filings: "Filings", insiders: "Insiders", institutions: "Institutions" },
     addWatch: "Follow",
     priceStored: "Last price we stored ({d}).",
     priceClose: "Closing price of {d}.",
@@ -610,6 +610,7 @@ const en: CoreDict = {
     sections: {
       overview: "Overview",
       business: "Highlights and against its industry",
+      management: "Management: where the cash went",
       statements: "Financial statements",
       valuation: "Valuation",
       comps: "Comparables",

@@ -50,8 +50,11 @@ export const STATEMENT_ROWS: Record<StatementKey, Row[]> = {
     { key: "stockComp" },
     { key: "capex", outflow: true },
     { key: "freeCashFlow", total: true },
+    { key: "acquisitions", outflow: true },
     { key: "dividendsPaid", outflow: true },
     { key: "buybacks", outflow: true },
+    { key: "debtIssued" },
+    { key: "debtRepaid", outflow: true },
   ],
 };
 

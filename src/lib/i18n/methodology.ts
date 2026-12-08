@@ -96,6 +96,23 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "management",
+      title: "Gestión: a dónde fue el dinero",
+      body: [
+        "En Finanzas › Gestión: los diez últimos años fiscales del estado de flujos de caja de los 10-K (XBRL), sin ninguna consulta a FMP. Cada barra es un año: inversión en activos (capex), adquisiciones (netas de la caja adquirida), dividendos y recompras, apiladas; la línea sobre cada barra es el flujo de caja operativo del año. Una línea que la empresa no etiqueta cuenta como cero en las sumas (una empresa sin dividendos no los etiqueta) y la tabla la muestra como «—». Las cifras proyectadas o de los últimos cuatro trimestres no entran. [lib/management.ts, lib/quant/capital.ts]",
+        "Las frases suman los años con flujo de caja operativo: qué parte de ese flujo fue a cada uso, la deuda a largo plazo tomada menos la devuelta, y lo que queda (flujo + deuda neta − usos), que se quedó como caja, inversiones financieras u otros usos que estas líneas no nombran. Si es negativo, se pagó con caja, con ventas de inversiones o con acciones nuevas.",
+        "Las tres medidas de eficiencia:",
+        {
+          list: [
+            "Rentabilidad del dinero reinvertido (ROIIC), en los últimos 5 años: el aumento del beneficio operativo después de impuestos (NOPAT = resultado operativo × (1 − tipo efectivo del año)) del primer al último año, dividido entre lo reinvertido en los años siguientes al primero (capex + adquisiciones − amortización). El tipo efectivo es impuesto ÷ beneficio antes de impuestos, entre 0 % y 50 %; si no se puede leer, 21 %. Sin reinversión neta positiva no hay rentabilidad que medir y se dice.",
+            "Número de acciones al año: el cambio compuesto anual de las acciones diluidas, del primer al último año con dato. Negativo: las recompras superaron a las acciones emitidas (dilución neta de recompras).",
+            "Paga en acciones ÷ flujo de caja libre: la paga en acciones sumada sobre los años, dividida entre el flujo de caja libre (operativo − capex) de los mismos años. Al lado, las recompras como múltiplo de la paga en acciones: por encima de 1, las recompras compensaron con creces las acciones dadas al personal.",
+          ],
+        },
+        "Cada fórmula se comprueba contra scripts/reference/quant_reference.py (biblioteca estándar de Python). Son medidas, no notas: una rentabilidad alta sobre poca reinversión, o un año de una gran adquisición, pueden moverla mucho; cada medida dice los años que cubre.",
+      ],
+    },
+    {
       id: "glance",
       title: "Lo que dicen los datos",
       body: [
@@ -475,6 +492,23 @@ const en: MethodologyText = {
         "Each 10-K and 10-Q's text is read once and kept; when the SEC doesn't answer, it's tried again after 6 hours. Opening the card reads the newest report if nobody has; the watch job reads the rest.",
         "The watch job checks the companies someone follows (list, notebook or trades), least recently checked first, three times on weekdays. If your alerts are on, it sends each new card and each new red flag of the last 14 days to your phone, once. The first time it checks a company it only records what's there. Limit: Vercel runs our jobs only at fixed times, so an alert arrives within hours of the filing, not minutes.",
         "Limits: the sentences are found by rules, not understood; a flag can be missed when a report words it differently, and every card links to the filing to read in full. The demo sample didn't record reports' text or Form 4s. Companies that file a great deal (prospectus supplements, for instance) have less than two years in the SEC's recent list: the timeline says so and starts where the list starts.",
+      ],
+    },
+    {
+      id: "management",
+      title: "Management: where the cash went",
+      body: [
+        "In Financials › Management: the last ten fiscal years of the cash-flow statement in the 10-Ks (XBRL), with no FMP calls. Each bar is a year: capital spending (capex), acquisitions (net of the cash acquired), dividends and buybacks, stacked; the line across each bar is the year's operating cash flow. A line the company doesn't tag counts as zero in the sums (a company that pays no dividend tags none) and the table shows it as “—”. Projected figures and the last four quarters are left out. [lib/management.ts, lib/quant/capital.ts]",
+        "The sentences add up the years with operating cash flow: the share of that cash that went to each use, the long-term debt taken on less the debt repaid, and what's left (cash flow + net debt − uses), which stayed as cash, financial investments or uses these lines don't name. When it's negative, the difference was paid from cash, sales of investments or new shares.",
+        "The three efficiency measures:",
+        {
+          list: [
+            "Return on money reinvested (ROIIC), over the last 5 years: the rise in after-tax operating profit (NOPAT = operating income × (1 − the year's effective tax rate)) from the first year to the last, divided by what was reinvested in the years after the first (capex + acquisitions − depreciation). The effective rate is tax ÷ pretax income, kept within 0–50%; 21% when it can't be read. Without positive net reinvestment there's no return to measure, and the page says so.",
+            "Share count, a year: the compound yearly change in diluted shares from the first year with a figure to the last. Negative: buybacks outran the shares issued (dilution net of buybacks).",
+            "Stock pay ÷ free cash flow: stock pay summed over the years, divided by free cash flow (operating − capex) over the same years. Beside it, buybacks as a multiple of stock pay: above 1, buybacks more than offset the shares given to staff.",
+          ],
+        },
+        "Each formula is checked against scripts/reference/quant_reference.py (Python's standard library). These are measures, not grades: a high return on little reinvestment, or one year with a large acquisition, can move them a lot; each measure says which years it covers.",
       ],
     },
     {

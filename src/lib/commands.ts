@@ -10,6 +10,7 @@ const SIZE_WORDS = ["tamano", "size", "sizing", "kelly", "calculadora", "calcula
 export const SECTIONS = {
   overview: { words: ["resumen", "overview", "precio", "price"], path: "" },
   business: { words: ["negocio", "business", "calidad", "quality", "ratios"], path: "?tab=business&view=highlights" },
+  management: { words: ["gestion", "management", "direccion", "capital", "recompras", "buybacks", "roiic", "asignacion", "allocation", "dilucion", "dilution"], path: "?tab=business&view=management" },
   statements: { words: ["estados", "statements", "financials", "finanzas", "cuentas", "balance", "income", "resultados"], path: "?tab=business&view=income" },
   valuation: { words: ["valoracion", "valuation"], path: "?tab=valuation" },
   comps: { words: ["comparables", "comps", "peers", "pares"], path: "?tab=valuation&view=comps" },

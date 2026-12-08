@@ -24,6 +24,7 @@ const RatiosPanel = dynamic(() => import("./RatiosPanel"), { loading: tabLoading
 const ValuationPanel = dynamic(() => import("./ValuationPanel"), { loading: tabLoading });
 const FinancialStatements = dynamic(() => import("./FinancialStatements"), { loading: tabLoading });
 const FinancialHighlights = dynamic(() => import("./FinancialHighlights"), { loading: tabLoading });
+const ManagementCard = dynamic(() => import("./management/ManagementCard"), { loading: tabLoading });
 const FilingsPanel = dynamic(() => import("./FilingsPanel"), { loading: tabLoading });
 const InsidersPanel = dynamic(() => import("./InsidersPanel"), { loading: tabLoading });
 const InstitutionsPanel = dynamic(() => import("./InstitutionsPanel"), { loading: tabLoading });
@@ -32,9 +33,9 @@ const ResearchPanel = dynamic(() => import("./research/ResearchPanel"), { loadin
 
 type Tab = "overview" | "business" | "valuation" | "filings" | "research";
 const TABS: Tab[] = ["overview", "business", "valuation", "filings", "research"];
-type BusinessView = "highlights" | "income" | "balance" | "cashflow";
+type BusinessView = "highlights" | "management" | "income" | "balance" | "cashflow";
 type FilingsView = "watch" | "filings" | "insiders" | "institutions";
-const BUSINESS_VIEWS: BusinessView[] = ["highlights", "income", "balance", "cashflow"];
+const BUSINESS_VIEWS: BusinessView[] = ["highlights", "management", "income", "balance", "cashflow"];
 const FILINGS_VIEWS: FilingsView[] = ["watch", "filings", "insiders", "institutions"];
 type ValuationView = "comps" | "history" | "dcf";
 const VALUATION_VIEWS: ValuationView[] = ["comps", "history", "dcf"];
@@ -258,6 +259,10 @@ export default function StockView({
                 <RatiosPanel symbol={symbol} />
               </Deep>
             </div>
+          ) : businessView === "management" ? (
+            <Deep>
+              <ManagementCard symbol={symbol} />
+            </Deep>
           ) : (
             <Deep>
               <FinancialStatements symbol={symbol} statement={businessView} />

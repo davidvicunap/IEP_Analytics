@@ -302,7 +302,7 @@ const es = {
       estimatedNote: "Estimado a partir de los resultados del {b} (8-K); sin confirmar.",
     },
     tabs: { overview: "Resumen", business: "Finanzas", valuation: "Valoración", filings: "Informes", research: "Mi análisis" },
-    views: { watch: "Vigilancia", highlights: "Lo esencial", income: "Resultados", balance: "Balance", cashflow: "Flujo de caja", filings: "Informes SEC", insiders: "Directivos", institutions: "Instituciones" },
+    views: { watch: "Vigilancia", highlights: "Lo esencial", management: "Gestión", income: "Resultados", balance: "Balance", cashflow: "Flujo de caja", filings: "Informes SEC", insiders: "Directivos", institutions: "Instituciones" },
     addWatch: "Seguir",
     priceStored: "Último precio guardado ({d}).",
     priceClose: "Precio de cierre del {d}.",
@@ -610,6 +610,7 @@ const es = {
     sections: {
       overview: "Resumen",
       business: "Lo esencial y frente a su industria",
+      management: "Gestión: a dónde fue el dinero",
       statements: "Estados financieros",
       valuation: "Valoración",
       comps: "Comparables",
