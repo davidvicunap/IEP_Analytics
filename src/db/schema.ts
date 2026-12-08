@@ -42,12 +42,54 @@ export const companyMetrics = pgTable(
     cik: integer("cik").notNull(),
     year: integer("year").notNull(),
     inputs: jsonb("inputs").$type<Record<string, number>>().notNull(),
+    /** Per input: the concept, the filing's accession number and the period (lib/secFrames.ts FrameSource). */
+    sources: jsonb("sources").$type<Record<string, { c: string; a: string; e: string; s?: string }>>(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.cik, t.year] }), index("company_metrics_year_idx").on(t.year)],
 );
 
 export type CompanyMetrics = typeof companyMetrics.$inferSelect;
+
+/**
+ * One row per company and calendar quarter ("CY2026Q3") from SEC frames: revenue, operating and
+ * net income for the condition score's direction (the last four quarters against the four before).
+ */
+export const companyQuarters = pgTable(
+  "company_quarters",
+  {
+    cik: integer("cik").notNull(),
+    quarter: text("quarter").notNull(),
+    inputs: jsonb("inputs").$type<Record<string, number>>().notNull(),
+    sources: jsonb("sources").$type<Record<string, { c: string; a: string; e: string; s?: string }>>(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.quarter] }), index("company_quarters_quarter_idx").on(t.quarter)],
+);
+
+/**
+ * The condition score as it stood after each change (lib/condition.ts): a row is added when a
+ * company's score, a part, or the filings behind its figures change. Kept filing by filing.
+ */
+export const conditionHistory = pgTable(
+  "condition_history",
+  {
+    cik: integer("cik").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    /** 1–10, or null when too few parts could be scored. */
+    score: integer("score"),
+    /** Its rank in the industry group and the group's size. */
+    rank: integer("rank"),
+    groupSize: integer("group_size"),
+    /** Each part's decile and its measures' deciles: { profitability: { score: 7, measures: { roic: 8 } } }. */
+    parts: jsonb("parts").$type<Record<string, { score: number | null; measures: Record<string, number | null> }>>().notNull(),
+    /** The newest filing behind the company's own figures: accession number and period end. */
+    filing: jsonb("filing").$type<{ accn: string; end: string } | null>(),
+    /** The figures used: the reference year and the last quarter. */
+    basis: jsonb("basis").$type<{ year: number; quarter: string | null }>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.at] })],
+);
 
 /** Form 4 filings already read for an issuer (also failures, so they aren't retried daily). */
 export const insiderFilings = pgTable(

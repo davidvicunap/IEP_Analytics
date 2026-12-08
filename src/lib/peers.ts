@@ -1,11 +1,11 @@
 // Peer data for sector percentiles: SIC codes per company (SEC submissions, filled in
 // gradually, largest companies first) and yearly inputs for every filer (SEC frames).
-import { and, asc, eq, gte, isNull, lte, max, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, max, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { companyMetrics, securities } from "@/db/schema";
+import { companyMetrics, companyQuarters, securities } from "@/db/schema";
 import type { RatioInputs } from "./ratios";
 import { parseSubmissions, secJson, submissionsUrl } from "./sec";
-import { cleanInputs, collectYear, frameUrl, parseFrame, pickReferenceYear, type FetchJson } from "./secFrames";
+import { cleanInputs, collectQuarter, collectYear, frameUrl, parseFrame, pickReferenceYear, quarterCode, quartersUpTo, type FetchJson, type InputSources } from "./secFrames";
 
 const CHUNK = 500;
 const log = (event: string, extra: Record<string, unknown> = {}) => console.info(JSON.stringify({ event, ...extra }));
@@ -90,32 +90,104 @@ export async function refreshCompanyMetrics(db: Db, now = new Date(), fetchJson:
   if (!year) throw new Error("metrics: no reference year");
 
   const listed = await db.selectDistinct({ cik: securities.cik }).from(securities).where(eq(securities.active, true));
-  const byCik = await collectYear(year, fetchJson, new Set(listed.map((r) => r.cik)));
+  const sources = new Map<number, InputSources>();
+  const byCik = await collectYear(year, fetchJson, new Set(listed.map((r) => r.cik)), sources);
   if (byCik.size === 0) throw new Error("metrics: frames returned no listed companies");
 
   const updatedAt = new Date();
-  const rows = [...byCik.entries()].map(([cik, inputs]) => ({ cik, year, inputs: inputs as Record<string, number>, updatedAt }));
+  const rows = [...byCik.entries()].map(([cik, inputs]) => ({ cik, year, inputs: inputs as Record<string, number>, sources: (sources.get(cik) ?? {}) as Record<string, { c: string; a: string; e: string }>, updatedAt }));
   for (let i = 0; i < rows.length; i += CHUNK) {
     await db
       .insert(companyMetrics)
       .values(rows.slice(i, i + CHUNK))
       .onConflictDoUpdate({
         target: [companyMetrics.cik, companyMetrics.year],
-        set: { inputs: sql`excluded.inputs`, updatedAt: sql`excluded.updated_at` },
+        set: { inputs: sql`excluded.inputs`, sources: sql`excluded.sources`, updatedAt: sql`excluded.updated_at` },
       });
   }
   return { year, companies: rows.length };
 }
 
+// ---- Quarters and past years, for the condition score -----------------------------------------
+
+/** Quarters the direction reads: the last four and the four before them. */
+export const QUARTERS_KEPT = 8;
+/** Days after a quarter's end before it counts as reported (10-Qs are due within 40 to 45 days). */
+export const QUARTER_SETTLE_DAYS = 50;
+/** Past years kept for the score's history and track record, before the year before the reference year. */
+export const PAST_YEARS = 6;
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+
+/** The latest calendar quarter that ended at least QUARTER_SETTLE_DAYS ago. */
+export function referenceQuarter(now: Date): string {
+  const settled = new Date(now.getTime() - QUARTER_SETTLE_DAYS * 86_400_000);
+  const y = settled.getUTCFullYear();
+  const q = Math.floor(settled.getUTCMonth() / 3); // quarters fully ended before this month's quarter
+  return q === 0 ? quarterCode(y - 1, 4) : quarterCode(y, q);
+}
+
 /**
- * Whether a year's stored inputs include the figures the screener's scores read (current assets,
- * added after the first frames were stored): rows from before that need refreshing.
+ * Which quarters to (re)read: missing ones, and the two newest when older than a week (late
+ * filers keep arriving). Newest first, at most `limit` per run.
+ */
+export function quartersToRefresh(wanted: string[], stored: Map<string, Date>, now: Date, limit: number): string[] {
+  const newest = new Set(wanted.slice(-2));
+  return [...wanted]
+    .reverse()
+    .filter((q) => {
+      const at = stored.get(q);
+      return !at || (newest.has(q) && now.getTime() - at.getTime() > WEEK_MS);
+    })
+    .slice(0, limit);
+}
+
+/** Stores up to `limit` quarters of revenue, operating and net income for every listed company. */
+export async function refreshCompanyQuarters(db: Db, now = new Date(), fetchJson: FetchJson = secJson, limit = 2) {
+  const wanted = quartersUpTo(referenceQuarter(now), QUARTERS_KEPT);
+  const have = await db
+    .select({ quarter: companyQuarters.quarter, at: max(companyQuarters.updatedAt) })
+    .from(companyQuarters)
+    .where(inArray(companyQuarters.quarter, wanted))
+    .groupBy(companyQuarters.quarter);
+  const todo = quartersToRefresh(wanted, new Map(have.map((h) => [h.quarter, h.at ?? new Date(0)])), now, limit);
+  if (!todo.length) return { fresh: true, quarters: wanted.at(-1) };
+  const listed = new Set((await db.selectDistinct({ cik: securities.cik }).from(securities).where(eq(securities.active, true))).map((r) => r.cik));
+  const done: { quarter: string; companies: number }[] = [];
+  for (const quarter of todo) {
+    const sources = new Map<number, InputSources>();
+    const byCik = await collectQuarter(quarter, fetchJson, listed, sources);
+    const updatedAt = new Date();
+    const rows = [...byCik.entries()].map(([cik, inputs]) => ({ cik, quarter, inputs: inputs as Record<string, number>, sources: (sources.get(cik) ?? {}) as Record<string, { c: string; a: string; e: string }>, updatedAt }));
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      await db
+        .insert(companyQuarters)
+        .values(rows.slice(i, i + CHUNK))
+        .onConflictDoUpdate({
+          target: [companyQuarters.cik, companyQuarters.quarter],
+          set: { inputs: sql`excluded.inputs`, sources: sql`excluded.sources`, updatedAt: sql`excluded.updated_at` },
+        });
+    }
+    done.push({ quarter, companies: rows.length });
+  }
+  return { quarters: done };
+}
+
+/** The newest past year (before the year before `latest`) that isn't stored yet, or null. */
+export async function missingPastYear(db: Db, latest: number): Promise<number | null> {
+  const years = new Set((await db.selectDistinct({ year: companyMetrics.year }).from(companyMetrics)).map((r) => r.year));
+  for (let y = latest - 2; y >= latest - 1 - PAST_YEARS; y--) if (!years.has(y)) return y;
+  return null;
+}
+
+/**
+ * Whether a year's stored inputs include the figures the scores read (stock pay and the filing
+ * sources were the last added): rows stored before that need refreshing.
  */
 export async function metricsComplete(db: Db, year: number): Promise<boolean> {
   const [row] = await db
     .select({ cik: companyMetrics.cik })
     .from(companyMetrics)
-    .where(and(eq(companyMetrics.year, year), sql`${companyMetrics.inputs} ->> 'currentAssets' is not null`))
+    .where(and(eq(companyMetrics.year, year), sql`${companyMetrics.inputs} ->> 'stockComp' is not null`, sql`${companyMetrics.sources} is not null`))
     .limit(1);
   return !!row;
 }

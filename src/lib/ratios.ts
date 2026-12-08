@@ -38,11 +38,17 @@ export interface RatioInputs {
   dilutedShares?: number;
   assetsPrev?: number; // total assets at the end of the year before
   revenueAmbiguous?: number; // 1 when the SEC data has two revenue totals more than 2 % apart
+  // For the condition score's treatment of shareholders and financial strength (lib/condition.ts).
+  stockComp?: number;
+  dividendsPaid?: number;
+  buybacks?: number;
+  interestExpense?: number;
 }
 export const INPUT_KEYS: (keyof RatioInputs)[] = [
   "revenue", "revenuePrev", "grossProfit", "costOfRevenue", "operatingIncome", "netIncome",
   "eps", "epsPrev", "ocf", "capex", "equity", "assets", "longTermDebt", "currentDebt", "cash", "depreciation",
   "currentAssets", "currentLiabilities", "retainedEarnings", "totalLiabilities", "dilutedShares", "assetsPrev", "revenueAmbiguous",
+  "stockComp", "dividendsPaid", "buybacks", "interestExpense",
 ];
 
 /** Ratios divided by (or growing from) revenue. */
@@ -176,6 +182,10 @@ export function inputsFromStatements(set: StatementSet): RatioInputs[] {
       totalLiabilities: v("totalLiabilities", i),
       dilutedShares: v("dilutedShares", i),
       assetsPrev: prevOk ? v("totalAssets", i - 1) : undefined,
+      stockComp: v("stockComp", i),
+      dividendsPaid: v("dividendsPaid", i),
+      buybacks: v("buybacks", i),
+      interestExpense: v("interestExpense", i),
     };
     for (const k of INPUT_KEYS) if (inputs[k] === undefined) delete inputs[k];
     return inputs;
