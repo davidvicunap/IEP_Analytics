@@ -162,6 +162,13 @@
       "when": 1796768960701,
       "tag": "0022_segment_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796781645159,
+      "tag": "0023_outlook_texts",
+      "breakpoints": true
     }
   ]
 }

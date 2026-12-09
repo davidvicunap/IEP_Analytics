@@ -67,7 +67,9 @@ async function page({ width = 1280, height = 900, lang = "es", theme = "light", 
 }
 async function axe(p) {
   // Audit the settled page: text caught halfway through a fade (the pinned quote, 150 ms) reads as
-  // low contrast. Only CSS transitions are waited for; spinners and skeletons loop forever.
+  // low contrast. Only CSS transitions are waited for; spinners and skeletons loop forever. A few
+  // frames first: a scroll's observer (which starts that fade) reports at the next frame.
+  await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r(null))))));
   await p
     .waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== "running"), null, { timeout: 2000 })
     .catch(() => {});
@@ -1565,6 +1567,66 @@ await test("segments: revenue by segment, region and product line from the lates
   }
   await picker.getByRole("button", { name: "Regiones" }).tap();
   await ko.getByRole("region", { name: "Regiones de KO: ingresos por año según el 10-K" }).waitFor();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  await axe(phone);
+  await phone.context().close();
+});
+
+await test("promises against results: last year's 10-K outlook beside this year's figures; with AI on, each claim quotes its sentence and the figures it was checked against; a company with one 10-K says so; phones from 320 px", async () => {
+  // Without an AI key (the demo): the sentences and the figures, side by side, and why there's no matching.
+  const p = await page({ lang: "en", secSample: true });
+  await p.goto(base + "/stock/NVDA?tab=business&view=management");
+  const nvda = p.getByTestId("promises");
+  await nvda.getByRole("heading", { name: "Promises against results" }).waitFor();
+  await nvda.getByText(/^What the FY2025 10-K said the company expected, against what the FY2026 10-K reports\./).waitFor();
+  await nvda.getByText(/^\d+ sentences from the MD&A about what the company expected, and \d+ figures from the next 10-K\.$/).waitFor();
+  await nvda.getByText(/isn't switched on here/).waitFor();
+  const all = nvda.getByTestId("promises-all");
+  await all.getByText(/^Everything read: \d+ sentences and \d+ figures$/).click();
+  await all.getByText(/We expect to increase capital expenditures in fiscal year 2026/).waitFor();
+  await all.getByText(/^Capital spending · FY2026: /).waitFor();
+  assert((await nvda.getByRole("link", { name: "How the outlook is read and matched" }).getAttribute("href")) === "/methodology#promises", "methodology link");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // With AI on (stubbed: no real call): asked for, written, and every claim shows what it rests on.
+  const on = await page({ lang: "en", secSample: true });
+  let real = null;
+  await on.route(/\/api\/promises\/ORCL/, async (r) => {
+    if (!real) real = await (await r.fetch({ method: "GET" })).json();
+    const d = { ...real.data, canGenerate: true };
+    delete d.why;
+    if (r.request().method() !== "POST") return r.fulfill(json({ ...real, data: d }));
+    const s = d.statements.find((x) => /cloud services revenues relative to our total revenues/.test(x.text));
+    const f = d.facts.find((x) => x.label === "Revenue · FY2026");
+    assert(s && f, "the ORCL sample's sentence and figure");
+    r.fulfill(json({ ...real, data: { ...d, generatedAt: "2026-12-08T15:00:00Z", model: "claude-opus-5-5", claims: [
+      { expected: "Cloud would keep growing as a share of revenue.", sentences: [s.id], outcome: "unclear", happened: "The figures give total revenue, not cloud services on their own.", results: [] },
+      { expected: "Revenue would keep rising.", sentences: [s.id], outcome: "met", happened: "Revenue rose.", results: [f.id] },
+    ] } }));
+  });
+  await on.goto(base + "/stock/ORCL?tab=business&view=management");
+  const orcl = on.getByTestId("promises");
+  await orcl.getByRole("button", { name: "Check them against the results" }).click();
+  const claims = orcl.getByRole("list", { name: "What was expected, and what happened" });
+  await claims.getByText("Can't tell", { exact: true }).waitFor();
+  await claims.getByText("Met", { exact: true }).waitFor();
+  await claims.locator("blockquote", { hasText: /cloud services revenues relative to our total revenues/ }).first().waitFor();
+  await claims.getByText(/^Revenue · FY2026: /).waitFor();
+  await orcl.getByText(/^Matched by Claude \(claude-opus-5-5\)/).waitFor();
+  await axe(on);
+  assert(on.errors.length === 0, on.errors.join(" | "));
+  await on.context().close();
+
+  // A phone: a company whose filings list holds one 10-K says so; another's sentences fit at 320 px.
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/stock/JPM?tab=business&view=management");
+  await phone.getByTestId("promises").getByText(/^Por ahora solo hay un 10-K/).waitFor();
+  await phone.goto(base + "/stock/KO?tab=business&view=management");
+  await phone.getByTestId("promises-all").getByText(/^Todo lo leído: /).tap();
+  await phone.getByTestId("promises-all").getByText(/^Ingresos · FY2025: /).first().waitFor();
   const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert(over <= 0, `page overflows by ${over}px`);
   await axe(phone);

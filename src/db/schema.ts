@@ -384,6 +384,22 @@ export const segmentReports = pgTable(
 );
 
 /**
+ * Management report card, promises against results (lib/promises.ts): the outlook sentences in a
+ * 10-K's MD&A, read once per filing. A failed read is kept with its time and retried later.
+ */
+export const outlookTexts = pgTable(
+  "outlook_texts",
+  {
+    cik: integer("cik").notNull(),
+    accn: text("accn").notNull(),
+    status: text("status").notNull(), // "ok" | "failed"
+    result: jsonb("result"), // { sentences: string[], noMdna: boolean }
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.accn] })],
+);
+
+/**
  * Filing watch (lib/filingWatch.ts): what a 10-K or 10-Q's text says (going concern, material
  * weakness, outlook and lawsuits against the same form before it), read once per filing.
  * A failed read is kept with its time and retried later.

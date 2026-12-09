@@ -131,6 +131,24 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "promises",
+      title: "Promesas frente a resultados",
+      body: [
+        "En Finanzas › Gestión, al final: lo que el penúltimo 10-K dijo que la empresa esperaba, frente a lo que presenta el último. Sin ninguna consulta a FMP. [lib/promises.ts, lib/promisesData.ts]",
+        "Las perspectivas salen del MD&A del 10-K anterior (una petición a la SEC, una vez por informe): las frases que dicen que la empresa espera, prevé o anticipa algo, sin las de política contable (valor razonable, deterioro, impuestos diferidos, normas ASC), con las que nombran algo medible primero y hasta 30, en el orden del informe. Los resultados son las cifras del año que cubre el último 10-K frente al año anterior (ingresos, márgenes, resultado operativo, beneficio, BPA, I+D, flujo de caja, capex, recompras, dividendos, acciones) y los ingresos por segmento y región del mismo informe.",
+        "Como las perspectivas son texto, Claude las cruza con las cifras, solo cuando lo pides (cuesta dinero) y una vez por informe. Cada afirmación tiene que citar la frase en la que se basa y, salvo que las cifras no puedan decirlo, las cifras con las que se comprobó; una afirmación que no cita lo que le dimos se descarta. La página muestra junto a cada una la frase tal como se presentó (en inglés) y las cifras con su fuente.",
+        {
+          list: [
+            "Se cumplió: las cifras muestran lo que se esperaba.",
+            "No se cumplió: muestran lo contrario o claramente menos.",
+            "En parte: solo una parte.",
+            "No se puede saber: ninguna cifra dada lo dice (por ejemplo, el margen de un solo producto); se dice qué cifra haría falta.",
+          ],
+        },
+        "Es una lectura de IA y puede equivocarse; por eso cada afirmación enseña en qué se basa. No hay una nota ni un recuento de cuántas veces cumple la dirección, y nada de esto es una recomendación.",
+      ],
+    },
+    {
       id: "glance",
       title: "Lo que dicen los datos",
       body: [
@@ -545,6 +563,24 @@ const en: MethodologyText = {
           ],
         },
         "The yearly change is compounded from the first year to the last; the operating margin appears when the filing gives the segment's operating income. Names are the filing's own labels; countries are named in your language.",
+      ],
+    },
+    {
+      id: "promises",
+      title: "Promises against results",
+      body: [
+        "In Financials › Management, at the end: what the second-latest 10-K said the company expected, against what the latest one reports. No FMP calls. [lib/promises.ts, lib/promisesData.ts]",
+        "The outlook comes from the earlier 10-K's MD&A (one request to the SEC, once per filing): the sentences saying the company expects, forecasts or anticipates something, without those on accounting policy (fair value, impairment, deferred tax, ASC standards), those naming something measurable first, up to 30, in the filing's order. The results are the figures for the year the latest 10-K covers against the year before (revenue, margins, operating income, net income, EPS, R&D, cash flow, capex, buybacks, dividends, shares) and revenue by segment and region from the same filing.",
+        "Because the outlook is plain text, Claude matches it to the figures, only when you ask (it costs money) and once per filing. Every claim must cite the sentence it rests on and, unless the figures can't tell, the figures it was checked against; a claim that doesn't cite what we gave it is dropped. The page shows beside each one the sentence as filed and the figures with their source.",
+        {
+          list: [
+            "Met: the figures show what was expected.",
+            "Not met: they show the opposite, or clearly short of it.",
+            "Partly met: some of it.",
+            "Can't tell: none of the figures given says (a single product's margin, say); the claim names the figure that would be needed.",
+          ],
+        },
+        "It's an AI's reading and can be wrong, which is why each claim shows what it rests on. There's no grade or tally of how often management delivers, and none of this is a recommendation.",
       ],
     },
     {

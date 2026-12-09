@@ -15,6 +15,7 @@ import { fmtBig, fmtFixed, fmtNum } from "@/lib/format";
 import { axisTicks, managementSummary, RETURN_SPAN, type ManagementSummary } from "@/lib/management";
 import { MIN_YEARS, USES, type CapitalYear, type CashUses, type Use } from "@/lib/quant/capital";
 import { useFinancials } from "../financialsHooks";
+import Promises from "./Promises";
 import Segments from "./Segments";
 import { IssueNote, Skeleton, SourceNote } from "../ui";
 import { ChartFrame } from "../ui/chart";
@@ -38,6 +39,7 @@ export default function ManagementCard({ symbol }: { symbol: string }) {
     <div className="space-y-12">
       <CashAndEfficiency symbol={symbol} />
       <Segments symbol={symbol} />
+      <Promises symbol={symbol} />
     </div>
   );
 }
