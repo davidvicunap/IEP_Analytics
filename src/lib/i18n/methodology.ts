@@ -113,6 +113,24 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "segments",
+      title: "Segmentos y regiones",
+      body: [
+        "En Finanzas › Gestión, debajo del dinero: los ingresos tal como los desglosa el último 10-K, leídos de su propio XBRL en sec.gov (los datos de empresa de la SEC no traen dimensiones), sin ninguna consulta a FMP. Se lee una vez por informe: el documento XBRL y sus etiquetas, tres peticiones a la SEC por cada 10-K nuevo, y el resultado se guarda. [lib/segments.ts, lib/segmentsData.ts]",
+        "Tres cortes, cuando el informe los da: segmentos (us-gaap:StatementBusinessSegmentsAxis), regiones (srt:StatementGeographicalAxis) y líneas de producto (srt:ProductOrServiceAxis). Cada línea es un miembro con una cifra anual de ingresos y sin otra dimensión; el concepto de ingresos es el que más cifras tiene en el informe, y el total es la cifra de la empresa en ese mismo concepto. Se muestran los tres años que da el informe.",
+        "Para que las líneas sumen el total sin contar nada dos veces:",
+        {
+          list: [
+            "Una línea que es la suma de otras (un subtotal) se quita.",
+            "Las partidas de conciliación (corporativo, eliminaciones) se añaden en gris debajo de los segmentos, salvo las que solo repiten la suma de los miembros o el total.",
+            "Si aún suman más que el total, se busca el conjunto de líneas que lo iguala en todos los años (a menos de un 0,5 %); las demás son otra forma de cortar los mismos ingresos y la página dice cuáles quedaron fuera. Si ningún conjunto lo iguala, las líneas se solapan y la página lo dice: cada parte sigue siendo del total.",
+            "Lo que ninguna línea nombra aparece como «Sin desglosar en esta línea» cuando pasa del 0,5 % del total.",
+          ],
+        },
+        "La variación anual es compuesta entre el primer y el último año; el margen operativo, cuando el informe da el resultado operativo del segmento. Los nombres son las etiquetas del propio informe; los países, con su nombre en tu idioma.",
+      ],
+    },
+    {
       id: "glance",
       title: "Lo que dicen los datos",
       body: [
@@ -509,6 +527,24 @@ const en: MethodologyText = {
           ],
         },
         "Each formula is checked against scripts/reference/quant_reference.py (Python's standard library). These are measures, not grades: a high return on little reinvestment, or one year with a large acquisition, can move them a lot; each measure says which years it covers.",
+      ],
+    },
+    {
+      id: "segments",
+      title: "Segments and regions",
+      body: [
+        "In Financials › Management, below the cash: revenue the way the latest 10-K breaks it down, read from that filing's own XBRL at sec.gov (the SEC's company facts carry no dimensions), with no FMP calls. Each filing is read once: the XBRL document and its labels, three requests to the SEC per new 10-K, and the result is stored. [lib/segments.ts, lib/segmentsData.ts]",
+        "Three cuts, when the filing gives them: segments (us-gaap:StatementBusinessSegmentsAxis), regions (srt:StatementGeographicalAxis) and product lines (srt:ProductOrServiceAxis). Each line is a member with a yearly revenue figure and no other dimension; the revenue concept is the one with the most figures in the filing, and the total is the company's figure in that same concept. The page shows the three years the filing gives.",
+        "So that the lines add up to the total without counting anything twice:",
+        {
+          list: [
+            "A line that is the sum of other lines (a subtotal) is dropped.",
+            "Reconciling items (corporate, eliminations) are added in grey below the segments, except those that only restate the members' sum or the total.",
+            "If the lines still add up to more than the total, the set of lines that matches it in every year (within 0.5%) is kept; the others are a second way of cutting the same revenue, and the page names them. If no set matches, the lines overlap and the page says so: each share is still of the total.",
+            "What no line names shows as “Not broken down on this line” when it is more than 0.5% of the total.",
+          ],
+        },
+        "The yearly change is compounded from the first year to the last; the operating margin appears when the filing gives the segment's operating income. Names are the filing's own labels; countries are named in your language.",
       ],
     },
     {

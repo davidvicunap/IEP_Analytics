@@ -155,6 +155,13 @@
       "when": 1796766344944,
       "tag": "0021_filing_watch",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796768960701,
+      "tag": "0022_segment_reports",
+      "breakpoints": true
     }
   ]
 }

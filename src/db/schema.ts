@@ -367,6 +367,23 @@ export const instPositions = pgTable(
 );
 
 /**
+ * Management report card (lib/segments.ts): a 10-K's revenue by segment, region and product line,
+ * read once from the filing's own XBRL instance (the SEC's company facts leave dimensions out).
+ * A failed read is kept with its time and retried later.
+ */
+export const segmentReports = pgTable(
+  "segment_reports",
+  {
+    cik: integer("cik").notNull(),
+    accn: text("accn").notNull(),
+    status: text("status").notNull(), // "ok" | "failed"
+    result: jsonb("result"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.accn] })],
+);
+
+/**
  * Filing watch (lib/filingWatch.ts): what a 10-K or 10-Q's text says (going concern, material
  * weakness, outlook and lawsuits against the same form before it), read once per filing.
  * A failed read is kept with its time and retried later.

@@ -1529,6 +1529,48 @@ await test("management: ten years of where the cash went, read year by year with
   await phone.context().close();
 });
 
+await test("segments: revenue by segment, region and product line from the latest 10-K's XBRL; a second cut of the same revenue is left out and said so; a phone at 320 px picks the cut", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  // Every sample company's 10-K gives at least two cuts, each with the total it is a share of.
+  for (const s of ["MSFT", "NVDA", "KO", "JPM", "ORCL"]) {
+    const r = await p.request.get(base + "/api/sec/segments/" + s).then((x) => x.json());
+    assert(r.ok && r.data.report, `${s} segments: ${JSON.stringify(r).slice(0, 200)}`);
+    const cuts = r.data.report.breakdowns;
+    assert(cuts.length >= 2 && cuts.every((b) => b.years.length === 3 && b.total.at(-1) > 0), `${s} cuts: ${cuts.map((b) => b.kind).join(", ")}`);
+  }
+  await p.goto(base + "/stock/MSFT?tab=business&view=management");
+  const seg = p.getByTestId("segments");
+  await seg.getByRole("heading", { name: "Segments and regions" }).waitFor();
+  await seg.getByRole("region", { name: "Segments of MSFT: revenue by year from the 10-K" }).waitFor();
+  await seg.getByRole("group", { name: "Break revenue down by" }).getByRole("button", { name: "Product lines" }).click();
+  const table = seg.getByRole("region", { name: "Product lines of MSFT: revenue by year from the 10-K" });
+  await table.getByRole("row", { name: /^Total revenue \$/ }).waitFor();
+  await seg.getByTestId("segments-says").getByText(/^Server Products and Cloud Services is the largest: \d+% of revenue in FY\d{4}\.$/).waitFor();
+  await seg.getByTestId("segments-note").getByText(/^Left out, because other lines add up to the same revenue: /).waitFor();
+  assert((await seg.getByRole("link", { name: "Open the filing" }).getAttribute("href")).startsWith("https://www.sec.gov/Archives/edgar/data/"), "filing link");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // A phone: the cuts fill the row, the reconciling lines say what they are, the table scrolls inside itself.
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/stock/KO?tab=business&view=management");
+  const ko = phone.getByTestId("segments");
+  await ko.getByRole("region", { name: "Segmentos de KO: ingresos por año según el 10-K" }).getByRole("row", { name: /^Eliminaciones / }).waitFor();
+  await ko.getByTestId("segments-says").getByText(/^Bottling Investments se redujo un \d+% al año/).waitFor();
+  const picker = ko.getByRole("group", { name: "Desglosar los ingresos por" });
+  for (const b of await picker.getByRole("button").all()) {
+    const box = await b.boundingBox();
+    assert(box.height >= 44 && box.x >= 0 && box.x + box.width <= 320, `picker button ${JSON.stringify(box)}`);
+  }
+  await picker.getByRole("button", { name: "Regiones" }).tap();
+  await ko.getByRole("region", { name: "Regiones de KO: ingresos por año según el 10-K" }).waitFor();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  await axe(phone);
+  await phone.context().close();
+});
+
 await test("methodology: the condition score's track record is drawn from past years' filings", async () => {
   const p = await page({ lang: "en", secSample: true });
   await p.goto(base + "/methodology#condition-track-record");

@@ -15,6 +15,7 @@ import { fmtBig, fmtFixed, fmtNum } from "@/lib/format";
 import { axisTicks, managementSummary, RETURN_SPAN, type ManagementSummary } from "@/lib/management";
 import { MIN_YEARS, USES, type CapitalYear, type CashUses, type Use } from "@/lib/quant/capital";
 import { useFinancials } from "../financialsHooks";
+import Segments from "./Segments";
 import { IssueNote, Skeleton, SourceNote } from "../ui";
 import { ChartFrame } from "../ui/chart";
 import { Stat, StatList } from "../ui/stat";
@@ -33,6 +34,15 @@ const money = (v: number) => (v < 0 ? `−$${fmtBig(-v)}` : `$${fmtBig(v)}`);
 const pct = (v: number, lang: Lang, digits = 0, sign = false) => `${fmtFixed(v * 100, lang, digits, sign)}%`;
 
 export default function ManagementCard({ symbol }: { symbol: string }) {
+  return (
+    <div className="space-y-12">
+      <CashAndEfficiency symbol={symbol} />
+      <Segments symbol={symbol} />
+    </div>
+  );
+}
+
+function CashAndEfficiency({ symbol }: { symbol: string }) {
   const { t } = useI18n();
   const M = t.management;
   const { state, retry } = useFinancials(symbol);
