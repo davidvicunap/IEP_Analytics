@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+<link:labelLink>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_JP" xlink:label="country_JP"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/srt/2025/elts/srt-2025.xsd#srt_AmericasMember" xlink:label="srt_AmericasMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_SoftwareSupportMember" xlink:label="orcl_SoftwareSupportMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudInfrastructureMember" xlink:label="orcl_CloudInfrastructureMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_DE" xlink:label="country_DE"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_EMEAMember" xlink:label="us-gaap_EMEAMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_US" xlink:label="country_US"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_SoftwareLicenseMember" xlink:label="orcl_SoftwareLicenseMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_SoftwareRevenuesMember" xlink:label="orcl_SoftwareRevenuesMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudRevenuesMember" xlink:label="orcl_CloudRevenuesMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/srt/2025/elts/srt-2025.xsd#srt_AsiaPacificMember" xlink:label="srt_AsiaPacificMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_OtherCountriesMember" xlink:label="orcl_OtherCountriesMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_GB" xlink:label="country_GB"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudApplicationsMember" xlink:label="orcl_CloudApplicationsMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_OperatingSegmentsMember" xlink:label="us-gaap_OperatingSegmentsMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_OperatingSegmentsMember" xlink:label="us-gaap_OperatingSegmentsMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_US" xlink:label="country_US"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_JP" xlink:label="country_JP"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_OperatingSegmentsMember" xlink:label="us-gaap_OperatingSegmentsMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_OperatingSegmentsMember" xlink:label="us-gaap_OperatingSegmentsMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/srt/2025/elts/srt-2025.xsd#srt_AmericasMember" xlink:label="srt_AmericasMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_EMEAMember" xlink:label="us-gaap_EMEAMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/srt/2025/elts/srt-2025.xsd#srt_AsiaPacificMember" xlink:label="srt_AsiaPacificMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_SoftwareLicenseMember" xlink:label="orcl_SoftwareLicenseMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_SoftwareSupportMember" xlink:label="orcl_SoftwareSupportMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_SoftwareRevenuesMember" xlink:label="orcl_SoftwareRevenuesMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudApplicationsMember" xlink:label="orcl_CloudApplicationsMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudInfrastructureMember" xlink:label="orcl_CloudInfrastructureMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudRevenuesMember" xlink:label="orcl_CloudRevenuesMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_US" xlink:label="country_US"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_GB" xlink:label="country_GB"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_DE" xlink:label="country_DE"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_JP" xlink:label="country_JP"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_OtherCountriesMember" xlink:label="orcl_OtherCountriesMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_OperatingSegmentsMember" xlink:label="us-gaap_OperatingSegmentsMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_US" xlink:label="country_US"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_JP" xlink:label="country_JP"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudAndSoftwareBusinessMember" xlink:label="orcl_CloudAndSoftwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_OperatingSegmentsMember" xlink:label="us-gaap_OperatingSegmentsMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_HardwareBusinessMember" xlink:label="orcl_HardwareBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_ServicesBusinessMember" xlink:label="orcl_ServicesBusinessMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_OperatingSegmentsMember" xlink:label="us-gaap_OperatingSegmentsMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/srt/2025/elts/srt-2025.xsd#srt_AmericasMember" xlink:label="srt_AmericasMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2025/elts/us-gaap-2025.xsd#us-gaap_EMEAMember" xlink:label="us-gaap_EMEAMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/srt/2025/elts/srt-2025.xsd#srt_AsiaPacificMember" xlink:label="srt_AsiaPacificMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_SoftwareLicenseMember" xlink:label="orcl_SoftwareLicenseMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_SoftwareSupportMember" xlink:label="orcl_SoftwareSupportMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_SoftwareRevenuesMember" xlink:label="orcl_SoftwareRevenuesMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudApplicationsMember" xlink:label="orcl_CloudApplicationsMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudInfrastructureMember" xlink:label="orcl_CloudInfrastructureMember"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_CloudRevenuesMember" xlink:label="orcl_CloudRevenuesMember"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_US" xlink:label="country_US"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_GB" xlink:label="country_GB"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_DE" xlink:label="country_DE"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.sec.gov/country/2025/country-2025.xsd#country_JP" xlink:label="country_JP"/>
+<link:loc xlink:type="locator" xlink:href="orcl-20260531.xsd#orcl_OtherCountriesMember" xlink:label="orcl_OtherCountriesMember"/>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="country_JP_lbl" xlink:role="http://www.xbrl.org/2003/role/label">JAPAN</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="country_JP_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Japan [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="srt_AmericasMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Americas [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="srt_AmericasMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Americas [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_SoftwareSupportMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Software Support [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_SoftwareSupportMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Software Support [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_SoftwareSupportMember_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation">Software support.</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudInfrastructureMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Cloud Infrastructure [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudInfrastructureMember_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation">Cloud Infrastructure.</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudInfrastructureMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Cloud Infrastructure [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="country_DE_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Germany [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="country_DE_lbl" xlink:role="http://www.xbrl.org/2003/role/label">GERMANY</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="us-gaap_EMEAMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">EMEA [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="us-gaap_EMEAMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">EMEA [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="country_US_lbl" xlink:role="http://www.xbrl.org/2003/role/label">UNITED STATES</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="country_US_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">US [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="country_US_lbl" xlink:role="http://www.xbrl.org/2003/role/verboseLabel">U.S. [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudAndSoftwareBusinessMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Cloud and Software Business [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudAndSoftwareBusinessMember_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation">Cloud and software business.</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudAndSoftwareBusinessMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Cloud and Software [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_SoftwareLicenseMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Software License [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_SoftwareLicenseMember_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation">Software license.</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_SoftwareLicenseMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Software License [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_SoftwareRevenuesMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Software Revenues [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_SoftwareRevenuesMember_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation">Software Revenues.</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_SoftwareRevenuesMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Software Revenues [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudRevenuesMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Cloud Revenues [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudRevenuesMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Cloud Revenues [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudRevenuesMember_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation">Cloud Revenues.</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_ServicesBusinessMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Services Business [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_ServicesBusinessMember_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation">Services business.</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_ServicesBusinessMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Services [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="srt_AsiaPacificMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Asia Pacific [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="srt_AsiaPacificMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Asia Pacific [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_OtherCountriesMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Other Countries [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_OtherCountriesMember_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation">Other countries [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_OtherCountriesMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Other countries [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="country_GB_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">United Kingdom [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="country_GB_lbl" xlink:role="http://www.xbrl.org/2003/role/label">UNITED KINGDOM</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudApplicationsMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Cloud Applications [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudApplicationsMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Cloud Applications [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_CloudApplicationsMember_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation">Cloud Applications.</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="us-gaap_OperatingSegmentsMember_lbl" xlink:role="http://www.xbrl.org/2003/role/verboseLabel">Total for operating segments [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="us-gaap_OperatingSegmentsMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Operating Segments [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="us-gaap_OperatingSegmentsMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Operating Segments [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_HardwareBusinessMember_lbl" xlink:role="http://www.xbrl.org/2003/role/verboseLabel">Hardware [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_HardwareBusinessMember_lbl" xlink:role="http://www.xbrl.org/2003/role/terseLabel">Hardware [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_HardwareBusinessMember_lbl" xlink:role="http://www.xbrl.org/2003/role/label">Hardware Business [Member]</link:label>
+<link:label xml:lang="en-US" xlink:type="resource" xlink:label="orcl_HardwareBusinessMember_lbl" xlink:role="http://www.xbrl.org/2003/role/documentation">Hardware support and other.</link:label>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="country_JP" xlink:to="country_JP_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="srt_AmericasMember" xlink:to="srt_AmericasMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="orcl_SoftwareSupportMember" xlink:to="orcl_SoftwareSupportMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="orcl_CloudInfrastructureMember" xlink:to="orcl_CloudInfrastructureMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="country_DE" xlink:to="country_DE_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="us-gaap_EMEAMember" xlink:to="us-gaap_EMEAMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="country_US" xlink:to="country_US_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="orcl_CloudAndSoftwareBusinessMember" xlink:to="orcl_CloudAndSoftwareBusinessMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="orcl_SoftwareLicenseMember" xlink:to="orcl_SoftwareLicenseMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="orcl_SoftwareRevenuesMember" xlink:to="orcl_SoftwareRevenuesMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="orcl_CloudRevenuesMember" xlink:to="orcl_CloudRevenuesMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="orcl_ServicesBusinessMember" xlink:to="orcl_ServicesBusinessMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="srt_AsiaPacificMember" xlink:to="srt_AsiaPacificMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="orcl_OtherCountriesMember" xlink:to="orcl_OtherCountriesMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="country_GB" xlink:to="country_GB_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="orcl_CloudApplicationsMember" xlink:to="orcl_CloudApplicationsMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="us-gaap_OperatingSegmentsMember" xlink:to="us-gaap_OperatingSegmentsMember_lbl"/>
+<link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="orcl_HardwareBusinessMember" xlink:to="orcl_HardwareBusinessMember_lbl"/>
+</link:labelLink>
+</link:linkbase>

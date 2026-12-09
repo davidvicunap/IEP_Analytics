@@ -174,3 +174,22 @@ describe("factor scores", () => {
     expect(ms).toBeLessThan(300);
   });
 });
+
+describe("the condition score", () => {
+  const scored = rows.map((r, i) => ({ ...r, condition: [8, 3, null, 10, 5][i] }));
+
+  it("filters on a minimum from 1 to 10 and sorts best first, companies without one last", () => {
+    const s = screen({ conditionMin: 5, sort: "condition", dir: "desc" });
+    expect(runScreen(scored, { ...s, size: "all" }).rows.map((r) => r.symbol)).toEqual(["BUYB", "SOFT", "AMBG"]);
+    expect(runScreen(scored, screen({ sort: "condition", dir: "desc", size: "all" })).rows.map((r) => r.symbol)).toEqual(["BUYB", "SOFT", "AMBG", "SHOE", "BANK"]);
+    expect(passes(scored[2], s)).toBe(false); // no score: it can't be shown to meet the minimum
+  });
+
+  it("keeps its minimum in the URL, whole scores from 1 to 10 only", () => {
+    const s = screen({ conditionMin: 7, sort: "condition", dir: "desc" });
+    const q = writeScreen(s);
+    expect(q).toBe("cs=7&sort=condition");
+    expect(parseScreen(new URLSearchParams(q))).toEqual(s);
+    for (const bad of ["0", "11", "6.5", "x"]) expect(parseScreen(new URLSearchParams(`cs=${bad}`)).conditionMin).toBeNull();
+  });
+});

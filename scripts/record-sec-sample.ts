@@ -14,7 +14,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "../src/db/schema";
 import type { Db } from "../src/db/client";
 import { parseFilings } from "../src/lib/filings";
-import { backfillSic, refreshCompanyMetrics } from "../src/lib/peers";
+import { backfillSic, missingPastYear, QUARTERS_KEPT, refreshCompanyMetrics, refreshCompanyQuarters } from "../src/lib/peers";
 import { fetchCompanyTickers, secUserAgent, submissionsUrl } from "../src/lib/sec";
 import { LINES, companyFactsUrl, parseCompanyFacts } from "../src/lib/secFinancials";
 import { refreshSecurities } from "../src/lib/securities";
@@ -105,6 +105,12 @@ async function main() {
   log("metrics", metrics);
   // The year before, for the screener's Piotroski F (the cron stores it the day after).
   log("metrics_prior", await refreshCompanyMetrics(db, new Date(), live, metrics.year - 1));
+  // The condition score's past years (its history and track record) and the quarters its
+  // direction reads: the cron fills these over its next runs.
+  for (let y = await missingPastYear(db, metrics.year); y !== null; y = await missingPastYear(db, metrics.year)) {
+    log("metrics_past", await refreshCompanyMetrics(db, new Date(), live, y));
+  }
+  log("quarters", await refreshCompanyQuarters(db, new Date(), live, QUARTERS_KEPT));
 
   // Only what this script writes: the 13F holders (record-13f-sample.ts) stay.
   for (const d of ["facts", "submissions"]) await rm(path.join(out, d), { recursive: true, force: true });
@@ -118,12 +124,20 @@ async function main() {
   }
 
   const rows = await db.select().from(securities).orderBy(sql`${securities.rank} asc nulls last`, securities.symbol);
-  const stored = await db.select({ cik: schema.companyMetrics.cik, year: schema.companyMetrics.year, inputs: schema.companyMetrics.inputs }).from(schema.companyMetrics);
+  const stored = await db
+    .select({ cik: schema.companyMetrics.cik, year: schema.companyMetrics.year, inputs: schema.companyMetrics.inputs, sources: schema.companyMetrics.sources })
+    .from(schema.companyMetrics);
+  const quarters = await db
+    .select({ cik: schema.companyQuarters.cik, quarter: schema.companyQuarters.quarter, inputs: schema.companyQuarters.inputs, sources: schema.companyQuarters.sources })
+    .from(schema.companyQuarters);
   await writeFile(
     path.join(out, "securities.json"),
     JSON.stringify(rows.map((r) => ({ symbol: r.symbol, cik: r.cik, name: r.name, exchange: r.exchange, rank: r.rank, sic: r.sic, sicDescription: r.sicDescription }))),
   );
-  await writeFile(path.join(out, "metrics.json"), JSON.stringify(stored.sort((a, b) => a.cik - b.cik || a.year - b.year)));
+  // Filing sources only for the years the condition score's evidence reads (the reference year and the one before).
+  const trimmed = stored.map((r) => (r.year >= metrics.year - 1 ? r : { ...r, sources: null }));
+  await writeFile(path.join(out, "metrics.json"), JSON.stringify(trimmed.sort((a, b) => a.cik - b.cik || a.year - b.year)));
+  await writeFile(path.join(out, "quarters.json"), JSON.stringify(quarters.sort((a, b) => a.cik - b.cik || a.quarter.localeCompare(b.quarter))));
   const manifest: SampleManifest = {
     recordedAt: new Date().toISOString(),
     symbols: SAMPLE,
@@ -132,7 +146,7 @@ async function main() {
     requests,
   };
   await writeFile(path.join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
-  log("done", { ...manifest, securities: rows.length, metrics: stored.length });
+  log("done", { ...manifest, securities: rows.length, metrics: stored.length, quarters: quarters.length });
   await client.close();
 }
 

@@ -67,7 +67,9 @@ async function page({ width = 1280, height = 900, lang = "es", theme = "light", 
 }
 async function axe(p) {
   // Audit the settled page: text caught halfway through a fade (the pinned quote, 150 ms) reads as
-  // low contrast. Only CSS transitions are waited for; spinners and skeletons loop forever.
+  // low contrast. Only CSS transitions are waited for; spinners and skeletons loop forever. A few
+  // frames first: a scroll's observer (which starts that fade) reports at the next frame.
+  await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => r(null))))));
   await p
     .waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== "running"), null, { timeout: 2000 })
     .catch(() => {});
@@ -1311,43 +1313,337 @@ await test("financials: highlights in words, statements in one unit, three readi
   await phone.context().close();
 });
 
-await test("overview: at a glance says why when no source can answer", async () => {
+await test("overview: the condition score says why when no source can answer", async () => {
   const p = await page();
-  await p.route(/\/api\/verdict\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
   await p.goto(base + "/stock/ORCL");
-  await p.locator("#glance").getByText("La fuente de datos no está configurada.").waitFor();
+  await p.locator("#condition").getByText("La fuente de datos no está configurada.").first().waitFor();
   await p.context().close();
 });
 
-await test("overview: at a glance on the SEC sample: the verdict's lines, why valuation is missing, each line opens its detail", async () => {
+await test("overview: the condition score on the SEC sample: the score and its industry, six parts with their evidence, price apart", async () => {
   const p = await page({ lang: "en", secSample: true });
   await p.goto(base + "/stock/KO");
-  const card = p.locator("#glance");
-  await card.getByRole("heading", { name: "At a glance" }).waitFor();
-  const v = await p.evaluate(() => fetch("/api/verdict/KO").then((r) => r.json()));
-  assert(v.ok && v.data.points.length > 0, `verdict: ${JSON.stringify(v).slice(0, 200)}`);
-  const lines = card.locator("button[data-level]");
-  await lines.first().waitFor();
-  assert((await lines.count()) === v.data.points.length, `${await lines.count()} lines for ${v.data.points.length} points`);
-  for (let i = 0; i < v.data.points.length; i++) assert((await lines.nth(i).getAttribute("data-level")) === v.data.points[i].level, `line ${i} level`);
-  // Demo prices are simulated, so valuation says why it's missing instead of a reading.
-  assert(v.data.issues.valuation === "demo_prices", `valuation issue: ${v.data.issues.valuation}`);
-  await card.getByTestId("glance-missing-valuation").getByText(/^No valuation: This needs real market prices\./).waitFor();
-  assert((await card.getByRole("link", { name: "How it's calculated" }).getAttribute("href")) === "/methodology#glance", "methodology link");
+  const card = p.locator("#condition");
+  await card.getByRole("heading", { name: "Business condition" }).waitFor();
+  const c = await p.evaluate(() => fetch("/api/sec/condition/KO").then((r) => r.json()));
+  assert(c.ok && c.data.score !== null, `condition: ${JSON.stringify(c).slice(0, 200)}`);
+  assert((await card.getByTestId("condition-score").innerText()) === String(c.data.score), "the headline is the API's score");
+  await card.getByText(new RegExp(`^Better than ${Math.round(c.data.betterThan * 100)}% of the other ${c.data.scored - 1} companies`)).waitFor();
+  for (const part of c.data.parts) {
+    const shown = await card.getByTestId(`condition-part-${part.key}`).innerText();
+    assert(shown.replace(/\s/g, "") === (part.score === null ? "—" : `${part.score}/10`), `${part.key}: ${shown}`);
+  }
+  // A part opens its evidence: each measure with the industry median, and the filing lines behind them.
+  const quality = card.locator("li[data-part=quality] > button");
+  await quality.click();
+  assert((await quality.getAttribute("aria-expanded")) === "true", "the part says it's open");
+  const table = card.getByRole("region", { name: "Cash and earnings quality: each measure against the industry" });
+  await table.getByRole("row", { name: /Operating cash flow \/ net income/ }).getByText(/^median /).waitFor();
+  const filing = card.getByRole("link", { name: /^10-K filed / }).first();
+  assert(/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/21344\//.test(await filing.getAttribute("href")), "links the filing at the SEC");
+  // Price stays apart, and in the demo it says why there's no reading.
+  await card.getByTestId("condition-price").getByText(/^This needs real market prices\./).waitFor();
+  assert((await card.getByRole("link", { name: "How it's calculated" }).getAttribute("href")) === "/methodology#condition", "methodology link");
+  assert((await card.getByRole("link", { name: "Compare with another company" }).getAttribute("href")) === "/compare?a=KO", "compare link");
+  // The year-on-year change says which part moved.
+  await card.getByTestId("condition-change").waitFor();
   await axe(p);
-  await lines.first().click();
-  await p.waitForURL(/tab=business&view=highlights/);
+  assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 
   const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
   await phone.goto(base + "/stock/KO");
-  await phone.locator("#glance button[data-level]").first().waitFor();
+  await phone.locator("#condition").getByRole("heading", { name: "Estado del negocio" }).waitFor();
+  await phone.locator("#condition li[data-part=strength] > button").click();
+  await phone.getByRole("region", { name: "Solidez financiera: cada medida frente a la industria" }).waitFor();
   const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert(over <= 0, `page overflows by ${over}px`);
-  const h = await phone.locator("#glance button[data-level]").first().evaluate((b) => b.getBoundingClientRect().height);
-  assert(h >= 44, `line is ${h}px tall`);
+  const h = await phone.locator("#condition li[data-part] > button").first().evaluate((b) => b.getBoundingClientRect().height);
+  assert(h >= 44, `part row is ${h}px tall`);
   await axe(phone);
   await phone.context().close();
+});
+
+await test("compare: two companies side by side from the address; tickers are checked; each column opens its stock", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  await p.goto(base + "/compare?a=MSFT&b=ORCL");
+  await p.getByRole("heading", { level: 1, name: "Compare two companies" }).waitFor();
+  const [a, b] = await p.evaluate(() => Promise.all(["MSFT", "ORCL"].map((s) => fetch(`/api/sec/condition/${s}`).then((r) => r.json()))));
+  for (const [s, c] of [["MSFT", a], ["ORCL", b]]) {
+    const shown = (await p.getByTestId(`compare-score-${s}`).innerText()).replace(/\s/g, "");
+    assert(shown === `${c.data.score}/10`, `${s}: ${shown}`);
+  }
+  const table = p.getByRole("region", { name: "Condition scores of MSFT and ORCL" });
+  await table.getByRole("row", { name: /^Financial strength/ }).waitFor();
+  await table.getByRole("row", { name: /^Debt \/ equity/ }).getByText(/^median /).first().waitFor();
+  // The same ticker twice, or junk, is refused in place.
+  const form = p.locator("form");
+  await form.getByLabel("Second company").fill("msft");
+  await form.getByRole("button", { name: "Compare" }).click();
+  await p.getByRole("alert").getByText("Pick two different companies.").waitFor();
+  await form.getByLabel("Second company").fill("12");
+  await form.getByRole("button", { name: "Compare" }).click();
+  await p.getByRole("alert").getByText(/^Type a ticker/).waitFor();
+  await form.getByLabel("Second company").fill("ko");
+  await form.getByRole("button", { name: "Compare" }).click();
+  await p.waitForURL(/\?a=MSFT&b=KO$/);
+  await p.getByTestId("compare-score-KO").waitFor();
+  await axe(p);
+  await p.getByRole("link", { name: "Open KO" }).click();
+  await p.waitForURL(/\/stock\/KO$/);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/compare?a=KO&b=NVDA");
+  await phone.getByTestId("compare-score-NVDA").waitFor();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  await axe(phone);
+  await phone.context().close();
+});
+
+await test("condition score in lists: a column in your companies and in the screener, sortable and filtered by a minimum", async () => {
+  const p = await page({ lang: "en", secSample: true, user: newUser(), watchlist: ["KO", "ORCL", "JPM"] });
+  const want = await p.request.get(base + "/api/sec/condition?s=KO,ORCL,JPM").then((r) => r.json());
+  assert(want.ok, `batch: ${JSON.stringify(want).slice(0, 200)}`);
+  const score = (s) => want.data.items[s]?.score ?? null;
+  await p.goto(base + "/");
+  for (const s of ["KO", "ORCL", "JPM"]) {
+    const cell = p.getByTestId(`condition-${s}`);
+    await p.waitForFunction((s) => document.querySelector(`[data-testid="condition-${s}"]`)?.textContent.trim().length > 0, s);
+    const shown = (await cell.locator("[aria-hidden=true]").first().innerText()).replace(/\s/g, "");
+    assert(shown === (score(s) === null ? "—" : `${score(s)}/10`), `${s}: ${shown} vs ${score(s)}`);
+  }
+  await axe(p);
+
+  // The screener: sorted by the score, best first; a minimum keeps only those at or above it.
+  const all = (await (await fetch(base + "/api/sec/screener?size=all")).json()).data.rows;
+  const scored = all.filter((r) => r.condition !== null).sort((a, b) => b.condition - a.condition);
+  assert(scored.length >= 20, `scored: ${scored.length}`);
+  await p.goto(base + "/screener?size=all&sort=condition");
+  const cells = p.getByTestId("screener-condition");
+  await p.waitForFunction(() => !document.querySelector("[aria-busy=true]") && document.querySelector("[data-testid=screener-condition]"));
+  const first = (await cells.first().innerText()).trim();
+  assert(first === String(scored[0].condition), `top ${first} vs ${scored[0].condition}`);
+  await p.getByLabel("Condition: minimum (1–10)").fill("8");
+  await p.waitForURL(/cs=8/);
+  await p.waitForFunction(() => !document.querySelector("[aria-busy=true]"));
+  await p.getByText(`${all.filter((r) => r.condition !== null && r.condition >= 8).length} of ${all.length} companies match`).waitFor();
+  const shown = (await cells.allInnerTexts()).map((t) => Number(t.trim()));
+  assert(shown.length > 0 && shown.every((n) => n >= 8), `shown ${shown}`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("filing watch: the Filings tab opens on a timeline of reports with their red flags, figures against a year before folded, what was checked; phones from 320 px", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  const w = await p.request.get(base + "/api/sec/watch/NVDA").then((r) => r.json());
+  assert(w.ok, `watch: ${JSON.stringify(w).slice(0, 200)}`);
+  const flags = w.data.cards.reduce((n, c) => n + c.flags.length, 0);
+  await p.goto(base + "/stock/NVDA?tab=filings");
+  const view = p.getByTestId("watch");
+  await view.getByRole("heading", { name: "Filing watch" }).waitFor();
+  await view.getByTestId("watch-summary").getByText(flags === 1 ? "One red flag in the last two years." : `${flags} red flags in the last two years.`).waitFor();
+  // Every card the API gives, each flag with its words, and each card's filing at the SEC.
+  assert((await view.locator("[data-testid^=watch-card-]").count()) === w.data.cards.length, "a card per filing");
+  const late = w.data.cards.find((c) => c.flags.some((f) => f.kind === "lateFiling"));
+  if (late) {
+    const card = view.getByTestId(`watch-card-${late.id}`);
+    await card.locator("[data-flag=lateFiling]").getByText(/^Filed late\./).waitFor();
+    assert((await card.getByRole("link", { name: new RegExp(`^${late.form} of .* at the SEC$`) }).getAttribute("href")) === late.url, "links the filing");
+  }
+  // The figures fold open into their table.
+  const report = w.data.cards.find((c) => c.figures.some((f) => f.before !== null));
+  const fold = view.getByTestId(`watch-card-${report.id}`).getByTestId("watch-figures");
+  await fold.locator("summary").click();
+  await fold.getByRole("region", { name: new RegExp(`^${report.form} of .*: figures against the same period a year before$`) }).getByRole("row", { name: /^Revenue/ }).waitFor();
+  // Only the flagged cards, when asked.
+  await view.getByLabel("Only cards with red flags").check();
+  assert((await view.locator("[data-testid^=watch-card-]").count()) === w.data.cards.filter((c) => c.flags.length).length, "only flagged cards");
+  // What wasn't read is said once, not on every card.
+  await view.getByTestId("watch-checked").getByText("not in the demo sample").first().waitFor();
+  assert((await view.getByText(/didn't record reports' text/).count()) === 0, "the demo note is said once, under what was checked");
+  assert((await view.getByRole("link", { name: "How each red flag is found" }).getAttribute("href")) === "/methodology#filing-watch", "methodology link");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // A company whose recent list doesn't reach two years back says where the timeline starts.
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/stock/JPM?tab=filings&view=watch");
+  await phone.getByTestId("watch-covered").getByText(/^Esta empresa presenta tantos documentos/).waitFor();
+  await phone.getByTestId("watch-figures").first().locator("summary").click();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  const h = await phone.getByTestId("watch-figures").first().locator("summary").evaluate((e) => e.getBoundingClientRect().height);
+  assert(h >= 44, `fold is ${h}px tall`);
+  await axe(phone);
+  await phone.context().close();
+});
+
+await test("management: ten years of where the cash went, read year by year with the keys, what the years add up to and capital efficiency; a bank says why there are no shares; phones from 320 px", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  const fin = await p.request.get(base + "/api/sec/financials/NVDA").then((r) => r.json());
+  assert(fin.ok, `financials: ${JSON.stringify(fin).slice(0, 200)}`);
+  const labels = fin.data.annual.periods.map((x) => x.label).slice(-10);
+  await p.goto(base + "/stock/NVDA?tab=business");
+  await p.getByRole("group", { name: "Financials" }).getByRole("button", { name: "Management" }).click();
+  await p.waitForURL(/view=management/);
+  const view = p.getByTestId("management");
+  await view.getByRole("heading", { name: "Where the cash went" }).waitFor();
+  // The readout starts on the latest year; the keys walk the years.
+  const readout = view.getByTestId("management-readout");
+  await readout.getByText(new RegExp(`^${labels.at(-1)}: operating cash flow \\$`)).waitFor();
+  const chart = view.getByTestId("management-chart");
+  await chart.focus();
+  await p.keyboard.press("ArrowLeft");
+  await readout.getByText(new RegExp(`^${labels.at(-2)}: `)).waitFor();
+  await p.keyboard.press("Home");
+  await readout.getByText(new RegExp(`^${labels[0]}: `)).waitFor();
+  // The sentences: the years they cover, the gap in capital spending NVDA's own tag leaves, the return.
+  const says = view.getByTestId("management-says");
+  await says.getByText(new RegExp(`^From ${labels[0]} to ${labels.at(-1)} the business brought in \\$`)).waitFor();
+  await says.getByText(/^Where that cash went: \d+% to capital spending, \d+% to acquisitions, \d+% to dividends, and \d+% to buybacks\.$/).waitFor();
+  await says.getByText(/the filings give no capital spending under the standard XBRL tags/).waitFor();
+  await says.getByText(/each dollar reinvested added about \$/).waitFor();
+  const eff = view.getByTestId("management-efficiency");
+  for (const name of ["Return on money reinvested", "Share count, a year", "Stock pay ÷ free cash flow"]) await eff.getByText(name, { exact: true }).waitFor();
+  // The figures by year: newest first, a missing figure as a dash.
+  await view.getByText("See the figures by year").click();
+  const table = view.getByRole("region", { name: "Where the cash went, NVDA" });
+  await table.getByRole("row", { name: new RegExp(`^${labels.at(-1)} `) }).waitFor();
+  assert((await view.getByRole("link", { name: "How each measure is worked out" }).getAttribute("href")) === "/methodology#management", "methodology link");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // A bank: operating cash flow nets to less than nothing, so no shares; the chart and the share count stay.
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/stock/JPM?tab=business&view=management");
+  const bank = phone.getByTestId("management");
+  await bank.getByTestId("management-says").getByText(/^El flujo de caja operativo sumó −\$.* así que no hay una parte que repartir/).waitFor();
+  await bank.getByTestId("management-efficiency").getByText("Faltan las cifras de algún año en los informes").first().waitFor();
+  await bank.getByTestId("management-chart").tap();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  await axe(phone);
+  await phone.context().close();
+});
+
+await test("segments: revenue by segment, region and product line from the latest 10-K's XBRL; a second cut of the same revenue is left out and said so; a phone at 320 px picks the cut", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  // Every sample company's 10-K gives at least two cuts, each with the total it is a share of.
+  for (const s of ["MSFT", "NVDA", "KO", "JPM", "ORCL"]) {
+    const r = await p.request.get(base + "/api/sec/segments/" + s).then((x) => x.json());
+    assert(r.ok && r.data.report, `${s} segments: ${JSON.stringify(r).slice(0, 200)}`);
+    const cuts = r.data.report.breakdowns;
+    assert(cuts.length >= 2 && cuts.every((b) => b.years.length === 3 && b.total.at(-1) > 0), `${s} cuts: ${cuts.map((b) => b.kind).join(", ")}`);
+  }
+  await p.goto(base + "/stock/MSFT?tab=business&view=management");
+  const seg = p.getByTestId("segments");
+  await seg.getByRole("heading", { name: "Segments and regions" }).waitFor();
+  await seg.getByRole("region", { name: "Segments of MSFT: revenue by year from the 10-K" }).waitFor();
+  await seg.getByRole("group", { name: "Break revenue down by" }).getByRole("button", { name: "Product lines" }).click();
+  const table = seg.getByRole("region", { name: "Product lines of MSFT: revenue by year from the 10-K" });
+  await table.getByRole("row", { name: /^Total revenue \$/ }).waitFor();
+  await seg.getByTestId("segments-says").getByText(/^Server Products and Cloud Services is the largest: \d+% of revenue in FY\d{4}\.$/).waitFor();
+  await seg.getByTestId("segments-note").getByText(/^Left out, because other lines add up to the same revenue: /).waitFor();
+  assert((await seg.getByRole("link", { name: "Open the filing" }).getAttribute("href")).startsWith("https://www.sec.gov/Archives/edgar/data/"), "filing link");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // A phone: the cuts fill the row, the reconciling lines say what they are, the table scrolls inside itself.
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/stock/KO?tab=business&view=management");
+  const ko = phone.getByTestId("segments");
+  await ko.getByRole("region", { name: "Segmentos de KO: ingresos por año según el 10-K" }).getByRole("row", { name: /^Eliminaciones / }).waitFor();
+  await ko.getByTestId("segments-says").getByText(/^Bottling Investments se redujo un \d+% al año/).waitFor();
+  const picker = ko.getByRole("group", { name: "Desglosar los ingresos por" });
+  for (const b of await picker.getByRole("button").all()) {
+    const box = await b.boundingBox();
+    assert(box.height >= 44 && box.x >= 0 && box.x + box.width <= 320, `picker button ${JSON.stringify(box)}`);
+  }
+  await picker.getByRole("button", { name: "Regiones" }).tap();
+  await ko.getByRole("region", { name: "Regiones de KO: ingresos por año según el 10-K" }).waitFor();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  await axe(phone);
+  await phone.context().close();
+});
+
+await test("promises against results: last year's 10-K outlook beside this year's figures; with AI on, each claim quotes its sentence and the figures it was checked against; a company with one 10-K says so; phones from 320 px", async () => {
+  // Without an AI key (the demo): the sentences and the figures, side by side, and why there's no matching.
+  const p = await page({ lang: "en", secSample: true });
+  await p.goto(base + "/stock/NVDA?tab=business&view=management");
+  const nvda = p.getByTestId("promises");
+  await nvda.getByRole("heading", { name: "Promises against results" }).waitFor();
+  await nvda.getByText(/^What the FY2025 10-K said the company expected, against what the FY2026 10-K reports\./).waitFor();
+  await nvda.getByText(/^\d+ sentences from the MD&A about what the company expected, and \d+ figures from the next 10-K\.$/).waitFor();
+  await nvda.getByText(/isn't switched on here/).waitFor();
+  const all = nvda.getByTestId("promises-all");
+  await all.getByText(/^Everything read: \d+ sentences and \d+ figures$/).click();
+  await all.getByText(/We expect to increase capital expenditures in fiscal year 2026/).waitFor();
+  await all.getByText(/^Capital spending · FY2026: /).waitFor();
+  assert((await nvda.getByRole("link", { name: "How the outlook is read and matched" }).getAttribute("href")) === "/methodology#promises", "methodology link");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  // With AI on (stubbed: no real call): asked for, written, and every claim shows what it rests on.
+  const on = await page({ lang: "en", secSample: true });
+  let real = null;
+  await on.route(/\/api\/promises\/ORCL/, async (r) => {
+    if (!real) real = await (await r.fetch({ method: "GET" })).json();
+    const d = { ...real.data, canGenerate: true };
+    delete d.why;
+    if (r.request().method() !== "POST") return r.fulfill(json({ ...real, data: d }));
+    const s = d.statements.find((x) => /cloud services revenues relative to our total revenues/.test(x.text));
+    const f = d.facts.find((x) => x.label === "Revenue · FY2026");
+    assert(s && f, "the ORCL sample's sentence and figure");
+    r.fulfill(json({ ...real, data: { ...d, generatedAt: "2026-12-08T15:00:00Z", model: "claude-opus-5-5", claims: [
+      { expected: "Cloud would keep growing as a share of revenue.", sentences: [s.id], outcome: "unclear", happened: "The figures give total revenue, not cloud services on their own.", results: [] },
+      { expected: "Revenue would keep rising.", sentences: [s.id], outcome: "met", happened: "Revenue rose.", results: [f.id] },
+    ] } }));
+  });
+  await on.goto(base + "/stock/ORCL?tab=business&view=management");
+  const orcl = on.getByTestId("promises");
+  await orcl.getByRole("button", { name: "Check them against the results" }).click();
+  const claims = orcl.getByRole("list", { name: "What was expected, and what happened" });
+  await claims.getByText("Can't tell", { exact: true }).waitFor();
+  await claims.getByText("Met", { exact: true }).waitFor();
+  await claims.locator("blockquote", { hasText: /cloud services revenues relative to our total revenues/ }).first().waitFor();
+  await claims.getByText(/^Revenue · FY2026: /).waitFor();
+  await orcl.getByText(/^Matched by Claude \(claude-opus-5-5\)/).waitFor();
+  await axe(on);
+  assert(on.errors.length === 0, on.errors.join(" | "));
+  await on.context().close();
+
+  // A phone: a company whose filings list holds one 10-K says so; another's sentences fit at 320 px.
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
+  await phone.goto(base + "/stock/JPM?tab=business&view=management");
+  await phone.getByTestId("promises").getByText(/^Por ahora solo hay un 10-K/).waitFor();
+  await phone.goto(base + "/stock/KO?tab=business&view=management");
+  await phone.getByTestId("promises-all").getByText(/^Todo lo leído: /).tap();
+  await phone.getByTestId("promises-all").getByText(/^Ingresos · FY2025: /).first().waitFor();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  await axe(phone);
+  await phone.context().close();
+});
+
+await test("methodology: the condition score's track record is drawn from past years' filings", async () => {
+  const p = await page({ lang: "en", secSample: true });
+  await p.goto(base + "/methodology#condition-track-record");
+  const section = p.locator("#condition-track-record");
+  const t = await p.evaluate(() => fetch("/api/sec/condition/track-record").then((r) => r.json()));
+  assert(t.ok && t.data.years.length > 0, `track record: ${JSON.stringify(t).slice(0, 200)}`);
+  const table = section.getByRole("region", { name: new RegExp(`scores from ${t.data.years[0]} to ${t.data.years.at(-1)}$`) });
+  for (let score = 1; score <= 10; score++) await table.getByRole("row", { name: new RegExp(`^${score} `) }).waitFor();
+  await section.getByText(/survivorship bias/).waitFor();
+  await axe(p);
+  await p.context().close();
 });
 
 // ---- Data tabs (the shared resource state machine, lib/resource.ts) -----------------------------
@@ -2118,8 +2414,12 @@ await test("error tracking: an uncaught error in the browser reaches /stats as i
   await p.getByRole("tab", { name: "Overview" }).waitFor();
   const stamp = Date.now().toString(36).replace(/\d/g, "");
   const sent = p.waitForResponse((r) => r.url().endsWith("/api/errors") && r.request().method() === "POST");
-  await p.evaluate((word) => setTimeout(() => { throw new TypeError(`Boom ${word} for MSFT at $430.25 from "Microsoft" via https://example.com/x?symbol=MSFT`); }), stamp);
-  const body = (await sent).request().postData();
+  // The tab is in the server's HTML; the reporter starts once the page hydrates. Until then a throw
+  // goes unheard, so throw until one is (the same message is reported once).
+  const boom = () => p.evaluate((word) => setTimeout(() => { throw new TypeError(`Boom ${word} for MSFT at $430.25 from "Microsoft" via https://example.com/x?symbol=MSFT`); }), stamp).catch(() => {});
+  const again = setInterval(boom, 300);
+  await boom();
+  const body = await sent.then((r) => r.request().postData()).finally(() => clearInterval(again));
   assert(!/MSFT|430|Microsoft|example\.com/.test(body), `the report carried data: ${body}`);
   assert(JSON.parse(body).route === "/stock/[symbol]", body);
   // The endpoint takes reports from this site only, and only in the expected shape.
@@ -2602,7 +2902,7 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
     await box.press("Enter");
     await p.waitForURL(/\/stock\//);
     await p.getByRole("heading", { level: 1 }).waitFor();
-    await p.getByRole("heading", { name: lang === "es" ? "De un vistazo" : "At a glance" }).first().waitFor();
+    await p.getByRole("heading", { name: lang === "es" ? "Estado del negocio" : "Business condition" }).first().waitFor();
     await axe(p);
     const symbol = p.url().split("/stock/")[1];
     await p.getByRole("button", { name: lang === "es" ? "Seguir" : "Follow", exact: true }).tap();
@@ -2619,12 +2919,12 @@ for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
 await test("language switch loads the other dictionary and keeps the page working", async () => {
   const p = await page();
   await p.goto(base + "/stock/ORCL");
-  await p.getByRole("heading", { name: "De un vistazo" }).first().waitFor();
+  await p.getByRole("heading", { name: "Estado del negocio" }).first().waitFor();
   await p.getByRole("button", { name: /^ES,/ }).click();
-  await p.getByRole("heading", { name: "At a glance" }).first().waitFor();
+  await p.getByRole("heading", { name: "Business condition" }).first().waitFor();
   assert((await p.evaluate(() => document.documentElement.lang)) === "en", "html lang not updated");
   await p.reload();
-  await p.getByRole("heading", { name: "At a glance" }).first().waitFor(); // remembered (cookie)
+  await p.getByRole("heading", { name: "Business condition" }).first().waitFor(); // remembered (cookie)
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
@@ -2657,7 +2957,7 @@ await test("demo SEC sample: real statements for its companies, labeled; others 
   await p.getByText(/^Source: SEC EDGAR/).first().waitFor();
   // A bank's quality checks, from the same sample.
   await p.goto(base + "/stock/JPM");
-  await p.getByRole("heading", { name: "At a glance" }).first().waitFor();
+  await p.getByRole("heading", { name: "Business condition" }).first().waitFor();
   assert(!(await p.getByText("The data source isn't configured.").count()), "no 'not configured' on a sample company");
   // A company outside the sample says so; it isn't "not found" or "not configured".
   await p.goto(base + "/stock/HIMS?tab=business");

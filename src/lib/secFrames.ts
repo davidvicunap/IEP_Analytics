@@ -6,7 +6,20 @@ import { ALT_TOLERANCE, LINES, type LineKey } from "./secFinancials";
 export interface FramePoint {
   cik: number;
   val: number;
+  /** The filing the value comes from, and the period it covers. */
+  accn?: string;
+  start?: string;
+  end?: string;
 }
+
+/** Where an input came from: the concept, the filing (accession number) and the period's end (and start, for flows). */
+export interface FrameSource {
+  c: string;
+  a: string;
+  e: string;
+  s?: string;
+}
+export type InputSources = Partial<Record<string, FrameSource>>;
 
 interface FrameSpec {
   input: keyof RatioInputs;
@@ -45,7 +58,20 @@ export const FRAME_SPECS: FrameSpec[] = [
   { input: "totalLiabilities", concepts: chain("totalLiabilities"), uom: "USD", period: "yearEnd" },
   { input: "dilutedShares", concepts: chain("dilutedShares"), uom: "shares", period: "year" },
   { input: "assetsPrev", concepts: chain("totalAssets"), uom: "USD", period: "prevYearEnd" },
+  // For the condition score (lib/condition.ts): what shareholders got, and what debt costs.
+  { input: "stockComp", concepts: chain("stockComp"), uom: "USD", period: "year" },
+  { input: "dividendsPaid", concepts: chain("dividendsPaid"), uom: "USD", period: "year" },
+  { input: "buybacks", concepts: chain("buybacks"), uom: "USD", period: "year" },
+  { input: "interestExpense", concepts: chain("interestExpense"), uom: "USD", period: "year" },
 ];
+
+/** A quarter's flows, for the condition score's direction: revenue, operating and net income. */
+export const QUARTER_SPECS: FrameSpec[] = [
+  { input: "revenue", concepts: revenue.concepts, fallback: revenue.fallback, largest: true, uom: "USD", period: "year" },
+  { input: "operatingIncome", concepts: chain("operatingIncome"), uom: "USD", period: "year" },
+  { input: "netIncome", concepts: chain("netIncome"), uom: "USD", period: "year" },
+];
+export const QUARTER_INPUTS = ["revenue", "operatingIncome", "netIncome", "revenueAmbiguous"] as const;
 
 /** Frame period code: annual flows use CY2025, balances at year end use CY2025Q4I. */
 export function framePeriod(spec: Pick<FrameSpec, "period">, year: number): string {
@@ -64,12 +90,19 @@ export function parseFrame(json: unknown): FramePoint[] {
   const data = (json as { data?: unknown } | null)?.data;
   if (!Array.isArray(data)) throw new Error("sec: unexpected frames payload");
   const out: FramePoint[] = [];
-  for (const d of data as { cik?: unknown; val?: unknown }[]) {
+  for (const d of data as { cik?: unknown; val?: unknown; accn?: unknown }[]) {
     const cik = d?.cik;
     const val = d?.val;
     // Strict types: Number(null) would turn a missing value into 0.
     if (typeof cik === "number" && Number.isInteger(cik) && cik > 0 && typeof val === "number" && Number.isFinite(val)) {
-      out.push({ cik, val });
+      const p: FramePoint = { cik, val };
+      const { accn, start, end } = d as { accn?: unknown; start?: unknown; end?: unknown };
+      if (typeof accn === "string" && typeof end === "string") {
+        p.accn = accn;
+        p.end = end;
+        if (typeof start === "string") p.start = start;
+      }
+      out.push(p);
     }
   }
   return out;
@@ -96,16 +129,79 @@ export type FetchJson = (url: string) => Promise<unknown>;
  * any other failure aborts, so a partial refresh never replaces good data. Revenue follows
  * the statements' rule (largest candidate); competing totals set `revenueAmbiguous`.
  */
-export async function collectYear(year: number, fetchJson: FetchJson, keep?: Set<number>): Promise<Map<number, RatioInputs>> {
+export async function collectYear(year: number, fetchJson: FetchJson, keep?: Set<number>, sources?: Map<number, InputSources>): Promise<Map<number, RatioInputs>> {
+  return collect(FRAME_SPECS, (spec) => framePeriod(spec, year), fetchJson, keep, sources);
+}
+
+/** Calendar quarters as frames name them: "CY2026Q3". */
+export const quarterCode = (year: number, q: number) => `CY${year}Q${q}`;
+
+/** The same calendar quarter a year before: CY2026Q3 → CY2025Q3. */
+export function yearBefore(code: string): string {
+  const m = /^CY(\d{4})Q([1-4])$/.exec(code);
+  if (!m) throw new Error(`not a quarter: ${code}`);
+  return quarterCode(Number(m[1]) - 1, Number(m[2]));
+}
+
+/** The `n` calendar quarters up to and including `last`, oldest first. */
+export function quartersUpTo(last: string, n: number): string[] {
+  const m = /^CY(\d{4})Q([1-4])$/.exec(last);
+  if (!m) throw new Error(`not a quarter: ${last}`);
+  let y = Number(m[1]);
+  let q = Number(m[2]);
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    out.unshift(quarterCode(y, q));
+    q -= 1;
+    if (q === 0) {
+      q = 4;
+      y -= 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * The latest calendar quarter whose frame has ≥ 90 % of the filers the same quarter had a year
+ * before (quarters fill up as 10-Qs arrive, within about 45 days of the quarter's end).
+ */
+export function pickReferenceQuarter(counts: { quarter: string; pts: number }[]): string | null {
+  const by = new Map(counts.map((c) => [c.quarter, c.pts]));
+  const sorted = [...counts].map((c) => c.quarter).sort().reverse();
+  for (const q of sorted) {
+    const prev = by.get(yearBefore(q));
+    if (prev !== undefined && (by.get(q) ?? 0) >= prev * 0.9) return q;
+  }
+  return null;
+}
+
+/** Revenue, operating and net income for one calendar quarter, per company. */
+export async function collectQuarter(quarter: string, fetchJson: FetchJson, keep?: Set<number>, sources?: Map<number, InputSources>): Promise<Map<number, RatioInputs>> {
+  return collect(QUARTER_SPECS, () => quarter, fetchJson, keep, sources);
+}
+
+async function collect(
+  specs: FrameSpec[],
+  periodOf: (spec: FrameSpec) => string,
+  fetchJson: FetchJson,
+  keep?: Set<number>,
+  sources?: Map<number, InputSources>,
+): Promise<Map<number, RatioInputs>> {
   const byCik = new Map<number, RatioInputs>();
   const inputsOf = (cik: number) => {
     const i = byCik.get(cik) ?? {};
     byCik.set(cik, i);
     return i;
   };
+  const note = (cik: number, input: string, concept: string, p: FramePoint) => {
+    if (!sources || !p.accn || !p.end) return;
+    const s = sources.get(cik) ?? {};
+    s[input] = { c: concept, a: p.accn, e: p.end, ...(p.start ? { s: p.start } : {}) };
+    sources.set(cik, s);
+  };
   const load = async (concept: string, spec: FrameSpec): Promise<FramePoint[]> => {
     try {
-      const points = parseFrame(await fetchJson(frameUrl(concept, spec.uom, framePeriod(spec, year))));
+      const points = parseFrame(await fetchJson(frameUrl(concept, spec.uom, periodOf(spec))));
       return keep ? points.filter((p) => keep.has(p.cik)) : points;
     } catch (e) {
       if ((e as { status?: number }).status === 404) return [];
@@ -113,35 +209,53 @@ export async function collectYear(year: number, fetchJson: FetchJson, keep?: Set
     }
   };
 
-  for (const spec of FRAME_SPECS) {
+  for (const spec of specs) {
     if (!spec.largest) {
       for (const concept of [...spec.concepts, ...(spec.fallback ?? [])]) {
         for (const p of await load(concept, spec)) {
           const inputs = inputsOf(p.cik);
-          if (inputs[spec.input] === undefined) inputs[spec.input] = p.val;
+          if (inputs[spec.input] === undefined) {
+            inputs[spec.input] = p.val;
+            note(p.cik, spec.input, concept, p);
+          }
         }
       }
       continue;
     }
-    const cands = new Map<number, number[]>();
+    const cands = new Map<number, { val: number; concept: string; p: FramePoint }[]>();
     for (const concept of spec.concepts) {
-      for (const p of await load(concept, spec)) cands.set(p.cik, [...(cands.get(p.cik) ?? []), p.val]);
+      for (const p of await load(concept, spec)) cands.set(p.cik, [...(cands.get(p.cik) ?? []), { val: p.val, concept, p }]);
     }
     for (const [cik, vals] of cands) {
-      const best = Math.max(...vals);
+      const best = vals.reduce((a, b) => (b.val > a.val ? b : a));
       const inputs = inputsOf(cik);
-      inputs[spec.input] = best;
-      if (vals.some((v) => v > 0 && Math.abs(best - v) > Math.abs(best) * ALT_TOLERANCE)) inputs.revenueAmbiguous = 1;
+      inputs[spec.input] = best.val;
+      note(cik, spec.input, best.concept, best.p);
+      if (vals.some((v) => v.val > 0 && Math.abs(best.val - v.val) > Math.abs(best.val) * ALT_TOLERANCE)) inputs.revenueAmbiguous = 1;
     }
     for (const concept of spec.fallback ?? []) {
       for (const p of await load(concept, spec)) {
         if (cands.has(p.cik)) continue;
         const inputs = inputsOf(p.cik);
-        if (inputs[spec.input] === undefined) inputs[spec.input] = p.val;
+        if (inputs[spec.input] === undefined) {
+          inputs[spec.input] = p.val;
+          note(p.cik, spec.input, concept, p);
+        }
       }
     }
   }
   return byCik;
+}
+
+/** Sources read back from the database: only well-formed entries. */
+export function cleanSources(raw: unknown): InputSources {
+  const out: InputSources = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const o = v as Partial<FrameSource> | null;
+    if (o && typeof o.c === "string" && typeof o.a === "string" && typeof o.e === "string") out[k] = { c: o.c, a: o.a, e: o.e, ...(typeof o.s === "string" ? { s: o.s } : {}) };
+  }
+  return out;
 }
 
 /** Drops anything that isn't a known numeric input (jsonb read back from the database). */

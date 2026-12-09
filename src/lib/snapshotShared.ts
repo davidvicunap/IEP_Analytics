@@ -15,6 +15,8 @@ export interface SnapshotPayload {
   cik: number;
   /** The SEC's industry for the company (its SIC description, in capitals as filed); null when the SEC gives none. Missing in summaries cached before it was added. */
   industry?: string | null;
+  /** The condition score within its SEC industry (lib/condition.ts); null without one. Missing in summaries cached before it was added. */
+  condition?: { score: number | null; scored: number } | null;
   filings: Part<{
     /** The newest periodic report (a holding's "report filed" reason). */
     report: FilingRef | null;

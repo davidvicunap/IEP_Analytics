@@ -9,7 +9,7 @@ import type { StockIdentity, StockSections } from "@/lib/data";
 import type { DataIssue, DataSource, Profile, Quote, Result } from "@/lib/types";
 import { TAB_EVENT } from "@/lib/shortcuts";
 import { useRecent } from "@/lib/watchlist";
-import AtAGlance from "./AtAGlance";
+import ConditionCard from "./ConditionCard";
 import ExplainPanel from "./ExplainPanel";
 import QuarterCard from "./QuarterCard";
 import { FairValueLine, ResearchCard, ThesisButton } from "./research/FairValue";
@@ -24,17 +24,19 @@ const RatiosPanel = dynamic(() => import("./RatiosPanel"), { loading: tabLoading
 const ValuationPanel = dynamic(() => import("./ValuationPanel"), { loading: tabLoading });
 const FinancialStatements = dynamic(() => import("./FinancialStatements"), { loading: tabLoading });
 const FinancialHighlights = dynamic(() => import("./FinancialHighlights"), { loading: tabLoading });
+const ManagementCard = dynamic(() => import("./management/ManagementCard"), { loading: tabLoading });
 const FilingsPanel = dynamic(() => import("./FilingsPanel"), { loading: tabLoading });
 const InsidersPanel = dynamic(() => import("./InsidersPanel"), { loading: tabLoading });
 const InstitutionsPanel = dynamic(() => import("./InstitutionsPanel"), { loading: tabLoading });
+const FilingWatch = dynamic(() => import("./watch/FilingWatch"), { loading: tabLoading });
 const ResearchPanel = dynamic(() => import("./research/ResearchPanel"), { loading: tabLoading });
 
 type Tab = "overview" | "business" | "valuation" | "filings" | "research";
 const TABS: Tab[] = ["overview", "business", "valuation", "filings", "research"];
-type BusinessView = "highlights" | "income" | "balance" | "cashflow";
-type FilingsView = "filings" | "insiders" | "institutions";
-const BUSINESS_VIEWS: BusinessView[] = ["highlights", "income", "balance", "cashflow"];
-const FILINGS_VIEWS: FilingsView[] = ["filings", "insiders", "institutions"];
+type BusinessView = "highlights" | "management" | "income" | "balance" | "cashflow";
+type FilingsView = "watch" | "filings" | "insiders" | "institutions";
+const BUSINESS_VIEWS: BusinessView[] = ["highlights", "management", "income", "balance", "cashflow"];
+const FILINGS_VIEWS: FilingsView[] = ["watch", "filings", "insiders", "institutions"];
 type ValuationView = "comps" | "history" | "dcf";
 const VALUATION_VIEWS: ValuationView[] = ["comps", "history", "dcf"];
 
@@ -61,7 +63,7 @@ function useStockUrlState() {
   const OLD_VIEWS: Record<string, string> = { statements: "income", summary: "highlights" };
   const rawView = legacy?.view ?? OLD_VIEWS[params.get("view") ?? ""] ?? params.get("view");
   const businessView: BusinessView = (BUSINESS_VIEWS as string[]).includes(rawView ?? "") ? (rawView as BusinessView) : "highlights";
-  const filingsView: FilingsView = (FILINGS_VIEWS as string[]).includes(rawView ?? "") ? (rawView as FilingsView) : "filings";
+  const filingsView: FilingsView = (FILINGS_VIEWS as string[]).includes(rawView ?? "") ? (rawView as FilingsView) : "watch";
   const valuationView: ValuationView = (VALUATION_VIEWS as string[]).includes(rawView ?? "") ? (rawView as ValuationView) : "comps";
 
   // Rewrite an old link to its new address once, without a history entry.
@@ -257,6 +259,10 @@ export default function StockView({
                 <RatiosPanel symbol={symbol} />
               </Deep>
             </div>
+          ) : businessView === "management" ? (
+            <Deep>
+              <ManagementCard symbol={symbol} />
+            </Deep>
           ) : (
             <Deep>
               <FinancialStatements symbol={symbol} statement={businessView} />
@@ -269,7 +275,11 @@ export default function StockView({
         "filings",
         <div className="space-y-6">
           <SubNav label={t.stock.tabs.filings} value={filingsView} onChange={setView} options={FILINGS_VIEWS.map((v) => ({ value: v, label: t.stock.views[v] }))} />
-          {filingsView === "filings" ? (
+          {filingsView === "watch" ? (
+            <Deep>
+              <FilingWatch symbol={symbol} />
+            </Deep>
+          ) : filingsView === "filings" ? (
             <FilingsPanel symbol={symbol} />
           ) : filingsView === "insiders" ? (
             <Deep>
@@ -513,7 +523,7 @@ function Overview({
   goTo: (t: Tab, view?: string) => void;
 }) {
   return (
-    // Phones: at a glance → your thesis (once written) → chart → quarter.
+    // Phones: the condition score → your thesis (once written) → chart → quarter.
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start">
       <div className="max-lg:contents lg:col-span-2 lg:space-y-4 min-w-0">
         <div className="order-3 min-w-0 scroll-mt-[calc(var(--app-header,57px)+3.5rem)]" id="price">
@@ -526,7 +536,7 @@ function Overview({
       </div>
       <div className="max-lg:contents lg:space-y-4 min-w-0">
         <div className="order-1">
-          <AtAGlance symbol={identity.symbol} onOpen={goTo} />
+          <ConditionCard symbol={identity.symbol} />
         </div>
         <div className="order-2 empty:hidden">
           <ResearchCard symbol={identity.symbol} price={quote?.price ?? null} onOpen={() => goTo("research")} />

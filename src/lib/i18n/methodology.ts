@@ -1,7 +1,8 @@
 // The methodology page's text (only loaded by /methodology). Every figure here mirrors a
 // constant in the code; when one changes, change it here too (see the comments in brackets).
 
-export type Block = string | { list: string[] };
+/** A paragraph, a list, or a live table drawn by the page (the condition score's track record). */
+export type Block = string | { list: string[] } | { widget: "conditionTrackRecord" };
 export interface MethodSection {
   id: string;
   title: string;
@@ -37,10 +38,121 @@ const es: MethodologyText = {
       ],
     },
     {
+      id: "condition",
+      title: "Estado del negocio (nota del 1 al 10)",
+      body: [
+        "Lo primero del resumen de cada acción. Una nota del 1 al 10 que dice cómo está el negocio frente a las demás empresas cotizadas de su industria, solo con sus informes a la SEC (ninguna consulta a FMP). No mira el precio: un buen negocio puede estar caro. [lib/condition.ts]",
+        "La industria es la más estrecha de su código SIC de la SEC (4, 3 o 2 dígitos) que reúne al menos 10 empresas con cifras. Las cifras son los «frames» de la SEC: el mismo dato, del mismo periodo, para todas las empresas a la vez, así que la empresa y sus pares se miden igual.",
+        "Seis partes, cada una con varias medidas:",
+        {
+          list: [
+            "Rentabilidad: ROIC, margen operativo, margen bruto y margen de flujo de caja libre (ROE y ROA en bancos y aseguradoras; margen operativo, de flujo de caja libre y ROA en REIT).",
+            "Crecimiento: ingresos a 1 año y a 2 años (anualizado), BPA y flujo de caja libre a 1 año (BPA y valor contable por acción en financieras).",
+            "Solidez financiera: deuda/patrimonio, deuda neta/EBITDA (solo con EBITDA positivo), cobertura de intereses, liquidez corriente y Z de Altman (patrimonio/activos en financieras).",
+            "Calidad de caja y beneficios: flujo de caja operativo ÷ beneficio neto (con beneficio positivo), devengos (beneficio neto − flujo de caja operativo, ÷ activos medios) y F de Piotroski. No se aplica a bancos ni aseguradoras: su flujo de caja no es comparable.",
+            "Trato al accionista: variación de las acciones diluidas (un salto que parece un split, de 2, 3, 4, 5… veces con un 3 % de margen, no cuenta como dilución), pago en acciones ÷ ingresos, y dividendos más recompras cubiertos con el flujo de caja libre (con el beneficio neto en financieras).",
+            "Dirección: de los últimos 4 trimestres de calendario, los que la empresa presentó en ambos años frente al mismo trimestre del año anterior (al menos 3 emparejados): ingresos y margen operativo (beneficio neto en financieras). Un trimestre cuenta como presentado 50 días después de cerrar. El cuarto trimestre suele faltar, porque el 10-K no lo da por separado.",
+          ],
+        },
+        "Cada medida se ordena dentro de la industria (se necesitan al menos 5 valores; las de «mejor cuanto más baja» se invierten): su percentil es la parte de las empresas por debajo, con los empates a medias. Una parte es la media de los percentiles de sus medidas, si al menos la mitad tienen valor, y su nota es su decil dentro de la industria: 1 = el 10 % más flojo, 10 = el 10 % mejor. La nota general es el decil de la media de las partes, si se pudieron medir al menos 4 (o todas las que se aplican, si son menos).",
+        "Junto a la nota: el puesto en su industria y la parte de las demás empresas con nota que quedan por debajo. Cada parte abre sus pruebas: el valor de cada medida, la mediana de la industria, su nota y las líneas de los informes de las que salen las cifras (concepto XBRL, formulario, fecha de presentación y periodo, con enlace a la presentación en la SEC).",
+        "La nota se guarda cada día que cambia (la nota, una parte, una medida o el último informe de la empresa). Cuando cambia, la tarjeta dice por qué: la parte que más se movió y, dentro de ella, la medida, y si fue por un informe de la propia empresa o porque se movió su industria. Mientras no hay dos registros, compara las cifras anuales de este año con las del anterior.",
+        "El precio va aparte, debajo de una línea, y nunca entra en la nota: dónde está el PER de hoy (precio/ventas sin beneficios; precio/valor contable en financieras) dentro de su propia historia de 5 años, del 1 (la décima parte más barata de su historia) al 10 (la más cara). Usa la cotización en caché de la ficha y los precios guardados: ninguna consulta más.",
+        "La nota también está en la lista de tus empresas y en el buscador de acciones (columna, orden y mínimo), y en /compare para dos empresas lado a lado. Describe; no recomienda comprar ni vender.",
+      ],
+    },
+    {
+      id: "condition-track-record",
+      title: "Historial de la nota",
+      body: [
+        "Para saber si la nota dice algo, se recalcula para años pasados (hasta 6 antes del año anterior al de referencia, sin la dirección: no se guardan trimestres tan antiguos) y se mira qué pasó al año siguiente en las cifras, nunca en el precio de la acción: la mediana del crecimiento de los ingresos, la parte de empresas con pérdidas y la mediana del cambio del margen operativo. Una nota necesita al menos 20 empresas para mostrar sus cifras. [lib/conditionData.ts]",
+        { widget: "conditionTrackRecord" },
+        "Límites: solo cuentan las empresas que siguen cotizando hoy, así que las que quebraron o se vendieron no están (sesgo de supervivencia, que favorece a las notas bajas). Es una descripción del pasado, no una predicción.",
+      ],
+    },
+    {
+      id: "filing-watch",
+      title: "Vigilancia de informes",
+      body: [
+        "En la pestaña Informes de cada acción: una ficha por cada informe de los dos últimos años (10-K, 10-Q, 20-F, 40-F), cada aviso de presentación tardía y cada 8-K con una señal de alerta, más las ventas agrupadas de directivos y las salidas de grandes accionistas 13F. Todo sale de la SEC (ninguna consulta a FMP). Una señal es un motivo para leer el informe, no un veredicto. [lib/filingWatch.ts]",
+        "Las señales de alerta:",
+        {
+          list: [
+            "Reexpresión: un 8-K con el punto 4.02 (ya no debe confiarse en estados financieros anteriores).",
+            "Cambio de auditor: un 8-K con el punto 4.01.",
+            "Presentación tardía: un formulario NT 10-K, NT 10-Q o NT 20-F.",
+            "Duda sobre la continuidad: una frase del informe que la afirma («substantial doubt… going concern»). No cuentan la descripción de la norma («evaluamos si…»), las hipótesis («podría», «si») ni las dudas ya resueltas («alleviated»). Se muestra la frase tal cual.",
+            "Debilidad material: una frase que dice que la hay, o que los controles «no fueron eficaces». No cuentan la definición, las hipótesis, «ninguna debilidad material» ni las ya corregidas. Se muestra la frase tal cual.",
+            "Dilución: acciones diluidas un 5 % o más por encima del mismo periodo un año antes (cifras XBRL del propio informe, ajustadas por splits).",
+            "Beneish M por encima de −1,78 o Altman Z en zona de riesgo (por debajo de 1,81; Z″ por debajo de 1,10), en el año que reporta un 10-K. Son las mismas puntuaciones de Finanzas › Lo esencial. Un crecimiento rápido de las ventas, por sí solo, sube la M.",
+            "Directivos vendiendo a la vez: al menos 3 directivos distintos vendiendo en el mercado (código S del Form 4) en 30 días o menos, sin contar las ventas de planes 10b5-1, que se programan meses antes. Los periodos que se solapan son un solo grupo.",
+            "Grandes accionistas que salen: de los 10 mayores accionistas 13F del trimestre anterior, los que vendieron todo o más de la mitad. Los informes 13F llegan hasta 45 días después del trimestre.",
+          ],
+        },
+        "Las comparaciones de cada informe: sus cifras (ingresos, resultado operativo, beneficio neto, flujo de caja operativo y libre, acciones diluidas) frente al mismo periodo un año antes; las frases sobre perspectivas del MD&A («esperamos», «prevemos», «guidance»…) frente al mismo formulario anterior: nuevas, con otras cifras y las que ya no están (dos frases son la misma si comparten la mayoría de sus palabras, la misma medida que la lectura de los 10-K usa para los riesgos); y las frases sobre demandas (demandas colectivas, derivadas, «se presentó una demanda»…) que no estaban en el informe anterior.",
+        "El texto de cada 10-K y 10-Q se lee una vez y se guarda; si la SEC no responde, se intenta de nuevo pasadas 6 horas. Al abrir la ficha se lee el informe más reciente si nadie lo había leído; los demás, la tarea de vigilancia.",
+        "La tarea de vigilancia comprueba las empresas que alguien sigue (lista, cuaderno u operaciones), las menos recientes primero, tres veces los días laborables. Envía a tu teléfono, si tienes los avisos activados, cada ficha nueva y cada señal nueva de los últimos 14 días, una vez. La primera vez que comprueba una empresa solo anota lo que hay. Límite: Vercel ejecuta nuestras tareas solo a horas fijas, así que un aviso llega en unas horas desde la presentación, no en minutos.",
+        "Límites: las frases se buscan con reglas, no se entienden; una señal puede faltar si el informe la redacta de otra forma, y la ficha enlaza siempre al informe para leerlo entero. La muestra de demostración no grabó el texto de los informes ni los Form 4. Las empresas que presentan muchísimos documentos (folletos de emisión, por ejemplo) tienen en la lista reciente de la SEC menos de dos años: la cronología lo dice y empieza donde empieza la lista.",
+      ],
+    },
+    {
+      id: "management",
+      title: "Gestión: a dónde fue el dinero",
+      body: [
+        "En Finanzas › Gestión: los diez últimos años fiscales del estado de flujos de caja de los 10-K (XBRL), sin ninguna consulta a FMP. Cada barra es un año: inversión en activos (capex), adquisiciones (netas de la caja adquirida), dividendos y recompras, apiladas; la línea sobre cada barra es el flujo de caja operativo del año. Una línea que la empresa no etiqueta cuenta como cero en las sumas (una empresa sin dividendos no los etiqueta) y la tabla la muestra como «—». Las cifras proyectadas o de los últimos cuatro trimestres no entran. [lib/management.ts, lib/quant/capital.ts]",
+        "Las frases suman los años con flujo de caja operativo: qué parte de ese flujo fue a cada uso, la deuda a largo plazo tomada menos la devuelta, y lo que queda (flujo + deuda neta − usos), que se quedó como caja, inversiones financieras u otros usos que estas líneas no nombran. Si es negativo, se pagó con caja, con ventas de inversiones o con acciones nuevas.",
+        "Las tres medidas de eficiencia:",
+        {
+          list: [
+            "Rentabilidad del dinero reinvertido (ROIIC), en los últimos 5 años: el aumento del beneficio operativo después de impuestos (NOPAT = resultado operativo × (1 − tipo efectivo del año)) del primer al último año, dividido entre lo reinvertido en los años siguientes al primero (capex + adquisiciones − amortización). El tipo efectivo es impuesto ÷ beneficio antes de impuestos, entre 0 % y 50 %; si no se puede leer, 21 %. Sin reinversión neta positiva no hay rentabilidad que medir y se dice.",
+            "Número de acciones al año: el cambio compuesto anual de las acciones diluidas, del primer al último año con dato. Negativo: las recompras superaron a las acciones emitidas (dilución neta de recompras).",
+            "Paga en acciones ÷ flujo de caja libre: la paga en acciones sumada sobre los años, dividida entre el flujo de caja libre (operativo − capex) de los mismos años. Al lado, las recompras como múltiplo de la paga en acciones: por encima de 1, las recompras compensaron con creces las acciones dadas al personal.",
+          ],
+        },
+        "Cada fórmula se comprueba contra scripts/reference/quant_reference.py (biblioteca estándar de Python). Son medidas, no notas: una rentabilidad alta sobre poca reinversión, o un año de una gran adquisición, pueden moverla mucho; cada medida dice los años que cubre.",
+      ],
+    },
+    {
+      id: "segments",
+      title: "Segmentos y regiones",
+      body: [
+        "En Finanzas › Gestión, debajo del dinero: los ingresos tal como los desglosa el último 10-K, leídos de su propio XBRL en sec.gov (los datos de empresa de la SEC no traen dimensiones), sin ninguna consulta a FMP. Se lee una vez por informe: el documento XBRL y sus etiquetas, tres peticiones a la SEC por cada 10-K nuevo, y el resultado se guarda. [lib/segments.ts, lib/segmentsData.ts]",
+        "Tres cortes, cuando el informe los da: segmentos (us-gaap:StatementBusinessSegmentsAxis), regiones (srt:StatementGeographicalAxis) y líneas de producto (srt:ProductOrServiceAxis). Cada línea es un miembro con una cifra anual de ingresos y sin otra dimensión; el concepto de ingresos es el que más cifras tiene en el informe, y el total es la cifra de la empresa en ese mismo concepto. Se muestran los tres años que da el informe.",
+        "Para que las líneas sumen el total sin contar nada dos veces:",
+        {
+          list: [
+            "Una línea que es la suma de otras (un subtotal) se quita.",
+            "Las partidas de conciliación (corporativo, eliminaciones) se añaden en gris debajo de los segmentos, salvo las que solo repiten la suma de los miembros o el total.",
+            "Si aún suman más que el total, se busca el conjunto de líneas que lo iguala en todos los años (a menos de un 0,5 %); las demás son otra forma de cortar los mismos ingresos y la página dice cuáles quedaron fuera. Si ningún conjunto lo iguala, las líneas se solapan y la página lo dice: cada parte sigue siendo del total.",
+            "Lo que ninguna línea nombra aparece como «Sin desglosar en esta línea» cuando pasa del 0,5 % del total.",
+          ],
+        },
+        "La variación anual es compuesta entre el primer y el último año; el margen operativo, cuando el informe da el resultado operativo del segmento. Los nombres son las etiquetas del propio informe; los países, con su nombre en tu idioma.",
+      ],
+    },
+    {
+      id: "promises",
+      title: "Promesas frente a resultados",
+      body: [
+        "En Finanzas › Gestión, al final: lo que el penúltimo 10-K dijo que la empresa esperaba, frente a lo que presenta el último. Sin ninguna consulta a FMP. [lib/promises.ts, lib/promisesData.ts]",
+        "Las perspectivas salen del MD&A del 10-K anterior (una petición a la SEC, una vez por informe): las frases que dicen que la empresa espera, prevé o anticipa algo, sin las de política contable (valor razonable, deterioro, impuestos diferidos, normas ASC), con las que nombran algo medible primero y hasta 30, en el orden del informe. Los resultados son las cifras del año que cubre el último 10-K frente al año anterior (ingresos, márgenes, resultado operativo, beneficio, BPA, I+D, flujo de caja, capex, recompras, dividendos, acciones) y los ingresos por segmento y región del mismo informe.",
+        "Como las perspectivas son texto, Claude las cruza con las cifras, solo cuando lo pides (cuesta dinero) y una vez por informe. Cada afirmación tiene que citar la frase en la que se basa y, salvo que las cifras no puedan decirlo, las cifras con las que se comprobó; una afirmación que no cita lo que le dimos se descarta. La página muestra junto a cada una la frase tal como se presentó (en inglés) y las cifras con su fuente.",
+        {
+          list: [
+            "Se cumplió: las cifras muestran lo que se esperaba.",
+            "No se cumplió: muestran lo contrario o claramente menos.",
+            "En parte: solo una parte.",
+            "No se puede saber: ninguna cifra dada lo dice (por ejemplo, el margen de un solo producto); se dice qué cifra haría falta.",
+          ],
+        },
+        "Es una lectura de IA y puede equivocarse; por eso cada afirmación enseña en qué se basa. No hay una nota ni un recuento de cuántas veces cumple la dirección, y nada de esto es una recomendación.",
+      ],
+    },
+    {
       id: "glance",
       title: "Lo que dicen los datos",
       body: [
-        "Cinco frases que resumen la empresa en «De un vistazo», al principio del resumen, y que el plan guiado de «Mi análisis» te ofrece como puntos a favor o en contra, cada una medida igual que en el resto de la app, nunca con reglas fijas del tipo «un PER bajo es bueno»:",
+        "Cinco frases que el plan guiado de «Mi análisis» te ofrece como puntos a favor o en contra, cada una medida igual que en el resto de la app, nunca con reglas fijas del tipo «un PER bajo es bueno»:",
         {
           list: [
             "Calidad: las pruebas de Buffett (alta, media o baja; ver más abajo).",
@@ -48,7 +160,7 @@ const es: MethodologyText = {
             "Valoración: el PER de hoy (precio/ventas si no hay beneficios; precio/valor contable en financieras) frente a su propia historia de 5 años. Por debajo o por encima de su media significa a más de una desviación estándar.",
           ],
         },
-        "Si falta un dato para juzgar algo, esa frase no aparece y se dice cuál falta.",
+        "Si falta un dato para juzgar algo, esa frase no aparece.",
       ],
     },
     {
@@ -361,10 +473,121 @@ const en: MethodologyText = {
       ],
     },
     {
+      id: "condition",
+      title: "Business condition (a score from 1 to 10)",
+      body: [
+        "The first thing on each stock's overview. A score from 1 to 10 that says how the business stands against the other listed companies in its industry, from its SEC filings alone (no FMP calls). It doesn't look at the price: a strong business can be expensive. [lib/condition.ts]",
+        "The industry is the narrowest level of its SEC SIC code (4, 3 or 2 digits) with at least 10 companies with figures. The figures are the SEC's frames: the same figure, for the same period, for every company at once, so the company and its peers are measured the same way.",
+        "Six parts, each with several measures:",
+        {
+          list: [
+            "Profitability: ROIC, operating margin, gross margin and free cash flow margin (ROE and ROA for banks and insurers; operating margin, free cash flow margin and ROA for REITs).",
+            "Growth: revenue over 1 year and over 2 years (a year), EPS and free cash flow over 1 year (EPS and book value per share for financials).",
+            "Financial strength: debt/equity, net debt/EBITDA (only with positive EBITDA), interest cover, current ratio and Altman Z (equity/assets for financials).",
+            "Cash and earnings quality: operating cash flow ÷ net income (with positive income), accruals (net income − operating cash flow, ÷ average assets) and Piotroski F. Doesn't apply to banks and insurers: their cash flows aren't comparable.",
+            "Treatment of shareholders: the change in diluted shares (a jump that looks like a split, of 2, 3, 4, 5… times within 3%, isn't counted as dilution), stock-based pay ÷ revenue, and dividends plus buybacks covered by free cash flow (by net income for financials).",
+            "Direction: of the last 4 calendar quarters, those the company reported in both years against the same quarter a year before (at least 3 matched): revenue and operating margin (net income for financials). A quarter counts as reported 50 days after it ends. The fourth quarter is often missing, because the 10-K doesn't report it on its own.",
+          ],
+        },
+        "Each measure is ranked within the industry (at least 5 values are needed; lower-is-better ones are turned round): its percentile is the share of companies below it, ties counting half. A part is the average of its measures' percentiles, when at least half of them have a value, and its score is its decile within the industry: 1 = the weakest 10%, 10 = the strongest 10%. The headline score is the decile of the parts' average, when at least 4 parts could be measured (or all that apply, when fewer).",
+        "Beside the score: its place in the industry and the share of the other scored companies below it. Each part opens its evidence: each measure's value, the industry median, its score and the filing lines the figures came from (XBRL concept, form, filing date and period, linked to the filing at the SEC).",
+        "The score is recorded each day it changes (the score, a part, a measure or the company's newest filing). When it moves, the card says why: the part that moved most and, within it, the measure, and whether a filing of the company's own did it or its industry moved. Until there are two records, it compares this year's annual figures with last year's.",
+        "Price sits apart, below a rule, and never enters the score: where today's P/E (price/sales without profits; price/book for financials) sits in its own 5-year history, from 1 (the cheapest tenth of its history) to 10 (the dearest). It reads the stock page's cached quote and the stored prices: no extra calls.",
+        "The score is also in your companies list and in the stock screener (a column, a sort and a minimum), and at /compare for two companies side by side. It describes; it doesn't recommend buying or selling.",
+      ],
+    },
+    {
+      id: "condition-track-record",
+      title: "The score's track record",
+      body: [
+        "To see whether the score says anything, it is recomputed for past years (up to 6 before the year before the reference year, without direction: quarters aren't kept that far back) and checked against what happened the next year in the figures, never in the share price: median revenue growth, the share of companies with a loss and the median change in operating margin. A score needs at least 20 companies before its figures are shown. [lib/conditionData.ts]",
+        { widget: "conditionTrackRecord" },
+        "Limits: only companies still listed today are counted, so those that went bust or were bought are missing (survivorship bias, which flatters the low scores). It describes the past; it isn't a forecast.",
+      ],
+    },
+    {
+      id: "filing-watch",
+      title: "Filing watch",
+      body: [
+        "In each stock's Filings tab: a card for every report of the last two years (10-K, 10-Q, 20-F, 40-F), every late-filing notice and every 8-K with a red flag, plus insiders' clustered selling and large 13F holders leaving. All of it comes from the SEC (no FMP calls). A red flag is a reason to read the filing, not a verdict. [lib/filingWatch.ts]",
+        "The red flags:",
+        {
+          list: [
+            "Restatement: an 8-K with item 4.02 (earlier financial statements should no longer be relied on).",
+            "Change of auditor: an 8-K with item 4.01.",
+            "Filed late: a form NT 10-K, NT 10-Q or NT 20-F.",
+            "Going-concern doubt: a sentence in the report that states it (“substantial doubt… going concern”). Not counted: the accounting standard's description (“we evaluate whether…”), hypotheticals (“could”, “if”) and doubts stated as resolved (“alleviated”). The sentence is shown as written.",
+            "Material weakness: a sentence saying there is one, or that controls “were not effective”. Not counted: the definition, hypotheticals, “no material weakness” and ones already remediated. The sentence is shown as written.",
+            "Dilution: diluted shares up 5% or more on the same period a year before (the report's own XBRL figures, adjusted for splits).",
+            "Beneish M above −1.78, or Altman Z in its distress zone (below 1.81; Z″ below 1.10), for the year a 10-K reports. The same scores as in Business › Highlights. Fast sales growth alone pushes M up.",
+            "Insiders selling together: at least 3 different insiders selling on the open market (Form 4 code S) within 30 days, leaving out sales under 10b5-1 plans, which are set up months before. Overlapping windows are one cluster.",
+            "Large holders out: of the 10 largest 13F holders a quarter before, those that sold everything or more than half. 13F reports arrive up to 45 days after the quarter.",
+          ],
+        },
+        "Each report's comparisons: its figures (revenue, operating income, net income, operating and free cash flow, diluted shares) against the same period a year before; the outlook sentences in its MD&A (“we expect”, “we anticipate”, “guidance”…) against the same form before it: new, with other figures, and no longer there (two sentences are the same when they share most of their words, the measure the 10-K reader uses for risks); and the sentences about lawsuits (class actions, derivative suits, “a complaint was filed”…) that weren't in the report before.",
+        "Each 10-K and 10-Q's text is read once and kept; when the SEC doesn't answer, it's tried again after 6 hours. Opening the card reads the newest report if nobody has; the watch job reads the rest.",
+        "The watch job checks the companies someone follows (list, notebook or trades), least recently checked first, three times on weekdays. If your alerts are on, it sends each new card and each new red flag of the last 14 days to your phone, once. The first time it checks a company it only records what's there. Limit: Vercel runs our jobs only at fixed times, so an alert arrives within hours of the filing, not minutes.",
+        "Limits: the sentences are found by rules, not understood; a flag can be missed when a report words it differently, and every card links to the filing to read in full. The demo sample didn't record reports' text or Form 4s. Companies that file a great deal (prospectus supplements, for instance) have less than two years in the SEC's recent list: the timeline says so and starts where the list starts.",
+      ],
+    },
+    {
+      id: "management",
+      title: "Management: where the cash went",
+      body: [
+        "In Financials › Management: the last ten fiscal years of the cash-flow statement in the 10-Ks (XBRL), with no FMP calls. Each bar is a year: capital spending (capex), acquisitions (net of the cash acquired), dividends and buybacks, stacked; the line across each bar is the year's operating cash flow. A line the company doesn't tag counts as zero in the sums (a company that pays no dividend tags none) and the table shows it as “—”. Projected figures and the last four quarters are left out. [lib/management.ts, lib/quant/capital.ts]",
+        "The sentences add up the years with operating cash flow: the share of that cash that went to each use, the long-term debt taken on less the debt repaid, and what's left (cash flow + net debt − uses), which stayed as cash, financial investments or uses these lines don't name. When it's negative, the difference was paid from cash, sales of investments or new shares.",
+        "The three efficiency measures:",
+        {
+          list: [
+            "Return on money reinvested (ROIIC), over the last 5 years: the rise in after-tax operating profit (NOPAT = operating income × (1 − the year's effective tax rate)) from the first year to the last, divided by what was reinvested in the years after the first (capex + acquisitions − depreciation). The effective rate is tax ÷ pretax income, kept within 0–50%; 21% when it can't be read. Without positive net reinvestment there's no return to measure, and the page says so.",
+            "Share count, a year: the compound yearly change in diluted shares from the first year with a figure to the last. Negative: buybacks outran the shares issued (dilution net of buybacks).",
+            "Stock pay ÷ free cash flow: stock pay summed over the years, divided by free cash flow (operating − capex) over the same years. Beside it, buybacks as a multiple of stock pay: above 1, buybacks more than offset the shares given to staff.",
+          ],
+        },
+        "Each formula is checked against scripts/reference/quant_reference.py (Python's standard library). These are measures, not grades: a high return on little reinvestment, or one year with a large acquisition, can move them a lot; each measure says which years it covers.",
+      ],
+    },
+    {
+      id: "segments",
+      title: "Segments and regions",
+      body: [
+        "In Financials › Management, below the cash: revenue the way the latest 10-K breaks it down, read from that filing's own XBRL at sec.gov (the SEC's company facts carry no dimensions), with no FMP calls. Each filing is read once: the XBRL document and its labels, three requests to the SEC per new 10-K, and the result is stored. [lib/segments.ts, lib/segmentsData.ts]",
+        "Three cuts, when the filing gives them: segments (us-gaap:StatementBusinessSegmentsAxis), regions (srt:StatementGeographicalAxis) and product lines (srt:ProductOrServiceAxis). Each line is a member with a yearly revenue figure and no other dimension; the revenue concept is the one with the most figures in the filing, and the total is the company's figure in that same concept. The page shows the three years the filing gives.",
+        "So that the lines add up to the total without counting anything twice:",
+        {
+          list: [
+            "A line that is the sum of other lines (a subtotal) is dropped.",
+            "Reconciling items (corporate, eliminations) are added in grey below the segments, except those that only restate the members' sum or the total.",
+            "If the lines still add up to more than the total, the set of lines that matches it in every year (within 0.5%) is kept; the others are a second way of cutting the same revenue, and the page names them. If no set matches, the lines overlap and the page says so: each share is still of the total.",
+            "What no line names shows as “Not broken down on this line” when it is more than 0.5% of the total.",
+          ],
+        },
+        "The yearly change is compounded from the first year to the last; the operating margin appears when the filing gives the segment's operating income. Names are the filing's own labels; countries are named in your language.",
+      ],
+    },
+    {
+      id: "promises",
+      title: "Promises against results",
+      body: [
+        "In Financials › Management, at the end: what the second-latest 10-K said the company expected, against what the latest one reports. No FMP calls. [lib/promises.ts, lib/promisesData.ts]",
+        "The outlook comes from the earlier 10-K's MD&A (one request to the SEC, once per filing): the sentences saying the company expects, forecasts or anticipates something, without those on accounting policy (fair value, impairment, deferred tax, ASC standards), those naming something measurable first, up to 30, in the filing's order. The results are the figures for the year the latest 10-K covers against the year before (revenue, margins, operating income, net income, EPS, R&D, cash flow, capex, buybacks, dividends, shares) and revenue by segment and region from the same filing.",
+        "Because the outlook is plain text, Claude matches it to the figures, only when you ask (it costs money) and once per filing. Every claim must cite the sentence it rests on and, unless the figures can't tell, the figures it was checked against; a claim that doesn't cite what we gave it is dropped. The page shows beside each one the sentence as filed and the figures with their source.",
+        {
+          list: [
+            "Met: the figures show what was expected.",
+            "Not met: they show the opposite, or clearly short of it.",
+            "Partly met: some of it.",
+            "Can't tell: none of the figures given says (a single product's margin, say); the claim names the figure that would be needed.",
+          ],
+        },
+        "It's an AI's reading and can be wrong, which is why each claim shows what it rests on. There's no grade or tally of how often management delivers, and none of this is a recommendation.",
+      ],
+    },
+    {
       id: "glance",
       title: "What the data says",
       body: [
-        "Five sentences that sum up the company in “At a glance”, at the top of the overview, and that the guided plan in “My research” offers as points for or against, each measured the same way as everywhere else in the app, never with fixed rules like “a low P/E is good”:",
+        "Five sentences that the guided plan in “My research” offers as points for or against, each measured the same way as everywhere else in the app, never with fixed rules like “a low P/E is good”:",
         {
           list: [
             "Quality: the Buffett tests (high, mixed or low; see below).",
@@ -372,7 +595,7 @@ const en: MethodologyText = {
             "Valuation: today's P/E (price/sales without profits; price/book for financials) against its own 5-year history. Below or above its average means by more than one standard deviation.",
           ],
         },
-        "When a figure needed to judge something is missing, that sentence isn't shown and the card says which one.",
+        "When a figure needed to judge something is missing, that sentence isn't shown.",
       ],
     },
     {

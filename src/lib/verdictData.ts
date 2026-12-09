@@ -25,13 +25,14 @@ export interface VerdictPayload {
   issues: Partial<Record<"business" | "valuation", DataIssue>>;
 }
 
-interface ValuationPart {
+export interface ValuationPart {
   analyses: Map<MultipleKey, HistoryAnalysis>; // every multiple with enough history
   priceAt: string | null;
   issue: DataIssue | null;
 }
 
-async function valuation(symbol: string): Promise<ValuationPart> {
+/** Today's multiples against the company's own 5-year history (quote, SEC shares and the stored prices). */
+export async function valuation(symbol: string): Promise<ValuationPart> {
   const none = (issue: DataIssue | null, priceAt: string | null = null): ValuationPart => ({ analyses: new Map(), priceAt, issue });
   if (isDemo()) return none("demo_prices"); // never mix simulated prices with real filings
   const [quote, fin] = await Promise.all([getQuote(symbol), getFinancials(symbol)]);

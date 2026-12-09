@@ -72,6 +72,7 @@ export default function ScreenerView() {
     Object.values(screen.bounds).filter((v) => v !== null && v !== undefined).length +
     Object.keys(screen.factorMin).length +
     (screen.compositeMin !== null ? 1 : 0) +
+    (screen.conditionMin !== null ? 1 : 0) +
     (screen.division ? 1 : 0) +
     (screen.industry ? 1 : 0);
   const [query, setQuery] = useState(() => writeScreen(screen));
@@ -315,7 +316,7 @@ function Results({ rows, screen, sortBy, lang }: { rows: ScreenHit[]; screen: Sc
     for (const k of ["roic", "revenueGrowth", "fcfMargin", "debtToEquity"] as ScreenRatio[]) picked.add(k);
     return [...picked].slice(0, 4);
   }, [screen.bounds, screen.sort]);
-  const span = 4 + FACTORS.length + cols.length + 1;
+  const span = 5 + FACTORS.length + cols.length + 1;
   const header = (k: SortKey, label: string, num = true) => (
     <SortTh label={label} sortLabel={fill(S.sortBy, { c: label })} active={screen.sort === k} dir={screen.dir} onSort={() => sortBy(k)} num={num} pin={!num} />
   );
@@ -325,6 +326,7 @@ function Results({ rows, screen, sortBy, lang }: { rows: ScreenHit[]; screen: Sc
         <tr>
           {header("symbol", S.cols.company, false)}
           <Th className="hidden lg:table-cell">{S.cols.industry}</Th>
+          {header("condition", S.cols.condition)}
           {header("composite", S.cols.composite)}
           {FACTORS.map((f) => (
             <Fragment key={f}>{header(f, S.cols[f])}</Fragment>
@@ -353,6 +355,9 @@ function Results({ rows, screen, sortBy, lang }: { rows: ScreenHit[]; screen: Sc
                   </Link>
                 </Td>
                 <Td className="hidden max-w-[16rem] truncate text-muted-foreground lg:table-cell">{titleCase(r.industry) || "—"}</Td>
+                <Td num className={screen.conditionMin !== null ? "font-medium" : ""} data-testid="screener-condition">
+                  {r.condition === null ? <span className="text-muted-foreground">—</span> : r.condition}
+                </Td>
                 <Td num className="py-0">
                   <button
                     type="button"
@@ -513,12 +518,48 @@ function FactorControls({ screen, setScreen }: { screen: Screen; setScreen: (f: 
           describedBy={!validPct(shownMin("composite")) ? invalidId : undefined}
           className="max-w-40"
         />
+        <ConditionMin screen={screen} setScreen={setScreen} />
         {allOff && <p className="pb-2.5 text-xs text-muted-foreground">{F.allOff}</p>}
       </div>
       <p id={invalidId} role={anyInvalid ? "alert" : undefined} className={anyInvalid ? "mt-2 text-xs text-down" : "sr-only"}>
         {anyInvalid ? F.invalid : ""}
       </p>
     </fieldset>
+  );
+}
+
+/** The condition score's minimum, a whole number from 1 to 10 (an invalid one stays in the field, marked, and isn't applied). */
+function ConditionMin({ screen, setScreen }: { screen: Screen; setScreen: (f: (s: Screen) => Screen) => void }) {
+  const { t } = useI18n();
+  const F = t.screener.factors;
+  const errId = useId();
+  const [typed, setTyped] = useState<number | null | undefined>(undefined);
+  const valid = (v: number | null) => v === null || (Number.isInteger(v) && v >= 1 && v <= 10);
+  const [seen, setSeen] = useState(screen.conditionMin);
+  if (seen !== screen.conditionMin) {
+    setSeen(screen.conditionMin);
+    if (typed !== undefined && valid(typed)) setTyped(undefined);
+  }
+  const shown = typed !== undefined ? typed : screen.conditionMin;
+  const bad = !valid(shown);
+  return (
+    <div>
+      <NumberField
+        label={F.conditionMin}
+        value={shown}
+        onChange={(v) => {
+          setTyped(v);
+          if (valid(v)) setScreen((s) => ({ ...s, conditionMin: v }));
+        }}
+        digits={0}
+        invalid={bad}
+        describedBy={bad ? errId : undefined}
+        className="max-w-40"
+      />
+      <p id={errId} role={bad ? "alert" : undefined} className={bad ? "mt-1 text-xs text-down" : "sr-only"}>
+        {bad ? F.conditionInvalid : ""}
+      </p>
+    </div>
   );
 }
 

@@ -69,9 +69,9 @@ const L = {
 } as const;
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
-const num = (v: number, lang: Lang, d = 1) => new Intl.NumberFormat(lang === "es" ? "es-US" : "en-US", { maximumFractionDigits: d }).format(v);
+export const num = (v: number, lang: Lang, d = 1) => new Intl.NumberFormat(lang === "es" ? "es-US" : "en-US", { maximumFractionDigits: d }).format(v);
 const pct = (v: number, lang: Lang) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${num(Math.abs(v) * 100, lang)}%`;
-const money = (v: number, lang: Lang) => {
+export const money = (v: number, lang: Lang) => {
   const a = Math.abs(v);
   const s = a >= 1e12 ? `${num(a / 1e12, lang)}T` : a >= 1e9 ? `${num(a / 1e9, lang)}B` : a >= 1e6 ? `${num(a / 1e6, lang)}M` : num(a, lang, 2);
   return `${v < 0 ? "−" : ""}$${s}`;

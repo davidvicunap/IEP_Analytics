@@ -50,6 +50,8 @@ export interface ScreenRow {
   ratios: Record<ScreenRatio, number | null>;
   /** Quality, growth and financial health: percentiles within the SEC industry (lib/factors.ts). */
   factors: Record<Factor, number | null>;
+  /** The condition score, 1–10 within the SEC industry (lib/condition.ts); null without one. */
+  condition: number | null;
   /** What's behind them: the companies compared against, each measure's value and its percentile. */
   detail: { group: PeerGroup | null; values: Record<Measure, number | null>; pct: Record<Measure, number | null> };
 }
@@ -123,6 +125,7 @@ export function screenRow(
     revenue: typeof inputs.revenue === "number" && !inputs.revenueAmbiguous ? inputs.revenue : null,
     ratios,
     factors: none,
+    condition: null,
     detail: { group: null, values, pct: Object.fromEntries(Object.keys(values).map((k) => [k, null])) as Record<Measure, number | null> },
   };
 }
@@ -135,7 +138,7 @@ export function scoreRows(rows: readonly ScreenRow[]): ScreenRow[] {
 
 export type Size = "100" | "500" | "1000" | "all";
 export const SIZES: Size[] = ["100", "500", "1000", "all"];
-export type SortKey = ScreenRatio | Factor | "composite" | "revenue" | "rank" | "symbol";
+export type SortKey = ScreenRatio | Factor | "composite" | "condition" | "revenue" | "rank" | "symbol";
 
 export interface Screen {
   bounds: Partial<Record<ScreenRatio, number>>; // fractions (0.15 = 15 %), or the multiple for debt/equity
@@ -143,6 +146,8 @@ export interface Screen {
   factorMin: Partial<Record<Factor, number>>;
   /** Minimum composite, 0–100. */
   compositeMin: number | null;
+  /** Minimum condition score, 1–10. */
+  conditionMin: number | null;
   weights: Weights;
   division: Division | null;
   industry: string; // text contained in the SEC industry name
@@ -151,7 +156,7 @@ export interface Screen {
   dir: "asc" | "desc";
 }
 
-export const EMPTY_SCREEN: Screen = { bounds: {}, factorMin: {}, compositeMin: null, weights: DEFAULT_WEIGHTS, division: null, industry: "", size: "1000", sort: "rank", dir: "asc" };
+export const EMPTY_SCREEN: Screen = { bounds: {}, factorMin: {}, compositeMin: null, conditionMin: null, weights: DEFAULT_WEIGHTS, division: null, industry: "", size: "1000", sort: "rank", dir: "asc" };
 
 /** URL parameter for each factor's minimum. */
 export const FACTOR_PARAM: Record<Factor, string> = { quality: "fq", growth: "fg", health: "fh" };
@@ -165,10 +170,17 @@ export const PRESETS: Record<"leaders" | "quality" | "growth" | "cash" | "balanc
   balance: { bounds: { debtToEquity: 0.3, netMargin: 0.05 }, sort: "debtToEquity", dir: "asc" },
 };
 
-const SORTS = new Set<SortKey>([...SCREEN_RATIOS, ...FACTORS, "composite", "revenue", "rank", "symbol"]);
+const SORTS = new Set<SortKey>([...SCREEN_RATIOS, ...FACTORS, "composite", "condition", "revenue", "rank", "symbol"]);
 
 /** Smallest first for size, name and debt; largest first for everything else. */
 export const defaultDir = (k: SortKey): "asc" | "desc" => (k === "rank" || k === "symbol" || k === "debtToEquity" ? "asc" : "desc");
+
+/** A whole score from 1 to 10, or null. */
+const tenth = (raw: string | null): number | null => {
+  if (raw === null || raw.trim() === "") return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 10 ? n : null;
+};
 
 const percentile = (raw: string | null): number | null => {
   if (raw === null || raw.trim() === "") return null;
@@ -199,7 +211,7 @@ export function parseScreen(p: URLSearchParams): Screen {
   const size = (SIZES as string[]).includes(p.get("size") ?? "") ? (p.get("size") as Size) : EMPTY_SCREEN.size;
   const sort = SORTS.has(p.get("sort") as SortKey) ? (p.get("sort") as SortKey) : EMPTY_SCREEN.sort;
   const dir = p.get("dir") === "desc" ? "desc" : p.get("dir") === "asc" ? "asc" : defaultDir(sort);
-  return { bounds, factorMin, compositeMin: percentile(p.get("fc")), weights, division, industry: (p.get("q") ?? "").trim().slice(0, 60), size, sort, dir };
+  return { bounds, factorMin, compositeMin: percentile(p.get("fc")), conditionMin: tenth(p.get("cs")), weights, division, industry: (p.get("q") ?? "").trim().slice(0, 60), size, sort, dir };
 }
 
 const sameWeights = (a: Weights, b: Weights) => FACTORS.every((f) => a[f] === b[f]);
@@ -217,6 +229,7 @@ export function writeScreen(s: Screen): string {
     if (v !== undefined) p.set(FACTOR_PARAM[f], String(round(v)));
   }
   if (s.compositeMin !== null) p.set("fc", String(round(s.compositeMin)));
+  if (s.conditionMin !== null) p.set("cs", String(s.conditionMin));
   if (!sameWeights(s.weights, DEFAULT_WEIGHTS)) p.set("w", FACTORS.map((f) => s.weights[f]).join("-"));
   if (s.division) p.set("sector", s.division);
   if (s.industry) p.set("q", s.industry);
@@ -245,6 +258,7 @@ export function passes(row: ScreenRow, s: Screen, comp: number | null = composit
     if (v === null || v < min) return false;
   }
   if (s.compositeMin !== null && (comp === null || comp < s.compositeMin)) return false;
+  if (s.conditionMin !== null && (row.condition === null || row.condition < s.conditionMin)) return false;
   return true;
 }
 
@@ -265,7 +279,9 @@ export function runScreen(rows: readonly ScreenRow[], s: Screen, limit = 100): {
           ? r.revenue
           : s.sort === "composite"
             ? comp
-            : factor
+            : s.sort === "condition"
+              ? r.condition
+              : factor
               ? r.factors[factor]
               : r.ratios[s.sort as ScreenRatio];
   const hits: { r: ScreenRow; comp: number | null; v: number | string | null }[] = [];

@@ -1,0 +1,1106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xbrl
+  xmlns="http://www.xbrl.org/2003/instance"
+  xmlns:country="http://xbrl.sec.gov/country/2025"
+  xmlns:cyd="http://xbrl.sec.gov/cyd/2025"
+  xmlns:dei="http://xbrl.sec.gov/dei/2025"
+  xmlns:ecd="http://xbrl.sec.gov/ecd/2025"
+  xmlns:iso4217="http://www.xbrl.org/2003/iso4217"
+  xmlns:link="http://www.xbrl.org/2003/linkbase"
+  xmlns:orcl="http://www.oracle.com/20260531"
+  xmlns:srt="http://fasb.org/srt/2025"
+  xmlns:us-gaap="http://fasb.org/us-gaap/2025"
+  xmlns:xbrldi="http://xbrl.org/2006/xbrldi"
+  xmlns:xhtml="http://www.w3.org/1999/xhtml"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<context id="C_835c85c5-d1a8-449f-a066-09c77a369b10">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_8fd8da0b-4d30-41f1-944b-e4a2c67075d6">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_910cf1ce-ba04-41ee-b875-06f34b4728f6">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:GB</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_983be5fd-8ba3-4b35-8bc4-d5f47d3c9957">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_a4a5e905-1851-47ff-b004-dbc82451f573">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">orcl:CloudAndSoftwareBusinessMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_ab705f6c-7729-46bc-a9a2-8fac9ec9ca06">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:CloudRevenuesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_b2596a05-2244-4a47-8571-3be4a2ec69b6">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:CloudInfrastructureMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_b2f91c25-3e63-4c2c-8797-7bb2bb018910">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_b4173744-b9ad-4aeb-b328-02bfb0df0d59">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">orcl:OtherCountriesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_b57e615c-2ece-4b8a-a6a7-3f27074dbc30">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">orcl:CloudAndSoftwareBusinessMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_b9bf9d6a-6186-4f31-bb43-43a651868795">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">orcl:HardwareBusinessMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_be5700b3-fa6e-42e6-88a9-6c21bd1cd126">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">orcl:HardwareBusinessMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_c62f43fb-5241-4b14-b76b-57516be8914a">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:DE</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_ce6e2e3a-332f-4184-9ec5-7989d4ac94cd">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:JP</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_cfa67166-ff88-4f0f-ac96-21c72f99322f">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:CloudInfrastructureMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_d4b1c322-d27c-4fe5-925b-35fb77f28b69">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_e030ea52-ef62-40f4-8e81-a9bdf9d6f3e9">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">orcl:ServicesBusinessMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_e7caf7dd-a15b-4eed-9642-c09513c7adae">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:SoftwareSupportMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_e9f8b223-3251-4082-9360-00ab1be2a37a">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_ed041918-f2be-4b61-bcbb-3660e9076d5b">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:GB</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_eeceee05-b01b-454f-afd8-d240c5140968">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:SoftwareSupportMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_f66396a7-9f0d-44c0-aa47-4a6504225652">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_fc8aef7d-1dcb-437a-8066-563408b86de5">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:CloudApplicationsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_fd67767a-beda-4189-84b9-e1fa92e995a2">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AsiaPacificMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_02c37303-6a37-42c0-8b2a-8f6b7bd2cf3a">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">orcl:CloudAndSoftwareBusinessMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_06874ff6-56f5-4a38-8722-f36b467acfcc">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:SoftwareLicenseMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_07007d17-4187-4f16-be51-d5deca21773c">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AmericasMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_070ca148-9587-409a-ba53-6976cbd1a241">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:US</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_07791ae8-439c-4847-a1ab-dd9baab45706">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">orcl:ServicesBusinessMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_13f20334-bd62-472c-a691-032e9d8fb086">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:DE</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_14ce1c58-2c02-40f7-ab6f-8456c3f2593b">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:SoftwareRevenuesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_156c4676-0595-4191-a204-c5f2a41e6751">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:SoftwareSupportMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_1913378c-d6a4-4b74-86aa-d521c8481336">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:SoftwareLicenseMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_1b7de4cf-5b81-4b26-9d4d-739933e6cc0a">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_1bd6fa4c-acd6-48bb-adfa-b2e9169060b1">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:SoftwareRevenuesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_215dc28e-7b83-4f1f-84dd-050155df8e69">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:CloudRevenuesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_2317d0d7-d9e4-4c14-9b8f-6c6a33e7d2bc">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">orcl:HardwareBusinessMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_24317829-d237-4c29-bae3-2e46dd1ae625">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_29eb062e-686d-4214-b1a0-1fca3a8d5953">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">orcl:OtherCountriesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_33bef756-9055-4455-bc96-ecf3e85b1ca6">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:CloudInfrastructureMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_38040fc0-a349-43d1-b032-4227f37beb80">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AmericasMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_44b9f78d-7ad6-405a-bc65-2b068de295c2">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:DE</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_465a4093-f6f3-48d2-aba8-a9a8a0b3b2b0">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:GB</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_492b7e04-0523-44df-8a38-108a1d259c5b">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:JP</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_4969fea2-ce51-4d97-8331-1a5927e1eb8b">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:CloudRevenuesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_4b3af0cb-4d9b-4bb2-ba12-7753a87e3f2c">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">country:JP</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_4d21dd35-feb8-405b-8376-8e5a5c88af54">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_5388ab36-43bf-43fe-93a6-ed5f76c0c8a7">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">us-gaap:EMEAMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_5944a545-faf7-438c-84b7-1e7e9a26e75e">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">srt:AmericasMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_5fffebd2-56f0-4689-951d-47859c67ad42">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:CloudApplicationsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_66cf1947-19e5-4f55-9201-af0edcdbc476">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:SoftwareLicenseMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_694b9304-ff36-4794-bd11-2700bc3cab86">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ConsolidationItemsAxis">us-gaap:OperatingSegmentsMember</xbrldi:explicitMember>
+                <xbrldi:explicitMember dimension="us-gaap:StatementBusinessSegmentsAxis">orcl:ServicesBusinessMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<context id="C_6bf5f9dd-8db7-474b-b6c9-09c75a842f54">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">orcl:OtherCountriesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_6f270517-c64b-45a3-9c7c-3b3dfa124e66">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:CloudApplicationsMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_7156a700-c973-46e9-9691-481becd154a9">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">us-gaap:EMEAMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2025-06-01</startDate>
+            <endDate>2026-05-31</endDate>
+        </period>
+    </context>
+<context id="C_717bca19-02db-4513-bb69-48b213861953">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:StatementGeographicalAxis">us-gaap:EMEAMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2023-06-01</startDate>
+            <endDate>2024-05-31</endDate>
+        </period>
+    </context>
+<context id="C_7882e791-e0f1-4a86-9008-415aabb49cab">
+        <entity>
+            <identifier scheme="http://www.sec.gov/CIK">0001341439</identifier>
+            <segment>
+                <xbrldi:explicitMember dimension="srt:ProductOrServiceAxis">orcl:SoftwareRevenuesMember</xbrldi:explicitMember>
+            </segment>
+        </entity>
+        <period>
+            <startDate>2024-06-01</startDate>
+            <endDate>2025-05-31</endDate>
+        </period>
+    </context>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_24317829-d237-4c29-bae3-2e46dd1ae625"
+      decimals="-6"
+      id="F_11d02a86-87e9-470f-89d3-02b9fad89e91"
+      unitRef="U_USD">67357000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_1b7de4cf-5b81-4b26-9d4d-739933e6cc0a"
+      decimals="-6"
+      id="F_3b9ae059-503e-454c-89a0-de509e637cee"
+      unitRef="U_USD">57399000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_983be5fd-8ba3-4b35-8bc4-d5f47d3c9957"
+      decimals="-6"
+      id="F_635f419c-08f7-47cd-9f3f-927f107dfcb9"
+      unitRef="U_USD">52961000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_24317829-d237-4c29-bae3-2e46dd1ae625"
+      decimals="-6"
+      id="F_71903553-d87b-4f44-8cc0-3ada8f05ef15"
+      unitRef="U_USD">20606000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_1b7de4cf-5b81-4b26-9d4d-739933e6cc0a"
+      decimals="-6"
+      id="F_2422341b-9eb7-4a6e-8da5-3187da94f8c8"
+      unitRef="U_USD">17678000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_983be5fd-8ba3-4b35-8bc4-d5f47d3c9957"
+      decimals="-6"
+      id="F_6616c665-d1cb-4a16-a52f-3162818101d6"
+      unitRef="U_USD">15353000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_02c37303-6a37-42c0-8b2a-8f6b7bd2cf3a"
+      decimals="-6"
+      id="F_3a81ddbd-243f-4bda-8ceb-0f8b6f9481f9"
+      unitRef="U_USD">58530000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_a4a5e905-1851-47ff-b004-dbc82451f573"
+      decimals="-6"
+      id="F_90b24c84-ba78-4708-9a4b-9d99fbc12036"
+      unitRef="U_USD">49230000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_b57e615c-2ece-4b8a-a6a7-3f27074dbc30"
+      decimals="-6"
+      id="F_a8b88f50-0650-4110-9a4d-e497db96945a"
+      unitRef="U_USD">44464000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_02c37303-6a37-42c0-8b2a-8f6b7bd2cf3a"
+      decimals="-6"
+      id="F_6f9beb63-09fa-4c9b-871e-c3afce62de96"
+      unitRef="U_USD">34468000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_a4a5e905-1851-47ff-b004-dbc82451f573"
+      decimals="-6"
+      id="F_d24fb0a0-0f46-4c47-87bc-24436ff2ce6c"
+      unitRef="U_USD">30930000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_b57e615c-2ece-4b8a-a6a7-3f27074dbc30"
+      decimals="-6"
+      id="F_136cf239-d2fe-4ab2-a63c-8a45973ccba6"
+      unitRef="U_USD">28514000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_be5700b3-fa6e-42e6-88a9-6c21bd1cd126"
+      decimals="-6"
+      id="F_466e24b7-910e-4db7-ab24-f7f1d9fd1c4b"
+      unitRef="U_USD">3084000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_2317d0d7-d9e4-4c14-9b8f-6c6a33e7d2bc"
+      decimals="-6"
+      id="F_fe39cce2-3707-47a3-a404-c8534b319028"
+      unitRef="U_USD">2936000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_b9bf9d6a-6186-4f31-bb43-43a651868795"
+      decimals="-6"
+      id="F_0b1a1514-7804-4390-a566-e9ba819fba60"
+      unitRef="U_USD">3066000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_be5700b3-fa6e-42e6-88a9-6c21bd1cd126"
+      decimals="-6"
+      id="F_ca5f6cd2-1b49-452d-98c7-84e09e4fb40e"
+      unitRef="U_USD">2017000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_2317d0d7-d9e4-4c14-9b8f-6c6a33e7d2bc"
+      decimals="-6"
+      id="F_8446ba5e-9a42-4ce8-a231-40c3007709ff"
+      unitRef="U_USD">1918000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_b9bf9d6a-6186-4f31-bb43-43a651868795"
+      decimals="-6"
+      id="F_aacd2758-757c-4e46-99c7-290d515ec284"
+      unitRef="U_USD">1915000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_07791ae8-439c-4847-a1ab-dd9baab45706"
+      decimals="-6"
+      id="F_9371ae9b-6284-4e1a-af4b-6a9cceca22d9"
+      unitRef="U_USD">5743000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_694b9304-ff36-4794-bd11-2700bc3cab86"
+      decimals="-6"
+      id="F_ab6fc1e1-4ee6-408f-b393-b20ce2bc9935"
+      unitRef="U_USD">5233000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_e030ea52-ef62-40f4-8e81-a9bdf9d6f3e9"
+      decimals="-6"
+      id="F_63ce7be0-a682-4c6c-8497-75b392d5c3e9"
+      unitRef="U_USD">5431000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_07791ae8-439c-4847-a1ab-dd9baab45706"
+      decimals="-6"
+      id="F_4ce1acc2-9a65-44b1-b289-fe2a7fbe7fc3"
+      unitRef="U_USD">1533000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_694b9304-ff36-4794-bd11-2700bc3cab86"
+      decimals="-6"
+      id="F_588276b5-b797-4f7f-ace5-d27f65958b97"
+      unitRef="U_USD">993000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_e030ea52-ef62-40f4-8e81-a9bdf9d6f3e9"
+      decimals="-6"
+      id="F_966929d7-2922-4897-a9a2-29a26bf1d7ed"
+      unitRef="U_USD">916000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_b2f91c25-3e63-4c2c-8797-7bb2bb018910"
+      decimals="-6"
+      id="F_f1df7ae6-dea6-43be-abff-0faed23dc390"
+      unitRef="U_USD">67357000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_e9f8b223-3251-4082-9360-00ab1be2a37a"
+      decimals="-6"
+      id="F_1a8cf8aa-4862-4170-8574-409c96ee097f"
+      unitRef="U_USD">57399000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_4d21dd35-feb8-405b-8376-8e5a5c88af54"
+      decimals="-6"
+      id="F_0ed98317-96a0-4e61-8eee-92a5ff72caeb"
+      unitRef="U_USD">52961000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_b2f91c25-3e63-4c2c-8797-7bb2bb018910"
+      decimals="-6"
+      id="F_f3c27957-7e0b-4aaf-ab5a-580fcd441e59"
+      unitRef="U_USD">38018000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_e9f8b223-3251-4082-9360-00ab1be2a37a"
+      decimals="-6"
+      id="F_eaa96f26-c51d-4cbe-bf29-1f3046ace590"
+      unitRef="U_USD">33841000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_4d21dd35-feb8-405b-8376-8e5a5c88af54"
+      decimals="-6"
+      id="F_d7d2aba6-5aaf-42ed-819a-9ade57526ccd"
+      unitRef="U_USD">31345000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_b2f91c25-3e63-4c2c-8797-7bb2bb018910"
+      decimals="-6"
+      id="F_2e026123-e1a5-45e8-9cf1-f22ca6248771"
+      unitRef="U_USD">38018000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_e9f8b223-3251-4082-9360-00ab1be2a37a"
+      decimals="-6"
+      id="F_37d95c13-1dea-4a09-97d0-08f54cc82753"
+      unitRef="U_USD">33841000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:OperatingIncomeLoss
+      contextRef="C_4d21dd35-feb8-405b-8376-8e5a5c88af54"
+      decimals="-6"
+      id="F_575e31c6-cd07-4a34-9740-6d07101de5d3"
+      unitRef="U_USD">31345000000</us-gaap:OperatingIncomeLoss>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_5944a545-faf7-438c-84b7-1e7e9a26e75e"
+      decimals="-6"
+      id="F_d924b44f-ade8-4e17-a95a-7d8ad3a42d49"
+      unitRef="U_USD">44478000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_38040fc0-a349-43d1-b032-4227f37beb80"
+      decimals="-6"
+      id="F_02920be8-d8da-44b0-bc7d-14eff0ea2e1b"
+      unitRef="U_USD">36339000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_07007d17-4187-4f16-be51-d5deca21773c"
+      decimals="-6"
+      id="F_22a3c331-1bc6-420e-a615-976b62daa732"
+      unitRef="U_USD">33122000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_7156a700-c973-46e9-9691-481becd154a9"
+      decimals="-6"
+      id="F_056dc212-eaaf-4e8d-bcbd-0725e0fe9733"
+      unitRef="U_USD">15297000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_5388ab36-43bf-43fe-93a6-ed5f76c0c8a7"
+      decimals="-6"
+      id="F_c5be3fb0-c715-4595-a15b-5814316794ea"
+      unitRef="U_USD">14025000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_717bca19-02db-4513-bb69-48b213861953"
+      decimals="-6"
+      id="F_7cfe079a-0b08-4a1c-9849-1c23b0234a82"
+      unitRef="U_USD">13030000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_fd67767a-beda-4189-84b9-e1fa92e995a2"
+      decimals="-6"
+      id="F_f34ca9dd-b378-4511-8cef-c7b22e269cdc"
+      unitRef="U_USD">7582000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_8fd8da0b-4d30-41f1-944b-e4a2c67075d6"
+      decimals="-6"
+      id="F_6f03fca3-e156-4f76-8071-9f8d87b132b1"
+      unitRef="U_USD">7035000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_835c85c5-d1a8-449f-a066-09c77a369b10"
+      decimals="-6"
+      id="F_218e9a4a-9b42-451f-8f20-6d42a5b09732"
+      unitRef="U_USD">6809000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_24317829-d237-4c29-bae3-2e46dd1ae625"
+      decimals="-6"
+      id="F_09a80f59-5ca8-486a-b75d-23733e198cb6"
+      unitRef="U_USD">67357000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_1b7de4cf-5b81-4b26-9d4d-739933e6cc0a"
+      decimals="-6"
+      id="F_6ea1d335-7434-4152-8c37-442a5e6fedc5"
+      unitRef="U_USD">57399000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_983be5fd-8ba3-4b35-8bc4-d5f47d3c9957"
+      decimals="-6"
+      id="F_6f22ab33-f5f8-45e3-a0e0-a165b95b483f"
+      unitRef="U_USD">52961000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_06874ff6-56f5-4a38-8722-f36b467acfcc"
+      decimals="-6"
+      id="F_4e15ffec-e933-4480-9fdb-1c898703e75d"
+      unitRef="U_USD">4737000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_66cf1947-19e5-4f55-9201-af0edcdbc476"
+      decimals="-6"
+      id="F_370239b2-f5a6-4546-9563-c1e2b132965b"
+      unitRef="U_USD">5201000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_1913378c-d6a4-4b74-86aa-d521c8481336"
+      decimals="-6"
+      id="F_0755c5d3-117f-47c2-88dc-7dbbfafc23af"
+      unitRef="U_USD">5081000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_eeceee05-b01b-454f-afd8-d240c5140968"
+      decimals="-6"
+      id="F_28f53c7b-39c9-4d58-8087-99aefbff382f"
+      unitRef="U_USD">19804000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_156c4676-0595-4191-a204-c5f2a41e6751"
+      decimals="-6"
+      id="F_8a736419-33d2-4dbb-9bee-f3e2d17cc72f"
+      unitRef="U_USD">19523000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_e7caf7dd-a15b-4eed-9642-c09513c7adae"
+      decimals="-6"
+      id="F_194a47f7-2b5a-4c00-ad19-e2c9210725cb"
+      unitRef="U_USD">19609000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_1bd6fa4c-acd6-48bb-adfa-b2e9169060b1"
+      decimals="-6"
+      id="F_69d91cd4-3700-45f4-a5f7-f72e40a1e85f"
+      unitRef="U_USD">24541000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_7882e791-e0f1-4a86-9008-415aabb49cab"
+      decimals="-6"
+      id="F_45657aca-02eb-4838-94d9-3fc5ec66a227"
+      unitRef="U_USD">24724000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_14ce1c58-2c02-40f7-ab6f-8456c3f2593b"
+      decimals="-6"
+      id="F_1e6fa8fd-d06f-4ba8-8169-dcb09b33ff7b"
+      unitRef="U_USD">24690000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_6f270517-c64b-45a3-9c7c-3b3dfa124e66"
+      decimals="-6"
+      id="F_b082f335-8eb8-4eaa-b056-674f3f86ee2b"
+      unitRef="U_USD">15888000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_5fffebd2-56f0-4689-951d-47859c67ad42"
+      decimals="-6"
+      id="F_c6b25773-60b1-4e63-b67d-041e10d2dbb1"
+      unitRef="U_USD">14272000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_fc8aef7d-1dcb-437a-8066-563408b86de5"
+      decimals="-6"
+      id="F_b0949780-0965-4165-8b56-68c22972336c"
+      unitRef="U_USD">12934000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_33bef756-9055-4455-bc96-ecf3e85b1ca6"
+      decimals="-6"
+      id="F_d50a87ba-70a9-4288-bdae-05575d5976b4"
+      unitRef="U_USD">18101000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_cfa67166-ff88-4f0f-ac96-21c72f99322f"
+      decimals="-6"
+      id="F_6ddd2561-cae4-4761-bb40-cee06bfa0919"
+      unitRef="U_USD">10234000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_b2596a05-2244-4a47-8571-3be4a2ec69b6"
+      decimals="-6"
+      id="F_3c782c93-3101-403c-8ae3-87c7492eb697"
+      unitRef="U_USD">6840000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_ab705f6c-7729-46bc-a9a2-8fac9ec9ca06"
+      decimals="-6"
+      id="F_194d5944-fc8c-4d6c-8beb-480d7bd5eb9e"
+      unitRef="U_USD">33989000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_4969fea2-ce51-4d97-8331-1a5927e1eb8b"
+      decimals="-6"
+      id="F_d6807603-1d05-47ad-97ec-d5ec09536e78"
+      unitRef="U_USD">24506000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax
+      contextRef="C_215dc28e-7b83-4f1f-84dd-050155df8e69"
+      decimals="-6"
+      id="F_20965b42-6310-4bc7-960b-7a70f0fdeed8"
+      unitRef="U_USD">19774000000</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+<us-gaap:Revenues
+      contextRef="C_d4b1c322-d27c-4fe5-925b-35fb77f28b69"
+      decimals="-6"
+      id="F_426b3540-6fca-43e3-af87-265459573e6f"
+      unitRef="U_USD">39835000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_070ca148-9587-409a-ba53-6976cbd1a241"
+      decimals="-6"
+      id="F_ad254fcd-fa35-42a5-8654-9074d90b3333"
+      unitRef="U_USD">32075000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_f66396a7-9f0d-44c0-aa47-4a6504225652"
+      decimals="-6"
+      id="F_e0420b3d-1e40-418f-80a2-2211d6d3b202"
+      unitRef="U_USD">29055000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_910cf1ce-ba04-41ee-b875-06f34b4728f6"
+      decimals="-6"
+      id="F_002148ae-02d2-404d-a58b-b8b9422da25e"
+      unitRef="U_USD">2816000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_ed041918-f2be-4b61-bcbb-3660e9076d5b"
+      decimals="-6"
+      id="F_55a78170-d4cf-41ba-9e01-139db5038e3c"
+      unitRef="U_USD">2594000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_465a4093-f6f3-48d2-aba8-a9a8a0b3b2b0"
+      decimals="-6"
+      id="F_d64e94c2-caf2-48b3-b7bf-4ef9aa44d80c"
+      unitRef="U_USD">2423000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_13f20334-bd62-472c-a691-032e9d8fb086"
+      decimals="-6"
+      id="F_53208925-605d-4f2c-8b54-96680bfd62c0"
+      unitRef="U_USD">1993000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_44b9f78d-7ad6-405a-bc65-2b068de295c2"
+      decimals="-6"
+      id="F_6b9f104c-5c12-451c-bcab-ff8d4e0ca278"
+      unitRef="U_USD">1817000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_c62f43fb-5241-4b14-b76b-57516be8914a"
+      decimals="-6"
+      id="F_8f65d5f8-8d0e-40d8-9ca5-caafcc5730fe"
+      unitRef="U_USD">1794000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_492b7e04-0523-44df-8a38-108a1d259c5b"
+      decimals="-6"
+      id="F_88aec323-06e1-49f1-aaef-9e931c620f6e"
+      unitRef="U_USD">1870000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_ce6e2e3a-332f-4184-9ec5-7989d4ac94cd"
+      decimals="-6"
+      id="F_a86e4173-fd7e-4a12-a835-f49e0c190087"
+      unitRef="U_USD">1759000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_4b3af0cb-4d9b-4bb2-ba12-7753a87e3f2c"
+      decimals="-6"
+      id="F_f181cfce-bef5-430f-a1ac-29f67907e136"
+      unitRef="U_USD">1662000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_6bf5f9dd-8db7-474b-b6c9-09c75a842f54"
+      decimals="-6"
+      id="F_d404a455-8622-4809-87c6-f6a4bb5850d0"
+      unitRef="U_USD">20843000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_b4173744-b9ad-4aeb-b328-02bfb0df0d59"
+      decimals="-6"
+      id="F_7746c85f-3159-4bb1-9a59-b35c87183f61"
+      unitRef="U_USD">19154000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_29eb062e-686d-4214-b1a0-1fca3a8d5953"
+      decimals="-6"
+      id="F_85009d0e-a22e-49de-b941-82154d40ea34"
+      unitRef="U_USD">18027000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_24317829-d237-4c29-bae3-2e46dd1ae625"
+      decimals="-6"
+      id="F_418478df-6e53-421d-8991-456e77b96dca"
+      unitRef="U_USD">67357000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_1b7de4cf-5b81-4b26-9d4d-739933e6cc0a"
+      decimals="-6"
+      id="F_1a800377-6355-435b-b6d9-7982bdc5407b"
+      unitRef="U_USD">57399000000</us-gaap:Revenues>
+<us-gaap:Revenues
+      contextRef="C_983be5fd-8ba3-4b35-8bc4-d5f47d3c9957"
+      decimals="-6"
+      id="F_7f43f3b2-b62c-4325-ad6f-f25e488e4efe"
+      unitRef="U_USD">52961000000</us-gaap:Revenues>
+</xbrl>

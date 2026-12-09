@@ -42,12 +42,54 @@ export const companyMetrics = pgTable(
     cik: integer("cik").notNull(),
     year: integer("year").notNull(),
     inputs: jsonb("inputs").$type<Record<string, number>>().notNull(),
+    /** Per input: the concept, the filing's accession number and the period (lib/secFrames.ts FrameSource). */
+    sources: jsonb("sources").$type<Record<string, { c: string; a: string; e: string; s?: string }>>(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.cik, t.year] }), index("company_metrics_year_idx").on(t.year)],
 );
 
 export type CompanyMetrics = typeof companyMetrics.$inferSelect;
+
+/**
+ * One row per company and calendar quarter ("CY2026Q3") from SEC frames: revenue, operating and
+ * net income for the condition score's direction (the last four quarters against the four before).
+ */
+export const companyQuarters = pgTable(
+  "company_quarters",
+  {
+    cik: integer("cik").notNull(),
+    quarter: text("quarter").notNull(),
+    inputs: jsonb("inputs").$type<Record<string, number>>().notNull(),
+    sources: jsonb("sources").$type<Record<string, { c: string; a: string; e: string; s?: string }>>(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.quarter] }), index("company_quarters_quarter_idx").on(t.quarter)],
+);
+
+/**
+ * The condition score as it stood after each change (lib/condition.ts): a row is added when a
+ * company's score, a part, or the filings behind its figures change. Kept filing by filing.
+ */
+export const conditionHistory = pgTable(
+  "condition_history",
+  {
+    cik: integer("cik").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    /** 1–10, or null when too few parts could be scored. */
+    score: integer("score"),
+    /** Its rank in the industry group and the group's size. */
+    rank: integer("rank"),
+    groupSize: integer("group_size"),
+    /** Each part's decile and its measures' deciles: { profitability: { score: 7, measures: { roic: 8 } } }. */
+    parts: jsonb("parts").$type<Record<string, { score: number | null; measures: Record<string, number | null> }>>().notNull(),
+    /** The newest filing behind the company's own figures: accession number and period end. */
+    filing: jsonb("filing").$type<{ accn: string; end: string } | null>(),
+    /** The figures used: the reference year and the last quarter. */
+    basis: jsonb("basis").$type<{ year: number; quarter: string | null }>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.at] })],
+);
 
 /** Form 4 filings already read for an issuer (also failures, so they aren't retried daily). */
 export const insiderFilings = pgTable(
@@ -323,3 +365,76 @@ export const instPositions = pgTable(
   },
   (t) => [primaryKey({ columns: [t.period, t.cusip, t.cik] }), index("inst_positions_cusip_idx").on(t.cusip, t.period)],
 );
+
+/**
+ * Management report card (lib/segments.ts): a 10-K's revenue by segment, region and product line,
+ * read once from the filing's own XBRL instance (the SEC's company facts leave dimensions out).
+ * A failed read is kept with its time and retried later.
+ */
+export const segmentReports = pgTable(
+  "segment_reports",
+  {
+    cik: integer("cik").notNull(),
+    accn: text("accn").notNull(),
+    status: text("status").notNull(), // "ok" | "failed"
+    result: jsonb("result"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.accn] })],
+);
+
+/**
+ * Management report card, promises against results (lib/promises.ts): the outlook sentences in a
+ * 10-K's MD&A, read once per filing. A failed read is kept with its time and retried later.
+ */
+export const outlookTexts = pgTable(
+  "outlook_texts",
+  {
+    cik: integer("cik").notNull(),
+    accn: text("accn").notNull(),
+    status: text("status").notNull(), // "ok" | "failed"
+    result: jsonb("result"), // { sentences: string[], noMdna: boolean }
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.accn] })],
+);
+
+/**
+ * Filing watch (lib/filingWatch.ts): what a 10-K or 10-Q's text says (going concern, material
+ * weakness, outlook and lawsuits against the same form before it), read once per filing.
+ * A failed read is kept with its time and retried later.
+ */
+export const filingTexts = pgTable(
+  "filing_texts",
+  {
+    cik: integer("cik").notNull(),
+    accn: text("accn").notNull(),
+    form: text("form").notNull(),
+    filed: text("filed").notNull(), // YYYY-MM-DD
+    status: text("status").notNull(), // "ok" | "failed"
+    result: jsonb("result"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.accn] })],
+);
+
+/** Every card and flag the watch has seen for a company, so each is announced once. */
+export const watchEvents = pgTable(
+  "watch_events",
+  {
+    cik: integer("cik").notNull(),
+    key: text("key").notNull(), // "card:<id>" or "flag:<id>:<kind>"
+    date: text("date").notNull(), // the card's date
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+    /** When it was pushed to the followers' phones; null when recorded without telling (first check, old news). */
+    announcedAt: timestamp("announced_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.key] })],
+);
+
+/** When the watch job last checked a company (the first check records what's there without announcing it). */
+export const watchChecks = pgTable("watch_checks", {
+  cik: integer("cik").primaryKey(),
+  firstAt: timestamp("first_at", { withTimezone: true }).notNull(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+});
