@@ -100,7 +100,7 @@ export function sampleJson(url: string): unknown {
 
 type SecurityRow = { symbol: string; cik: number; name: string; exchange: string | null; rank: number | null; sic: number | null; sicDescription: string | null };
 type Sources = Record<string, { c: string; a: string; e: string; s?: string }>;
-type MetricsRow = { cik: number; year: number; inputs: Record<string, number>; sources?: Sources | null };
+type MetricsRow = { cik: number; year: number; periodEnd?: string | null; inputs: Record<string, number>; sources?: Sources | null };
 type QuarterRow = { cik: number; quarter: string; inputs: Record<string, number>; sources?: Sources | null };
 
 /** An in-memory Postgres (PGlite) holding the sample's companies and yearly figures. */

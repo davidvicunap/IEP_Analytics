@@ -2,18 +2,17 @@
 // before's), one row per company (its most valuable share class), scored within its industry. Built from our database (no provider calls) and
 // kept in memory for a few hours per server instance: ~5,000 rows are too big for the data
 // cache, and they only change when the weekly SEC job runs.
-import { and, asc, eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { companyMetrics, securities } from "@/db/schema";
+import { securities } from "@/db/schema";
 import { conditionScores } from "./conditionData";
-import { latestMetricsYear } from "./peers";
+import { latestMetricsYear, newestYears } from "./peers";
 import { secDb } from "./secSample";
-import { cleanInputs } from "./secFrames";
 import { scoreRows, screenRow, type ScreenRow } from "./screener";
 import type { Result } from "./types";
 
 export interface Universe {
-  year: number; // calendar year of the figures (SEC frames)
+  year: number; // the newest year nearly every company has reported (some are already a year ahead)
   updatedAt: string;
   rows: ScreenRow[];
 }
@@ -32,21 +31,19 @@ export async function loadUniverse(db: Db): Promise<Universe | null> {
       rank: securities.rank,
       sic: securities.sic,
       industry: securities.sicDescription,
-      inputs: companyMetrics.inputs,
     })
     .from(securities)
-    .innerJoin(companyMetrics, and(eq(companyMetrics.cik, securities.cik), eq(companyMetrics.year, latest.year)))
     .where(eq(securities.active, true))
     .orderBy(sql`${securities.rank} asc nulls last`, asc(securities.symbol));
-  // The year before, for Piotroski F and FCF growth (stored by the sector job a day after the reference year).
-  const before = await db.select({ cik: companyMetrics.cik, inputs: companyMetrics.inputs }).from(companyMetrics).where(eq(companyMetrics.year, latest.year - 1));
-  const prior = new Map(before.map((r) => [r.cik, cleanInputs(r.inputs)]));
+  // Each company's newest fiscal year, and the one before it for Piotroski F and FCF growth.
+  const years = await newestYears(db, latest.year);
   const seen = new Set<number>();
   const rows: ScreenRow[] = [];
   for (const r of raw) {
-    if (seen.has(r.cik)) continue; // first row per company = its largest share class
+    const y = years.get(r.cik);
+    if (!y || seen.has(r.cik)) continue; // first row per company = its largest share class
     seen.add(r.cik);
-    rows.push(screenRow({ symbol: r.symbol, name: r.name, cik: r.cik, rank: r.rank, sic: r.sic, industry: r.industry }, cleanInputs(r.inputs), prior.get(r.cik) ?? null));
+    rows.push(screenRow({ symbol: r.symbol, name: r.name, cik: r.cik, rank: r.rank, sic: r.sic, industry: r.industry }, y.inputs, y.prior));
   }
   // Factor percentiles within each SEC industry, once per load: requests only filter and sort.
   // The condition score comes from its own universe (same figures, same memo length).

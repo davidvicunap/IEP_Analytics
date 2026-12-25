@@ -5,7 +5,7 @@ import { runSectorJobs } from "@/lib/secJobs";
 
 export const maxDuration = 60;
 
-/** Daily: weekly refresh of peer inputs (SEC frames) and gradual SIC backfill (scheduled in vercel.json). */
+/** Four short runs a day (vercel.json), each doing the next SEC figures due: see lib/secJobs.ts. A run with nothing due costs no requests. */
 export async function GET(request: Request) {
   if (!isAuthorizedCron(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });

@@ -83,7 +83,8 @@ export default function CompsView({ symbol }: { symbol: string }) {
       return compsRow({ ...p, marketCap, marketCapSource: p.marketCap ? "sec" : typed ? "manual" : null });
     });
     const basis = new Map<string, MarketCap | null>([[d.target.symbol, d.target.marketCapBasis], ...d.peers.map((p) => [p.symbol, p.marketCapBasis] as const)]);
-    return { d, target, rows, basis };
+    const yearEnds = new Map([d.target, ...d.peers].map((c) => [c.symbol, c.yearEnd] as const));
+    return { d, target, rows, basis, yearEnds };
   }, [onScreen, manual]);
 
   if (state.status === "loading" && !onScreen) {
@@ -103,7 +104,7 @@ export default function CompsView({ symbol }: { symbol: string }) {
     );
   }
 
-  const { d, target, rows, basis } = view;
+  const { d, target, rows, basis, yearEnds } = view;
   const financial = d.target.businessType === "bank" || d.target.businessType === "insurance";
   const shown: CompsMultiple[] = financial ? ["pe", "pb"] : ["evSales", "evEbitda", "pe", "pb", "fcfYield"];
   const current = d.peers.map((p) => p.symbol);
@@ -121,7 +122,7 @@ export default function CompsView({ symbol }: { symbol: string }) {
     <div className={`space-y-5 transition-opacity ${updating ? "opacity-60" : ""}`} aria-busy={updating}>
       <div className="max-w-[72ch] space-y-1">
         <h2 className="section-title">{t.comps.title}</h2>
-        <p className="text-sm leading-relaxed">{fill(t.comps.basis, { year: d.year })}</p>
+        <p className="text-sm leading-relaxed">{t.comps.basis}</p>
         <p className="text-ui text-muted-foreground">{d.suggested ? t.comps.suggested : t.comps.custom}</p>
       </div>
 
@@ -177,7 +178,7 @@ export default function CompsView({ symbol }: { symbol: string }) {
           <p className="text-sm text-muted-foreground">{t.comps.noPeers}</p>
         ) : (
           // Peers with a market value (the SEC's shares × a price, or one you typed); the rest below.
-          <CompsTable target={target} rows={rows.filter((r) => r.marketCap !== null)} shown={shown} basis={basis} lang={lang} />
+          <CompsTable target={target} rows={rows.filter((r) => r.marketCap !== null)} shown={shown} basis={basis} yearEnds={yearEnds} lang={lang} />
         )}
         <Unpriced symbols={d.unpriced} rows={rows} manual={manual} issue={d.marketCapsIssue} onManual={updateManual} />
         <div className="mt-3 space-y-1 text-xs text-muted-foreground">
@@ -267,12 +268,14 @@ function CompsTable({
   rows,
   shown,
   basis,
+  yearEnds,
   lang,
 }: {
   target: CompsRow;
   rows: CompsRow[];
   shown: CompsMultiple[];
   basis: Map<string, MarketCap | null>;
+  yearEnds: Map<string, string | null>;
   lang: Lang;
 }) {
   const { t } = useI18n();
@@ -302,6 +305,7 @@ function CompsTable({
           <span className="font-medium">{r.symbol}</span>
           {isTarget && <span className="ml-1 text-2xs text-muted-foreground">({t.comps.thisCompany})</span>}
           <span className="block w-36 truncate text-2xs font-normal text-muted-foreground" title={r.name}>{r.name}</span>
+          {yearEnds.get(r.symbol) && <span className="block text-2xs font-normal text-muted-foreground">{fill(t.comps.yearTo, { d: fmtDate(yearEnds.get(r.symbol)!, lang) })}</span>}
           {!r.inputs && <span className="block text-2xs font-normal text-warn">{t.comps.noData}</span>}
         </RowHeader>
         <Td num>

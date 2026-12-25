@@ -75,7 +75,7 @@ export default function ConditionCard({ symbol }: { symbol: string }) {
       </div>
 
       <p className="mt-4 border-t border-line pt-3 text-xs leading-relaxed text-muted-foreground">
-        {fill(C.source, { y: d.year, q: quarters, d: fmtAsOf(state.fetchedAt, lang) })}{" "}
+        {fill(C.source, { y: d.end ? fmtDate(d.end, lang) : d.year, q: quarters, d: fmtAsOf(state.fetchedAt, lang) })}{" "}
         <Link href="/methodology#condition" className="link">
           {C.how}
         </Link>

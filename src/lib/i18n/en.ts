@@ -240,7 +240,7 @@ const en: CoreDict = {
       none: "–",
     },
     history: "Score by year",
-    historyCaption: "The condition score at the end of each year, from that year's annual figures",
+    historyCaption: "The condition score for each fiscal year, from that year's annual figures",
     year: "Year",
     score: "Score",
     price: {
@@ -250,7 +250,7 @@ const en: CoreDict = {
       scale: "1 = the cheapest tenth of its own history, 10 = the dearest.",
       at: "Price of {d}, {n} monthly readings since {from}.",
     },
-    source: "SEC figures for {y}{q}. Updated {d}.",
+    source: "SEC figures for the year to {y}, against each company's latest fiscal year{q}. Updated {d}.",
     sourceQuarters: "; direction from {from} to {to}",
     how: "How it's calculated",
     trackRecord: "Track record",

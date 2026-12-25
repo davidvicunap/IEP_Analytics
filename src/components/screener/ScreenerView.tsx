@@ -106,7 +106,7 @@ export default function ScreenerView() {
       <div>
         <h1 className="page-title">{S.title}</h1>
         <p className="mt-1 text-body text-muted-foreground max-w-2xl">
-          {data ? fill(S.intro, { n: fmtNum(data.total, lang, 0), year: data.year }) : S.disclaimer}
+          {data ? fill(S.intro, { n: fmtNum(data.total, lang, 0) }) : S.disclaimer}
         </p>
       </div>
 
@@ -207,8 +207,8 @@ export default function ScreenerView() {
         )}
         {data && (
           <div className="mt-4 max-w-[68ch] space-y-1 text-xs text-muted-foreground leading-relaxed">
-            <p>{fill(S.factorMethod, { prev: data.year - 1 })}</p>
-            <p>{fill(S.method, { year: data.year })}</p>
+            <p>{S.factorMethod}</p>
+            <p>{S.method}</p>
             <p>
               {fill(S.source, { d: fmtAsOf(data.updatedAt, lang) })} · {S.disclaimer}
             </p>
@@ -297,7 +297,7 @@ function YoursTable({ url, weights, lang }: { url: string; weights: Weights; lan
         </tbody>
       </DataTable>
       <div className="max-w-[68ch] space-y-1 text-xs leading-relaxed text-muted-foreground">
-        <p>{fill(Y.how, { year: data.year })}</p>
+        <p>{Y.how}</p>
         <p>{fill(Y.source, { src, d: data.pricesAt ? fmtAsOf(data.pricesAt, lang) : "—", s: fmtAsOf(data.secUpdatedAt, lang) })}</p>
       </div>
     </div>

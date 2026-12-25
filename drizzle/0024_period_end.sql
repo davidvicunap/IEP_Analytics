@@ -1,0 +1,1 @@
+ALTER TABLE "company_metrics" ADD COLUMN "period_end" text;

@@ -3,7 +3,7 @@
 // universe); a company's evidence with the filing each figure came from; the score's history
 // (filing by filing, from the daily job, and year by year from the stored past years); and the
 // track record. Database only: no provider calls, so no FMP quota.
-import { and, asc, desc, eq, inArray, lt, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte, max, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { companyMetrics, companyQuarters, conditionHistory, securities } from "@/db/schema";
 import {
@@ -11,6 +11,7 @@ import {
   explainChange,
   groupMedian,
   MEASURE_INPUTS,
+  METHOD,
   newestFiling,
   PARTS,
   partMeasures,
@@ -29,9 +30,9 @@ import {
 } from "./condition";
 import { getFilings } from "./filings";
 import { filingIndexUrl } from "./filingsShared";
-import { latestMetricsYear } from "./peers";
+import { fiscalYear, latestMetricsYear, newestYears, type CompanyYear } from "./peers";
 import { businessType, type BusinessType, type RatioInputs } from "./ratios";
-import { cleanInputs, cleanSources, quartersUpTo, yearBefore, type InputSources } from "./secFrames";
+import { cleanInputs, cleanSources, quartersUpTo, TO_READ, yearBefore, type InputSources } from "./secFrames";
 import { secDb, secMissing } from "./secSample";
 import { groupName } from "./sicGroups";
 import type { Result } from "./types";
@@ -48,6 +49,7 @@ interface Meta {
 }
 
 export interface LoadedUniverse {
+  /** The reference year: the newest one nearly every company has reported (some are a year ahead). */
   year: number;
   /** The quarters the direction read, oldest first (empty before any are stored). */
   quarters: string[];
@@ -58,6 +60,8 @@ export interface LoadedUniverse {
   byCik: Map<number, number>;
   /** The inputs scored, by row: for evidence. */
   inputs: ConditionInput[];
+  /** The fiscal year each row was scored on. */
+  years: Pick<CompanyYear, "year" | "end">[];
 }
 
 /** The listed companies (one row per CIK, its largest share class first) and every symbol's CIK. */
@@ -100,19 +104,21 @@ async function quarterInputs(db: Db, recent: string[]): Promise<Map<number, Map<
   return out;
 }
 
-/** Every listed company with figures for the reference year, scored within its industry. */
+/** Every listed company, each on the newest fiscal year it has reported, scored within its industry. */
 export async function loadConditionUniverse(db: Db): Promise<LoadedUniverse | null> {
   const latest = await latestMetricsYear(db);
   if (!latest) return null;
-  const [{ first, symbolCik }, cur, prior, recent] = await Promise.all([listed(db), yearInputs(db, latest.year), yearInputs(db, latest.year - 1), recentQuarters(db)]);
+  const [{ first, symbolCik }, newest, recent] = await Promise.all([listed(db), newestYears(db, latest.year), recentQuarters(db)]);
   const quarters = await quarterInputs(db, recent);
   const meta: Meta[] = [];
   const inputs: ConditionInput[] = [];
+  const years: LoadedUniverse["years"] = [];
   for (const [cik, m] of first) {
-    const c = cur.get(cik);
-    if (!c) continue;
+    const y = newest.get(cik);
+    if (!y) continue;
     meta.push(m);
-    inputs.push({ cik, sic: m.sic, cur: c, prior: prior.get(cik) ?? null, quarters: quarters.get(cik) ?? null });
+    years.push({ year: y.year, end: y.end });
+    inputs.push({ cik, sic: m.sic, cur: y.inputs, prior: y.prior, quarters: quarters.get(cik) ?? null });
   }
   const u = scoreUniverse(inputs, recent);
   const byCik = new Map(meta.map((m, i) => [m.cik, i]));
@@ -121,16 +127,19 @@ export async function loadConditionUniverse(db: Db): Promise<LoadedUniverse | nu
     const i = byCik.get(cik);
     if (i !== undefined) bySymbol.set(symbol, i);
   }
-  return { year: latest.year, quarters: recent, updatedAt: latest.updatedAt.toISOString(), u, meta, bySymbol, byCik, inputs };
+  return { year: latest.year, quarters: recent, updatedAt: latest.updatedAt.toISOString(), u, meta, bySymbol, byCik, inputs, years };
 }
 
-/** Past years scored the same way (without direction: quarters aren't kept that far back). */
+/**
+ * Past years scored the same way (without direction: quarters aren't kept that far back), oldest
+ * first. The reference year is among them: it is a past year for the companies that have already
+ * reported the next.
+ */
 export async function loadPastUniverses(db: Db, latest: number): Promise<{ year: number; u: ConditionUniverse; rows: ConditionInput[] }[]> {
-  const years = (await db.selectDistinct({ year: companyMetrics.year }).from(companyMetrics).where(lt(companyMetrics.year, latest))).map((r) => r.year).sort((a, b) => a - b);
+  const years = (await db.selectDistinct({ year: companyMetrics.year }).from(companyMetrics).where(lte(companyMetrics.year, latest))).map((r) => r.year).sort((a, b) => a - b);
   const { first } = await listed(db);
   const byYear = new Map<number, Map<number, RatioInputs>>();
   for (const y of years) byYear.set(y, await yearInputs(db, y));
-  byYear.set(latest, await yearInputs(db, latest));
   const out: { year: number; u: ConditionUniverse; rows: ConditionInput[] }[] = [];
   for (const y of years) {
     const cur = byYear.get(y)!;
@@ -227,8 +236,9 @@ export interface ConditionPayload {
   cik: number;
   name: string;
   type: BusinessType;
-  /** The reference year of the yearly figures (calendar year of the SEC frames). */
+  /** The company's newest fiscal year, named by the year it ends in, and its last day. */
   year: number;
+  end: string | null;
   quarters: string[];
   updatedAt: string;
   group: ConditionGroup | null;
@@ -263,7 +273,7 @@ function groupOf(r: ConditionResult, m: Meta): ConditionGroup | null {
   return { level: r.group.level, sic: g.sic, name: g.name, size: r.group.size };
 }
 
-/** A company's sources: its reference year, the year before, and its quarters. */
+/** A company's sources: its newest fiscal year, the year before, and its quarters. */
 async function sourcesOf(db: Db, cik: number, year: number, quarters: string[]) {
   const [metrics, qs] = await Promise.all([
     db.select({ year: companyMetrics.year, sources: companyMetrics.sources }).from(companyMetrics).where(and(eq(companyMetrics.cik, cik), inArray(companyMetrics.year, [year, year - 1]))),
@@ -285,7 +295,8 @@ const PERIODIC = /^(10-K|10-Q|20-F|40-F)(\/A)?$/;
 /**
  * The filing lines behind a measure. The SEC's frames name the latest filing that reported a
  * figure, which can be a proxy statement (its pay-versus-performance table repeats net income) or
- * an 8-K: such a line points to the period's own 10-K or 10-Q instead, when the list has it.
+ * an 8-K: such a line points to the period's own 10-K or 10-Q instead, when the list has it. A net
+ * income still to be read in the 10-K (lib/netIncome.ts) names the filing it did come from.
  */
 export function evidence(
   m: ConditionMeasure,
@@ -295,24 +306,26 @@ export function evidence(
   periodic: Map<string, { accn: string; form: string; filed: string }> = new Map(),
 ): SourceLine[] {
   const out: SourceLine[] = [];
-  const line = (input: string, value: number | null | undefined, s: { c: string; a: string; e: string; s?: string } | undefined) => {
+  const unread = (input: string, s: InputSources) => input === "netIncome" && s[TO_READ] !== undefined;
+  const line = (input: string, value: number | null | undefined, s: { c: string; a: string; e: string; s?: string } | undefined, asIs = false) => {
     if (!s) return;
     let f: { accn: string; form: string; filed: string } | undefined = filed.has(s.a) ? { accn: s.a, ...filed.get(s.a)! } : undefined;
-    if (!f || !PERIODIC.test(f.form)) f = periodic.get(s.e) ?? f;
+    if (!asIs && (!f || !PERIODIC.test(f.form))) f = periodic.get(s.e) ?? f;
     const accn = f?.accn ?? s.a;
     out.push({ input, concept: s.c, value: value ?? null, end: s.e, start: s.s ?? null, accn, form: f?.form ?? null, filed: f?.filed ?? null, url: filingIndexUrl(row.cik, accn) });
   };
   for (const ref of MEASURE_INPUTS[m]) {
-    if (ref.from === "cur") line(ref.input, (row.cur as Record<string, number | undefined>)[ref.input], src.cur[ref.input]);
-    else if (ref.from === "prior") line(ref.input, (row.prior as Record<string, number | undefined> | null)?.[ref.input], src.prior[ref.input]);
+    if (ref.from === "cur") line(ref.input, (row.cur as Record<string, number | undefined>)[ref.input], src.cur[ref.input], unread(ref.input, src.cur));
+    else if (ref.from === "prior") line(ref.input, (row.prior as Record<string, number | undefined> | null)?.[ref.input], src.prior[ref.input], unread(ref.input, src.prior));
     else for (const q of [...src.quarters].sort((a, b) => b.quarter.localeCompare(a.quarter))) line(ref.input, q.inputs[ref.input], q.sources[ref.input]);
   }
   return out;
 }
 
+/** The snapshots measured the way the score is now, oldest first. */
 async function historyOf(db: Db, cik: number): Promise<Snapshot[]> {
   const rows = await db.select().from(conditionHistory).where(eq(conditionHistory.cik, cik)).orderBy(asc(conditionHistory.at));
-  return rows.map((r) => ({ at: r.at.toISOString(), score: r.score, parts: r.parts, filing: r.filing ?? null, basis: r.basis }));
+  return rows.filter((r) => r.basis.method === METHOD).map((r) => ({ at: r.at.toISOString(), score: r.score, parts: r.parts, filing: r.filing ?? null, basis: r.basis }));
 }
 
 /** The company's score, every part's measures with the industry median and the filing lines behind them, and its history. */
@@ -332,9 +345,11 @@ export async function getCondition(symbol: string): Promise<Result<ConditionPayl
     const r = lu.u.results[i];
     const m = lu.meta[i];
     const row = lu.inputs[i];
+    const own = lu.years[i];
+    const named = fiscalYear(own);
     const allQuarters = [...lu.quarters, ...lu.quarters.map(yearBefore)];
     const [src, filings, snaps, past] = await Promise.all([
-      sourcesOf(db, m.cik, lu.year, allQuarters),
+      sourcesOf(db, m.cik, own.year, allQuarters),
       getFilings(m.symbol),
       historyOf(db, m.cik),
       pastUniverses(db, lu.year),
@@ -360,11 +375,12 @@ export async function getCondition(symbol: string): Promise<Result<ConditionPayl
       }),
     }));
 
-    const yearly = past.map((p) => {
+    const before = past.filter((p) => p.year < own.year);
+    const yearly = before.map((p) => {
       const j = p.rows.findIndex((x) => x.cik === m.cik);
-      return { year: p.year, score: j === -1 ? null : p.u.results[j].score };
+      return { year: named - (own.year - p.year), score: j === -1 ? null : p.u.results[j].score };
     });
-    yearly.push({ year: lu.year, score: r.score });
+    yearly.push({ year: named, score: r.score });
 
     // The latest move: between the daily job's snapshots, or else this year's figures against last year's.
     let change: ConditionChange | null = null;
@@ -378,14 +394,14 @@ export async function getCondition(symbol: string): Promise<Result<ConditionPayl
         change = { ...e, kind: "filing", at: snaps[k].at, fromYear: null, form: f?.form ?? null, filed: f?.filed ?? null, url: accn ? filingIndexUrl(m.cik, accn) : null };
       }
     }
-    const last = past.at(-1);
-    if (!change && last && last.year === lu.year - 1) {
+    const last = before.at(-1);
+    if (!change && last && last.year === own.year - 1) {
       const j = last.rows.findIndex((x) => x.cik === m.cik);
       if (j !== -1) {
-        const before: Snapshot = { at: "", score: last.u.results[j].score, parts: snapshotParts(last.u.results[j]), filing: null, basis: { year: last.year, quarter: null } };
-        const now: Snapshot = { at: "", score: r.score, parts: snapshotParts(r), filing: null, basis: { year: lu.year, quarter: null } };
-        const e = explainChange(before, now);
-        if (e) change = { ...e, cause: "own_filing", kind: "year", at: null, fromYear: last.year, form: null, filed: null, url: null };
+        const then: Snapshot = { at: "", score: last.u.results[j].score, parts: snapshotParts(last.u.results[j]), filing: null, basis: { year: last.year, quarter: null } };
+        const now: Snapshot = { at: "", score: r.score, parts: snapshotParts(r), filing: null, basis: { year: own.year, quarter: null } };
+        const e = explainChange(then, now);
+        if (e) change = { ...e, cause: "own_filing", kind: "year", at: null, fromYear: named - 1, form: null, filed: null, url: null };
       }
     }
 
@@ -396,7 +412,8 @@ export async function getCondition(symbol: string): Promise<Result<ConditionPayl
         cik: m.cik,
         name: m.name,
         type: r.type,
-        year: lu.year,
+        year: named,
+        end: own.end,
         quarters: lu.quarters,
         updatedAt: lu.updatedAt,
         group: groupOf(r, m),
@@ -499,7 +516,7 @@ export async function getTrackRecord(): Promise<Result<TrackRecordPayload>> {
   try {
     const latest = await latestMetricsYear(db);
     if (!latest) return { ok: false, error: "not_found" };
-    const past = await pastUniverses(db, latest.year);
+    const past = (await pastUniverses(db, latest.year)).filter((p) => p.year < latest.year);
     const { years, used } = pairYears(past, latest.year, await yearInputs(db, latest.year));
     const buckets = trackRecord(years);
     return { ok: true, data: { years: used, buckets, companies: buckets.reduce((a, b) => a + b.companies, 0), updatedAt: latest.updatedAt.toISOString() }, fetchedAt: latest.updatedAt.toISOString() };
@@ -521,17 +538,20 @@ export async function snapshotConditions(db: Db, now = new Date()): Promise<{ sc
   resetConditionMemo();
   const quarters = [...lu.quarters, ...lu.quarters.map(yearBefore)];
   const [metrics, qs, lastRows] = await Promise.all([
-    db.select({ cik: companyMetrics.cik, sources: companyMetrics.sources }).from(companyMetrics).where(eq(companyMetrics.year, lu.year)),
+    db.select({ cik: companyMetrics.cik, year: companyMetrics.year, sources: companyMetrics.sources }).from(companyMetrics).where(inArray(companyMetrics.year, [lu.year, lu.year + 1])),
     quarters.length ? db.select({ cik: companyQuarters.cik, sources: companyQuarters.sources }).from(companyQuarters).where(inArray(companyQuarters.quarter, lu.quarters)) : Promise.resolve([]),
     db
       .selectDistinctOn([conditionHistory.cik], { cik: conditionHistory.cik, score: conditionHistory.score, parts: conditionHistory.parts, filing: conditionHistory.filing, basis: conditionHistory.basis })
       .from(conditionHistory)
       .orderBy(conditionHistory.cik, desc(conditionHistory.at)),
   ]);
+  const yearOf = new Map(lu.meta.map((m, i) => [m.cik, lu.years[i].year]));
   const srcs = new Map<number, { a: string; e: string }[]>();
-  for (const r of [...metrics, ...qs]) {
+  for (const r of [...metrics.filter((r) => r.year === yearOf.get(r.cik)), ...qs]) {
     const list = srcs.get(r.cik) ?? [];
-    for (const s of Object.values(cleanSources(r.sources))) if (s) list.push({ a: s.a, e: s.e });
+    const { netIncome, [TO_READ]: toRead, ...own } = cleanSources(r.sources);
+    // A proxy statement isn't the filing that moved a score.
+    for (const s of [...Object.values(own), toRead ?? netIncome]) if (s) list.push({ a: s.a, e: s.e });
     srcs.set(r.cik, list);
   }
   const last = new Map(lastRows.map((r) => [r.cik, { score: r.score, parts: r.parts, filing: r.filing ?? null, basis: r.basis }]));
@@ -539,7 +559,7 @@ export async function snapshotConditions(db: Db, now = new Date()): Promise<{ sc
   const rows: (typeof conditionHistory.$inferInsert)[] = [];
   lu.u.results.forEach((r, i) => {
     const cik = lu.meta[i].cik;
-    const next = { score: r.score, parts: snapshotParts(r), filing: newestFiling(srcs.get(cik) ?? []), basis: { year: lu.year, quarter } };
+    const next = { score: r.score, parts: snapshotParts(r), filing: newestFiling(srcs.get(cik) ?? []), basis: { year: lu.years[i].year, quarter, method: METHOD } };
     if (r.score === null && !last.has(cik)) return; // nothing to say yet
     if (!changed(last.get(cik) ?? null, next)) return;
     rows.push({ cik, at: now, score: r.score, rank: r.rank, groupSize: r.scored, parts: next.parts, filing: next.filing, basis: next.basis });

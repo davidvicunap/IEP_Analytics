@@ -283,7 +283,7 @@ const enDeep: DeepDict = {
     seeHistory: "See history",
     year: "Year",
     method:
-      "Descriptive percentiles, not recommendations. The sector is listed companies with the same SIC code (3 digits if at least 15 have data; otherwise 2 digits), using SEC annual data for {year}. Balances are at year end.",
+      "Descriptive percentiles, not recommendations. The sector is listed companies with the same SIC code (3 digits if at least 15 have data; otherwise 2 digits), using each company's latest fiscal year on file with the SEC. Balances are dated at that year's end.",
     source: "Source: SEC EDGAR (XBRL): the company's statements and frames for all listed companies.",
   },
   reader: {
@@ -387,7 +387,7 @@ const enDeep: DeepDict = {
     moreFilters: "More filters: factors, sector, size and ratios",
     moreFiltersOn: "More filters ({n} on)",
     title: "Stock screener",
-    intro: "Rank {n} US companies against their own industry on quality, growth and financial health, or filter them by profitability, growth and debt, using their {year} figures filed with the SEC.",
+    intro: "Rank {n} US companies against their own industry on quality, growth and financial health, or filter them by profitability, growth and debt, using the latest fiscal year each has filed with the SEC.",
     presets: "Quick screens",
     presetNames: { leaders: "Top quarter of their industry", quality: "Quality", growth: "Profitable growth", cash: "Cash generators", balance: "Strong balance sheet" },
     factors: {
@@ -473,7 +473,7 @@ const enDeep: DeepDict = {
     saveName: "Screen name",
     saved: "My screens",
     deleteSaved: "Delete “{n}”",
-    method: "One year of figures per company (calendar year {year}, from the SEC's “frames”), with the same formulas as on each stock. Banks and insurers have no comparable margins or debt/equity, and a company with negative equity has no ROE, ROIC or debt/equity: they don't pass those filters. Size is the position in the SEC's list, which is ordered by market value.",
+    method: "Each company's latest fiscal year (from the SEC's “frames”), with balances at its own year end and the same formulas as on each stock. Banks and insurers have no comparable margins or debt/equity, and a company with negative equity has no ROE, ROIC or debt/equity: they don't pass those filters. Size is the position in the SEC's list, which is ordered by market value.",
     yours: {
       title: "Value and momentum: your companies",
       intro: "Value and momentum need each company's share price. We keep daily prices only for the companies you follow, hold or research, so they're shown here, for those, rather than as filters over every company.",
@@ -488,11 +488,11 @@ const enDeep: DeepDict = {
         short_history: "under a year of prices",
       },
       empty: "Follow, hold or research a company and its value and momentum appear here.",
-      how: "Earnings yield is net income ÷ market value, and FCF yield free cash flow ÷ market value, with SEC figures for calendar year {year}. Market value is SEC cover-page shares × the last stored close. Momentum is the return from a year ago to a month ago, leaving the last month out. Composite: the factor scores above, with your weights.",
+      how: "Earnings yield is net income ÷ market value, and FCF yield free cash flow ÷ market value, with SEC figures for each company's latest fiscal year. Market value is SEC cover-page shares × the last stored close. Momentum is the return from a year ago to a month ago, leaving the last month out. Composite: the factor scores above, with your weights.",
       source: "Prices: {src}, closes stored {d} · SEC EDGAR, updated {s}",
       priceSources: { FMP: "Financial Modeling Prep", DEMO: "demo (simulated)" },
     },
-    factorMethod: "Factor scores compare each company with the others in its SEC industry (4-digit SIC code; 3 or 2 digits when fewer than 10 companies report). A measure needs at least 5 companies with a figure, and a factor at least half its measures. Piotroski F and free cash flow growth also read calendar year {prev}. Altman Z″ uses book equity for every company: there are no share prices here, so manufacturers don't get the original Z they get on the stock page. Banks and insurers have no factor scores: their measures don't apply.",
+    factorMethod: "Factor scores compare each company with the others in its SEC industry (4-digit SIC code; 3 or 2 digits when fewer than 10 companies report). A measure needs at least 5 companies with a figure, and a factor at least half its measures. Piotroski F and free cash flow growth also read the fiscal year before. Altman Z″ uses book equity for every company: there are no share prices here, so manufacturers don't get the original Z they get on the stock page. Banks and insurers have no factor scores: their measures don't apply.",
     source: "Source: SEC EDGAR · updated {d}",
     disclaimer: "Descriptive filters, not recommendations.",
   },
@@ -849,7 +849,8 @@ const enDeep: DeepDict = {
   comps: {
     views: { comps: "Comps" },
     title: "Comparable companies",
-    basis: "Fiscal year {year} SEC figures for every company, measured with the same formulas. Market value = shares outstanding (SEC) × price.",
+    basis: "SEC figures for each company's latest fiscal year, measured with the same formulas. Market value = shares outstanding (SEC) × price.",
+    yearTo: "Year to {d}",
     suggested: "Suggested: companies in its industry (SIC code) with similar revenue. Add or remove any.",
     custom: "Your selection of peers.",
     add: "Add",

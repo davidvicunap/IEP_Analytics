@@ -44,6 +44,8 @@ export const companyMetrics = pgTable(
     inputs: jsonb("inputs").$type<Record<string, number>>().notNull(),
     /** Per input: the concept, the filing's accession number and the period (lib/secFrames.ts FrameSource). */
     sources: jsonb("sources").$type<Record<string, { c: string; a: string; e: string; s?: string }>>(),
+    /** The fiscal year's last day: flows cover the year to it, balances are dated at it. Null: stored before balances were matched to it. */
+    periodEnd: text("period_end"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.cik, t.year] }), index("company_metrics_year_idx").on(t.year)],
@@ -85,8 +87,8 @@ export const conditionHistory = pgTable(
     parts: jsonb("parts").$type<Record<string, { score: number | null; measures: Record<string, number | null> }>>().notNull(),
     /** The newest filing behind the company's own figures: accession number and period end. */
     filing: jsonb("filing").$type<{ accn: string; end: string } | null>(),
-    /** The figures used: the reference year and the last quarter. */
-    basis: jsonb("basis").$type<{ year: number; quarter: string | null }>().notNull(),
+    /** The figures used: the company's fiscal year (its frame's calendar year), the last quarter, and the method's version (lib/condition.ts METHOD). */
+    basis: jsonb("basis").$type<{ year: number; quarter: string | null; method?: number }>().notNull(),
   },
   (t) => [primaryKey({ columns: [t.cik, t.at] })],
 );

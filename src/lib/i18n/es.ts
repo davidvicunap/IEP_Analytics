@@ -240,7 +240,7 @@ const es = {
       none: "–",
     },
     history: "Nota por año",
-    historyCaption: "La nota del estado del negocio al cierre de cada año, con las cifras anuales de ese año",
+    historyCaption: "La nota del estado del negocio de cada año fiscal, con las cifras anuales de ese año",
     year: "Año",
     score: "Nota",
     price: {
@@ -250,7 +250,7 @@ const es = {
       scale: "1 = la décima parte más barata de su propia historia, 10 = la más cara.",
       at: "Precio del {d}, {n} lecturas mensuales desde {from}.",
     },
-    source: "Cifras de la SEC de {y}{q}. Actualizado {d}.",
+    source: "Cifras de la SEC del año hasta el {y}, frente al último año fiscal de cada empresa{q}. Actualizado {d}.",
     sourceQuarters: "; la dirección, de {from} a {to}",
     how: "Cómo se calcula",
     trackRecord: "Historial",

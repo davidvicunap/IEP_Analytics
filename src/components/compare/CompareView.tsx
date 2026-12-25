@@ -13,7 +13,7 @@ import { Fragment, useId, useState } from "react";
 import { PARTS, type ConditionMeasure, type Part } from "@/lib/condition";
 import type { ConditionPayload, PartPayload } from "@/lib/conditionData";
 import { fmtMeasure } from "@/lib/conditionFormat";
-import { fmtAsOf } from "@/lib/format";
+import { fmtAsOf, fmtDate } from "@/lib/format";
 import { fill, useI18n } from "@/lib/i18n";
 import type { Resource } from "@/lib/resource";
 import { useResource } from "@/lib/useResource";
@@ -236,7 +236,7 @@ function Comparison({ a, b }: { a: string; b: string }) {
       </DataTable>
       <p className="text-xs text-muted-foreground">
         {both
-          .map((x) => (x.r.state.status === "ok" ? `${x.s}: ${fill(C.source, { y: x.r.state.data.year, q: "", d: fmtAsOf(x.r.state.fetchedAt, lang) })}` : null))
+          .map((x) => (x.r.state.status === "ok" ? `${x.s}: ${fill(C.source, { y: x.r.state.data.end ? fmtDate(x.r.state.data.end, lang) : x.r.state.data.year, q: "", d: fmtAsOf(x.r.state.fetchedAt, lang) })}` : null))
           .filter(Boolean)
           .join(" ")}{" "}
         <Link href="/methodology#condition" className="link">

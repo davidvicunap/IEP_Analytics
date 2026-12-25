@@ -282,7 +282,7 @@ const esDeep = {
     seeHistory: "Ver historial",
     year: "Año",
     method:
-      "Percentiles descriptivos, no recomendaciones. El sector son las empresas cotizadas con el mismo código SIC (3 dígitos si hay al menos 15 con datos; si no, 2 dígitos), con datos anuales de la SEC del año {year}. Los saldos son al cierre del año.",
+      "Percentiles descriptivos, no recomendaciones. El sector son las empresas cotizadas con el mismo código SIC (3 dígitos si hay al menos 15 con datos; si no, 2 dígitos), con el último año fiscal que cada empresa presentó a la SEC. Los saldos son al cierre de ese año.",
     source: "Fuente: SEC EDGAR (XBRL): estados de la empresa y «frames» de todas las cotizadas.",
   },
   reader: {
@@ -386,7 +386,7 @@ const esDeep = {
     moreFilters: "Más filtros: factores, sector, tamaño y ratios",
     moreFiltersOn: "Más filtros ({n} activos)",
     title: "Buscador de acciones",
-    intro: "Ordena {n} empresas de EE. UU. frente a su propia industria por calidad, crecimiento y solidez financiera, o fíltralas por rentabilidad, crecimiento y deuda, con sus cifras de {year} presentadas a la SEC.",
+    intro: "Ordena {n} empresas de EE. UU. frente a su propia industria por calidad, crecimiento y solidez financiera, o fíltralas por rentabilidad, crecimiento y deuda, con el último año fiscal que cada una presentó a la SEC.",
     presets: "Búsquedas rápidas",
     presetNames: { leaders: "El mejor cuarto de su industria", quality: "Calidad", growth: "Crecimiento rentable", cash: "Mucha caja", balance: "Balance sólido" },
     factors: {
@@ -472,7 +472,7 @@ const esDeep = {
     saveName: "Nombre de la búsqueda",
     saved: "Mis búsquedas",
     deleteSaved: "Borrar «{n}»",
-    method: "Un año de cifras por empresa (año natural {year}, de los «frames» de la SEC), con las mismas fórmulas que en cada acción. Bancos y aseguradoras no tienen márgenes ni deuda/patrimonio comparables, y una empresa con patrimonio negativo no tiene ROE, ROIC ni deuda/patrimonio: no cumplen esos filtros. El tamaño es la posición en la lista de la SEC, ordenada por valor de mercado.",
+    method: "El último año fiscal de cada empresa (de los «frames» de la SEC), con los saldos a su propio cierre y las mismas fórmulas que en cada acción. Bancos y aseguradoras no tienen márgenes ni deuda/patrimonio comparables, y una empresa con patrimonio negativo no tiene ROE, ROIC ni deuda/patrimonio: no cumplen esos filtros. El tamaño es la posición en la lista de la SEC, ordenada por valor de mercado.",
     yours: {
       title: "Valor y momento: tus empresas",
       intro: "El valor y el momento necesitan el precio de cada acción. Solo guardamos precios diarios de las empresas que sigues, tienes o investigas, así que se muestran aquí, para esas, y no como filtros sobre todas las empresas.",
@@ -487,11 +487,11 @@ const esDeep = {
         short_history: "menos de un año de precios",
       },
       empty: "Sigue, compra o investiga una empresa y aquí verás su valor y su momento.",
-      how: "La rentabilidad por beneficio es el beneficio neto ÷ el valor de mercado, y la del FCF, el flujo de caja libre ÷ el valor de mercado, con cifras de la SEC del año natural {year}. El valor de mercado son las acciones de la portada del informe a la SEC × el último cierre guardado. El momento es la rentabilidad desde hace un año hasta hace un mes, sin contar el último mes. Compuesta: las puntuaciones por factor de arriba, con tus pesos.",
+      how: "La rentabilidad por beneficio es el beneficio neto ÷ el valor de mercado, y la del FCF, el flujo de caja libre ÷ el valor de mercado, con cifras de la SEC del último año fiscal de cada empresa. El valor de mercado son las acciones de la portada del informe a la SEC × el último cierre guardado. El momento es la rentabilidad desde hace un año hasta hace un mes, sin contar el último mes. Compuesta: las puntuaciones por factor de arriba, con tus pesos.",
       source: "Precios: {src}, cierres guardados {d} · SEC EDGAR, actualizado {s}",
       priceSources: { FMP: "Financial Modeling Prep", DEMO: "demo (simulados)" },
     },
-    factorMethod: "Las puntuaciones por factor comparan cada empresa con las demás de su industria según la SEC (código SIC de 4 dígitos; de 3 o 2 cuando informan menos de 10 empresas). Una medida necesita al menos 5 empresas con cifra, y un factor al menos la mitad de sus medidas. Piotroski F y el crecimiento del flujo de caja libre leen también el año natural {prev}. Altman Z″ usa el patrimonio contable para todas: aquí no hay precios de las acciones, así que las industriales no tienen la Z original que ves en la ficha de la acción. Bancos y aseguradoras no tienen puntuaciones: sus medidas no aplican.",
+    factorMethod: "Las puntuaciones por factor comparan cada empresa con las demás de su industria según la SEC (código SIC de 4 dígitos; de 3 o 2 cuando informan menos de 10 empresas). Una medida necesita al menos 5 empresas con cifra, y un factor al menos la mitad de sus medidas. Piotroski F y el crecimiento del flujo de caja libre leen también el año fiscal anterior. Altman Z″ usa el patrimonio contable para todas: aquí no hay precios de las acciones, así que las industriales no tienen la Z original que ves en la ficha de la acción. Bancos y aseguradoras no tienen puntuaciones: sus medidas no aplican.",
     source: "Fuente: SEC EDGAR · actualizado {d}",
     disclaimer: "Filtros descriptivos, no recomendaciones.",
   },
@@ -848,7 +848,8 @@ const esDeep = {
   comps: {
     views: { comps: "Comparables" },
     title: "Empresas comparables",
-    basis: "Cifras del año fiscal {year} de la SEC para todas las empresas, medidas con las mismas fórmulas. Valor de mercado = acciones en circulación (SEC) × precio.",
+    basis: "Cifras de la SEC del último año fiscal de cada empresa, medidas con las mismas fórmulas. Valor de mercado = acciones en circulación (SEC) × precio.",
+    yearTo: "Año hasta el {d}",
     suggested: "Sugeridas: empresas de su industria (código SIC) con ingresos parecidos. Añade o quita las que quieras.",
     custom: "Tu selección de comparables.",
     add: "Añadir",

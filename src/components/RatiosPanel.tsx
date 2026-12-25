@@ -90,7 +90,7 @@ export default function RatiosPanel({ symbol }: { symbol: string }) {
                 ))}
             </dl>
             {notApplicable.length > 0 && <p className="pt-1">{fill(t.ratios.notApplicable, { list: notApplicable.join(", ") })}</p>}
-            {d.peersYear && <p>{fill(t.ratios.method, { year: d.peersYear })}</p>}
+            {d.peersYear && <p>{t.ratios.method}</p>}
           </>
         }
       />

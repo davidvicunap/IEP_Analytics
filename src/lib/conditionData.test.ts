@@ -7,7 +7,8 @@ import * as schema from "@/db/schema";
 import type { Db } from "@/db/client";
 import { evidence, loadConditionUniverse, loadPastUniverses, pairYears, snapshotConditions } from "./conditionData";
 import { industry, RECENT } from "./__fixtures__/condition";
-import { scoreUniverse } from "./condition";
+import { METHOD, scoreUniverse } from "./condition";
+import { TO_READ } from "./secFrames";
 
 let db: Db;
 const rows = industry();
@@ -59,9 +60,22 @@ describe("the stored universe", () => {
     expect(lu.bySymbol.has("CO0")).toBe(false);
   });
 
+  it("scores a company that has reported a newer year on that year, against the year it had before", async () => {
+    const r = rows[0];
+    await db.insert(schema.companyMetrics).values({ cik: r.cik, year: 2026, periodEnd: "2026-06-30", inputs: rows[11].cur as Record<string, number>, sources: null });
+    const lu = (await loadConditionUniverse(db))!;
+    const i = lu.bySymbol.get("CO0")!;
+    expect(lu.year).toBe(2025);
+    expect(lu.years[i]).toEqual({ year: 2026, end: "2026-06-30" });
+    expect(lu.inputs[i]).toMatchObject({ cur: rows[11].cur, prior: r.cur });
+    expect(lu.years[lu.bySymbol.get("CO1")!].year).toBe(2025);
+    expect(lu.u.results[i].parts.profitability.score).toBeGreaterThan(5);
+  });
+
   it("scores past years from their own figures, without direction", async () => {
     const past = await loadPastUniverses(db, 2025);
-    expect(past.map((p) => p.year)).toEqual([2024]);
+    // The reference year is a past year for the companies that have already reported the next one.
+    expect(past.map((p) => p.year)).toEqual([2024, 2025]);
     expect(past[0].rows).toHaveLength(12);
     expect(past[0].u.results.every((r) => r.parts.direction.score === null)).toBe(true);
   });
@@ -73,7 +87,7 @@ describe("the score's history", () => {
     expect(await snapshotConditions(db, t0)).toEqual({ scored: 12, recorded: 12 });
     const first = await db.select().from(schema.conditionHistory).where(eq(schema.conditionHistory.cik, rows[11].cik));
     expect(first).toHaveLength(1);
-    expect(first[0]).toMatchObject({ score: 10, rank: 1, groupSize: 12, filing: { accn: accn(rows[11].cik, 2), end: "2026-09-30" }, basis: { year: 2025, quarter: "CY2026Q3" } });
+    expect(first[0]).toMatchObject({ score: 10, rank: 1, groupSize: 12, filing: { accn: accn(rows[11].cik, 2), end: "2026-09-30" }, basis: { year: 2025, quarter: "CY2026Q3", method: METHOD } });
     expect(first[0].parts.profitability.score).toBe(10);
 
     expect(await snapshotConditions(db, new Date("2026-11-02T06:00:00Z"))).toEqual({ scored: 12, recorded: 0 });
@@ -81,6 +95,12 @@ describe("the score's history", () => {
     // A new 10-Q for one company: its newest filing changes, so it gets a new point.
     await db.update(schema.companyQuarters).set({ sources: { revenue: { c: "Revenues", a: accn(rows[3].cik, 3), e: "2026-09-30" } } }).where(eq(schema.companyQuarters.cik, rows[3].cik));
     expect(await snapshotConditions(db, new Date("2026-11-03T06:00:00Z"))).toEqual({ scored: 12, recorded: 1 });
+  });
+
+  it("starts again when the way of measuring changes", async () => {
+    await snapshotConditions(db, new Date("2026-11-01T06:00:00Z"));
+    await db.update(schema.conditionHistory).set({ basis: { year: 2025, quarter: "CY2026Q3" } });
+    expect(await snapshotConditions(db, new Date("2026-12-26T06:00:00Z"))).toEqual({ scored: 12, recorded: 12 });
   });
 });
 
@@ -121,6 +141,11 @@ describe("the evidence's filing lines", () => {
     ]);
     expect(lines[0].url).toBe("https://www.sec.gov/Archives/edgar/data/19617/10K1/10K-1-index.htm");
     expect(lines[0]).toMatchObject({ value: 57e9, start: "2025-01-01", end: "2025-12-31", filed: "2026-02-14" });
+  });
+
+  it("name the proxy statement itself while the 10-K's net income is still to be read", () => {
+    const unread = { ...src, cur: { ...src.cur, [TO_READ]: { c: "NetIncomeLoss", a: "10K-1", e: "2025-12-31" } } };
+    expect(evidence("roe", row, unread, filed, periodic).map((l) => [l.input, l.form])).toEqual([["netIncome", "DEF 14A"], ["equity", "10-K"]]);
   });
 
   it("keep the SEC's filing when the period's report isn't in the list", () => {
