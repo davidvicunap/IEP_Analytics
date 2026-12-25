@@ -18,6 +18,7 @@ import {
   Minus,
   Moon,
   NotebookPen,
+  PanelRight,
   Plus,
   Scan,
   ScanSearch,
@@ -73,6 +74,7 @@ export const FileTextIcon = icon(FileText);
 export const CalendarIcon = icon(Calendar);
 export const GridIcon = icon(LayoutGrid);
 export const KeyboardIcon = icon(Keyboard);
+export const PanelIcon = icon(PanelRight);
 export const RiskIcon = icon(Activity);
 export const BacktestIcon = icon(History);
 export const MoreIcon = icon(Ellipsis);

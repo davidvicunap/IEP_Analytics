@@ -4,12 +4,14 @@ import { useI18n } from "@/lib/i18n";
 import { useNotes } from "@/lib/researchClient";
 import { isWatched } from "@/lib/thesis";
 import { RecentlyViewed } from "./Lists";
+import { useCompanies } from "./useHubCompanies";
 import { ThesisAlerts } from "./ThesisAlerts";
 import PushSettings from "../PushSettings";
 import TickerSearch from "../TickerSearch";
 
 /**
- * The home page: your research. Search first (the one action that starts everything), then your
+ * The home page: your research. With no companies yet, a large search (the one action that
+ * starts everything); once you have any, the header's search is enough and the page opens on your
  * companies (theses, holdings and the ones you follow, each with what to know next; `companies`
  * comes from the server, which streams its prices in), then today beside them (the market line
  * and your companies' moves and results soon). No popular stocks or market
@@ -18,28 +20,37 @@ import TickerSearch from "../TickerSearch";
 export default function ResearchHub({
   companies,
   today = null,
+  initialFollowed = null,
   alertsHeight = 0,
   pushOn = false,
 }: {
   companies: React.ReactNode;
-  /** The market line, your movers and results soon (nothing without companies). */
+  /** The market line and results soon (nothing without companies). */
   today?: React.ReactNode;
+  /** The followed list this browser last left in a cookie. */
+  initialFollowed?: string[] | null;
   alertsHeight?: number;
   pushOn?: boolean;
 }) {
   const { t } = useI18n();
   const H = t.hub;
+  const started = useCompanies(initialFollowed).symbols.length > 0;
 
   return (
-    <div className="space-y-10 pt-2 sm:pt-6">
+    <div className={started ? "space-y-8 pt-2" : "space-y-10 pt-2 sm:pt-6"}>
       <section aria-labelledby="hub-title" className="max-w-2xl">
         <h1 id="hub-title" className="page-title">
           {H.title}
         </h1>
-        <p className="mt-2 max-w-[60ch] text-body leading-relaxed text-muted-foreground">{H.intro}</p>
-        <div className="mt-5">
-          <TickerSearch large />
-        </div>
+        {!started && (
+          <>
+            <p className="mt-2 max-w-[60ch] text-body leading-relaxed text-muted-foreground">{H.intro}</p>
+            {/* The page's own search: the header's steps aside while it's here (Header). */}
+            <div className="mt-5" data-main-search>
+              <TickerSearch large />
+            </div>
+          </>
+        )}
         <RecentlyViewed />
       </section>
 

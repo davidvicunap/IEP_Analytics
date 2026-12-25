@@ -10,18 +10,18 @@ describe("reading a line", () => {
   });
 
   it("finds the section and the company in any order, in both languages", () => {
-    expect(parse("orcl valoración")).toMatchObject({ section: "valuation", rest: "orcl" });
+    expect(parse("orcl valoración")).toMatchObject({ section: "comps", rest: "orcl" });
     expect(parse("dcf msft")).toMatchObject({ section: "dcf", rest: "msft" });
     expect(parse("insiders oracle")).toMatchObject({ section: "insiders", rest: "oracle" });
     expect(parse("13f ko")).toMatchObject({ section: "institutions", rest: "ko" });
-    expect(parse("NVDA estados")).toMatchObject({ section: "statements", rest: "nvda" });
+    expect(parse("NVDA estados")).toMatchObject({ section: "income", rest: "nvda" });
     expect(parse("seguir ko")).toMatchObject({ action: "follow", rest: "ko" });
     expect(parse("orcl")).toMatchObject({ section: null, action: null, rest: "orcl" });
   });
 
   it("prefers whole keywords to abbreviations, and keeps a lone abbreviation open to being a ticker", () => {
     expect(parse("dis dcf")).toMatchObject({ section: "dcf", rest: "dis" });
-    expect(parse("val msft")).toMatchObject({ section: "valuation", rest: "msft" });
+    expect(parse("val msft")).toMatchObject({ section: "comps", rest: "msft" });
     expect(parse("dis")).toEqual({ section: "dcf", action: null, rest: "", alt: "dis" });
     expect(parse("news").alt).toBeUndefined();
   });
@@ -36,10 +36,10 @@ describe("reading a line", () => {
 describe("commands for a line", () => {
   it("suggests the stock on screen, recent stocks and main pages with nothing typed", () => {
     expect(hrefs(commandsFor("", ctx({ symbol: "ORCL", recent: ["MSFT", "KO"] })))).toEqual([
-      "/stock/ORCL?tab=valuation",
-      "/stock/ORCL?tab=research",
-      "/stock/ORCL?tab=business&view=income",
+      "/stock/ORCL?tab=numbers&view=income",
+      "/stock/ORCL?tab=numbers&view=comps",
       "/stock/ORCL?tab=filings&view=insiders",
+      "/stock/ORCL?tab=research",
       "/stock/MSFT",
       "/stock/KO",
       "page:screener",
@@ -52,23 +52,36 @@ describe("commands for a line", () => {
       { symbol: "COKE", name: "Coca-Cola Consolidated" },
       { symbol: "KO", name: "The Coca-Cola Company" },
     ];
-    expect(hrefs(commandsFor("coca valoracion", ctx({ results, following: ["KO"] })))).toEqual(["/stock/KO?tab=valuation", "/stock/COKE?tab=valuation"]);
+    expect(hrefs(commandsFor("coca valoracion", ctx({ results, following: ["KO"] })))).toEqual(["/stock/KO?tab=numbers&view=comps", "/stock/COKE?tab=numbers&view=comps"]);
     expect(hrefs(commandsFor("orcl", ctx()))).toEqual(["/stock/ORCL"]);
     expect(hrefs(commandsFor("nvda 10-k", ctx()))).toEqual(["/stock/NVDA/report"]);
   });
 
   it("uses the stock on screen when only a section or an action is typed", () => {
-    expect(hrefs(commandsFor("dcf", ctx({ symbol: "MSFT" })))).toEqual(["/stock/MSFT?tab=valuation"]);
+    expect(hrefs(commandsFor("dcf", ctx({ symbol: "MSFT" })))).toEqual(["/stock/MSFT?tab=numbers&view=dcf"]);
     expect(hrefs(commandsFor("seguir", ctx({ symbol: "KO" })))).toEqual(["follow:KO"]);
     expect(hrefs(commandsFor("dejar de seguir ko", ctx()))).toEqual(["unfollow:KO"]);
     expect(hrefs(commandsFor("de", ctx()))).toEqual(["/stock/DE"]); // alone, a little word is a ticker (Deere)
-    // "dis" on a stock page: its DCF, or Disney.
-    expect(hrefs(commandsFor("dis", ctx({ symbol: "MSFT" })))).toEqual(["/stock/MSFT?tab=valuation", "/stock/DIS"]);
+    expect(hrefs(commandsFor("comparar", ctx({ symbol: "MSFT" })))).toEqual(["/stock/MSFT?tab=numbers&view=compare"]);
+  });
+
+  it("reads a lone abbreviation as the company once the search finds one, and as the section until then", () => {
+    expect(hrefs(commandsFor("dis", ctx({ symbol: "MSFT" })))).toEqual(["/stock/MSFT?tab=numbers&view=dcf", "/stock/DIS"]);
+    const results = [{ symbol: "DIS", name: "Walt Disney Co" }];
+    expect(hrefs(commandsFor("dis", ctx({ symbol: "MSFT", results })))).toEqual(["/stock/DIS", "/stock/MSFT?tab=numbers&view=dcf"]);
+  });
+
+  it("opens a company in the view on screen, unless a view was named", () => {
+    const at = (q: string) => commandsFor(q, ctx({ symbol: "MSFT" }))[0] as Extract<Command, { type: "stock" }>;
+    expect(hrefFor(at("ko"), "/stock/MSFT", "?tab=numbers&view=cashflow&line=capex&back=2")).toBe("/stock/KO?tab=numbers&view=cashflow&line=capex&back=2");
+    expect(hrefFor(at("ko insiders"), "/stock/MSFT", "?tab=numbers&view=cashflow")).toBe("/stock/KO?tab=filings&view=insiders");
+    expect(hrefFor(at("ko grafico"), "/stock/MSFT", "?tab=research")).toBe("/stock/KO");
+    expect(hrefFor(at("ko"), "/screener", "?cs=8")).toBe("/stock/KO");
   });
 
   it("sends news and 8-K words to the filings list, where the SEC releases are", () => {
-    expect(hrefs(commandsFor("msft noticias", ctx()))).toEqual(["/stock/MSFT?tab=filings"]);
-    expect(hrefs(commandsFor("8-k ko", ctx()))).toEqual(["/stock/KO?tab=filings"]);
+    expect(hrefs(commandsFor("msft noticias", ctx()))).toEqual(["/stock/MSFT?tab=filings&view=filings"]);
+    expect(hrefs(commandsFor("8-k ko", ctx()))).toEqual(["/stock/KO?tab=filings&view=filings"]);
   });
 
   it("opens how much to risk in a stock's plan; there's no calculator page of its own", () => {

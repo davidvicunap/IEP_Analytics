@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fill, useI18n } from "@/lib/i18n";
 import { PAGES, commandsFor, hrefFor, parse, type Command } from "@/lib/commands";
+import { symbolOf } from "@/lib/desk";
 import { shortcutFor } from "@/lib/shortcuts";
 import { track } from "@/lib/track";
 import { SearchController, normalizeTerm, type SearchState } from "@/lib/search";
@@ -19,38 +20,40 @@ import { Kbd } from "./ui/kbd";
 let shared: SearchController | null = null;
 const controller = () => (shared ??= new SearchController());
 
-const STOCK_PAGE = /^\/stock\/([^/]+)/;
-
 /**
- * Ctrl/⌘+K: one box for going anywhere and doing the common things ("MSFT valuation", "follow
- * KO", "dark"). Words are matched in the browser; only company names are searched. A modal
- * dialog with a combobox: arrows move, Enter runs, Escape closes and focus returns where it was.
+ * Ctrl/⌘+K, or any letter typed on the page (`initial`): one box for going anywhere and doing
+ * the common things ("KO", "MSFT dcf", "follow KO", "dark"). A company opens in the view on
+ * screen. Words are matched in the browser; only company names are searched. A modal dialog with
+ * a combobox: arrows move, Enter runs, Escape closes and focus returns where it was.
  */
-export default function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function CommandPalette({ open, initial = "", onClose }: { open: boolean; initial?: string; onClose: () => void }) {
+  return open ? <Palette initial={initial} onClose={onClose} /> : null;
+}
+
+function Palette({ initial, onClose }: { initial: string; onClose: () => void }) {
   const { t, lang, setLang } = useI18n();
   const P = t.palette;
   const router = useRouter();
   const path = usePathname();
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const returnTo = useRef<HTMLElement | null>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initial);
   const [active, setActive] = useState(0);
   const [search, setSearch] = useState<SearchState>(() => controller().state);
+  // Enter pressed while the companies were still being searched: it runs with the answer.
+  const [entered, setEntered] = useState(false);
   const watch = useWatchlist();
   const recent = useRecent();
-  const symbol = path.match(STOCK_PAGE)?.[1] ? decodeURIComponent(path.match(STOCK_PAGE)![1]).toUpperCase() : undefined;
+  const symbol = symbolOf(path) ?? undefined;
 
   useEffect(() => controller().subscribe(setSearch), []);
 
-  // Open: remember the focus, start empty; close: give the focus back.
+  // Opened: remember the focus and take it (the caret after the letter that opened it); closed: give it back.
   useEffect(() => {
-    if (!open) return;
-    returnTo.current = document.activeElement as HTMLElement | null;
-    setQ("");
-    setActive(0);
-    controller().setQuery("");
-    requestAnimationFrame(() => inputRef.current?.focus());
+    const returnTo = document.activeElement as HTMLElement | null;
+    const el = inputRef.current;
+    el?.focus();
+    el?.setSelectionRange(el.value.length, el.value.length);
     // Escape closes even before the field has the focus.
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -61,16 +64,15 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      returnTo.current?.focus?.();
+      controller().setQuery("");
+      returnTo?.focus?.({ preventScroll: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, []);
 
   const { rest, alt } = parse(q);
   const company = normalizeTerm(rest || alt || "");
-  useEffect(() => {
-    if (open) controller().setQuery(company);
-  }, [company, open]);
+  useEffect(() => controller().setQuery(company), [company]);
 
   const results = search.term === company && search.status === "success" ? search.results.slice(0, 5) : [];
   const searching = !!company && (search.term !== company || search.status === "loading");
@@ -86,11 +88,9 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
     document.getElementById(`${id}-opt-${active}`)?.scrollIntoView({ block: "nearest" });
   }, [active, id]);
 
-  if (!open) return null;
-
   const run = (c: Command) => {
     onClose();
-    if (c.type === "stock") router.push(hrefFor(c));
+    if (c.type === "stock") router.push(hrefFor(c, path, window.location.search));
     else if (c.type === "page") router.push(PAGES[c.page].href);
     else if (c.type === "setting") {
       if (c.setting === "dark" || c.setting === "light") applyTheme(c.setting);
@@ -105,8 +105,18 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
     }
   };
 
+  const runRef = useRef(run);
+  useEffect(() => {
+    runRef.current = run;
+  });
+  useEffect(() => {
+    if (!entered || searching) return;
+    setEntered(false);
+    if (items[0]) runRef.current(items[0]);
+  }, [entered, searching, items]);
+
   const label = (c: Command): { main: string; sub?: string } => {
-    if (c.type === "stock") return { main: c.section === "overview" ? c.symbol : `${c.symbol} · ${P.sections[c.section]}`, sub: c.name };
+    if (c.type === "stock") return { main: c.keep ? c.symbol : `${c.symbol} · ${P.sections[c.section]}`, sub: c.name };
     if (c.type === "follow") return { main: fill(c.on ? P.follow : P.unfollow, { s: c.symbol }), sub: c.name };
     if (c.type === "page") return { main: P.pages[c.page] };
     if (c.type === "shortcuts") return { main: P.shortcuts };
@@ -125,7 +135,14 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
       if (items.length) setActive((a) => (a <= 0 ? items.length - 1 : a - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (items[active]) run(items[active]);
+      // The first option may change with the answer ("dis": the DCF, then Disney). One picked with
+      // the arrows, a command called by a word of its name ("dark"), or a company already in your
+      // lists doesn't.
+      const c = items[active];
+      const named = !!c && c.type !== "stock" && label(c).main.toLowerCase().split(/\s+/).includes(q.trim().toLowerCase());
+      const sure = active > 0 || !searching || named || (c?.type === "stock" && [...watch.list, ...recent.list].includes(c.symbol) && c.symbol === company.toUpperCase());
+      if (!sure) setEntered(true);
+      else if (c) run(c);
     } else if (e.key === "Tab") {
       e.preventDefault(); // the field is the only stop in the dialog
     }
@@ -146,7 +163,6 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
           <SearchIcon size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             ref={inputRef}
-            autoFocus
             type="text"
             role="combobox"
             aria-label={P.label}
@@ -163,6 +179,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
             onChange={(e) => {
               setQ(e.target.value);
               setActive(0);
+              setEntered(false);
             }}
             onKeyDown={onKeyDown}
             className="h-14 w-full bg-transparent pl-11 pr-4 text-base outline-none placeholder:text-muted-foreground"

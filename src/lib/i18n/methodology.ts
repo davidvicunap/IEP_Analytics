@@ -42,7 +42,7 @@ const es: MethodologyText = {
       title: "Estado del negocio (nota del 1 al 10)",
       body: [
         "Lo primero del resumen de cada acción. Una nota del 1 al 10 que dice cómo está el negocio frente a las demás empresas cotizadas de su industria, solo con sus informes a la SEC (ninguna consulta a FMP). No mira el precio: un buen negocio puede estar caro. [lib/condition.ts]",
-        "La industria es la más estrecha de su código SIC de la SEC (4, 3 o 2 dígitos) que reúne al menos 10 empresas con cifras. Las cifras son los «frames» de la SEC: el mismo dato para todas las empresas a la vez, así que la empresa y sus pares se miden igual. Cada una entra con el último año fiscal que ha presentado, el mismo que ves en Finanzas, y con el balance de su propio cierre: el de junio para una empresa que cierra en junio.",
+        "La industria es la más estrecha de su código SIC de la SEC (4, 3 o 2 dígitos) que reúne al menos 10 empresas con cifras. Las cifras son los «frames» de la SEC: el mismo dato para todas las empresas a la vez, así que la empresa y sus pares se miden igual. Cada una entra con el último año fiscal que ha presentado, el mismo que ves en Cifras, y con el balance de su propio cierre: el de junio para una empresa que cierra en junio.",
         "Seis partes, cada una con varias medidas:",
         {
           list: [
@@ -58,7 +58,7 @@ const es: MethodologyText = {
         "Junto a la nota: el puesto en su industria y la parte de las demás empresas con nota que quedan por debajo. Cada parte abre sus pruebas: el valor de cada medida, la mediana de la industria, su nota y las líneas de los informes de las que salen las cifras (concepto XBRL, formulario, fecha de presentación y periodo, con enlace a la presentación en la SEC).",
         "La nota se guarda cada día que cambia (la nota, una parte, una medida o el último informe de la empresa). Cuando cambia, la tarjeta dice por qué: la parte que más se movió y, dentro de ella, la medida, y si fue por un informe de la propia empresa o porque se movió su industria. Mientras no hay dos registros, compara las cifras anuales de este año con las del anterior. Si cambia la forma de medir, el registro empieza de nuevo: la última vez, en diciembre de 2026, al pasar cada empresa a su propio año fiscal.",
         "El precio va aparte, debajo de una línea, y nunca entra en la nota: dónde está el PER de hoy (precio/ventas sin beneficios; precio/valor contable en financieras) dentro de su propia historia de 5 años, del 1 (la décima parte más barata de su historia) al 10 (la más cara). Usa la cotización en caché de la ficha y los precios guardados: ninguna consulta más.",
-        "La nota también está en la lista de tus empresas y en el buscador de acciones (columna, orden y mínimo), y en /compare para dos empresas lado a lado. Describe; no recomienda comprar ni vender.",
+        "La nota también está en la lista de tus empresas y en el buscador de acciones (columna, orden y mínimo), y en Cifras › Lado a lado para dos empresas. Describe; no recomienda comprar ni vender.",
       ],
     },
     {
@@ -74,7 +74,7 @@ const es: MethodologyText = {
       id: "filing-watch",
       title: "Vigilancia de informes",
       body: [
-        "En la pestaña Informes de cada acción: una ficha por cada informe de los dos últimos años (10-K, 10-Q, 20-F, 40-F), cada aviso de presentación tardía y cada 8-K con una señal de alerta, más las ventas agrupadas de directivos y las salidas de grandes accionistas 13F. Todo sale de la SEC (ninguna consulta a FMP). Una señal es un motivo para leer el informe, no un veredicto. [lib/filingWatch.ts]",
+        "En los Informes de cada acción: una ficha por cada informe de los dos últimos años (10-K, 10-Q, 20-F, 40-F), cada aviso de presentación tardía y cada 8-K con una señal de alerta, más las ventas agrupadas de directivos y las salidas de grandes accionistas 13F. Todo sale de la SEC (ninguna consulta a FMP). Una señal es un motivo para leer el informe, no un veredicto. [lib/filingWatch.ts]",
         "Las señales de alerta:",
         {
           list: [
@@ -84,7 +84,7 @@ const es: MethodologyText = {
             "Duda sobre la continuidad: una frase del informe que la afirma («substantial doubt… going concern»). No cuentan la descripción de la norma («evaluamos si…»), las hipótesis («podría», «si») ni las dudas ya resueltas («alleviated»). Se muestra la frase tal cual.",
             "Debilidad material: una frase que dice que la hay, o que los controles «no fueron eficaces». No cuentan la definición, las hipótesis, «ninguna debilidad material» ni las ya corregidas. Se muestra la frase tal cual.",
             "Dilución: acciones diluidas un 5 % o más por encima del mismo periodo un año antes (cifras XBRL del propio informe, ajustadas por splits).",
-            "Beneish M por encima de −1,78 o Altman Z en zona de riesgo (por debajo de 1,81; Z″ por debajo de 1,10), en el año que reporta un 10-K. Son las mismas puntuaciones de Finanzas › Lo esencial. Un crecimiento rápido de las ventas, por sí solo, sube la M.",
+            "Beneish M por encima de −1,78 o Altman Z en zona de riesgo (por debajo de 1,81; Z″ por debajo de 1,10), en el año que reporta un 10-K. Son las mismas puntuaciones de Cifras › Lo esencial. Un crecimiento rápido de las ventas, por sí solo, sube la M.",
             "Directivos vendiendo a la vez: al menos 3 directivos distintos vendiendo en el mercado (código S del Form 4) en 30 días o menos, sin contar las ventas de planes 10b5-1, que se programan meses antes. Los periodos que se solapan son un solo grupo.",
             "Grandes accionistas que salen: de los 10 mayores accionistas 13F del trimestre anterior, los que vendieron todo o más de la mitad. Los informes 13F llegan hasta 45 días después del trimestre.",
           ],
@@ -99,7 +99,7 @@ const es: MethodologyText = {
       id: "management",
       title: "Gestión: a dónde fue el dinero",
       body: [
-        "En Finanzas › Gestión: los diez últimos años fiscales del estado de flujos de caja de los 10-K (XBRL), sin ninguna consulta a FMP. Cada barra es un año: inversión en activos (capex), adquisiciones (netas de la caja adquirida), dividendos y recompras, apiladas; la línea sobre cada barra es el flujo de caja operativo del año. Una línea que la empresa no etiqueta cuenta como cero en las sumas (una empresa sin dividendos no los etiqueta) y la tabla la muestra como «—». Las cifras proyectadas o de los últimos cuatro trimestres no entran. [lib/management.ts, lib/quant/capital.ts]",
+        "En Cifras › Gestión: los diez últimos años fiscales del estado de flujos de caja de los 10-K (XBRL), sin ninguna consulta a FMP. Cada barra es un año: inversión en activos (capex), adquisiciones (netas de la caja adquirida), dividendos y recompras, apiladas; la línea sobre cada barra es el flujo de caja operativo del año. Una línea que la empresa no etiqueta cuenta como cero en las sumas (una empresa sin dividendos no los etiqueta) y la tabla la muestra como «—». Las cifras proyectadas o de los últimos cuatro trimestres no entran. [lib/management.ts, lib/quant/capital.ts]",
         "Las frases suman los años con flujo de caja operativo: qué parte de ese flujo fue a cada uso, la deuda a largo plazo tomada menos la devuelta, y lo que queda (flujo + deuda neta − usos), que se quedó como caja, inversiones financieras u otros usos que estas líneas no nombran. Si es negativo, se pagó con caja, con ventas de inversiones o con acciones nuevas.",
         "Las tres medidas de eficiencia:",
         {
@@ -116,7 +116,7 @@ const es: MethodologyText = {
       id: "segments",
       title: "Segmentos y regiones",
       body: [
-        "En Finanzas › Gestión, debajo del dinero: los ingresos tal como los desglosa el último 10-K, leídos de su propio XBRL en sec.gov (los datos de empresa de la SEC no traen dimensiones), sin ninguna consulta a FMP. Se lee una vez por informe: el documento XBRL y sus etiquetas, tres peticiones a la SEC por cada 10-K nuevo, y el resultado se guarda. [lib/segments.ts, lib/segmentsData.ts]",
+        "En Cifras › Gestión, debajo del dinero: los ingresos tal como los desglosa el último 10-K, leídos de su propio XBRL en sec.gov (los datos de empresa de la SEC no traen dimensiones), sin ninguna consulta a FMP. Se lee una vez por informe: el documento XBRL y sus etiquetas, tres peticiones a la SEC por cada 10-K nuevo, y el resultado se guarda. [lib/segments.ts, lib/segmentsData.ts]",
         "Tres cortes, cuando el informe los da: segmentos (us-gaap:StatementBusinessSegmentsAxis), regiones (srt:StatementGeographicalAxis) y líneas de producto (srt:ProductOrServiceAxis). Cada línea es un miembro con una cifra anual de ingresos y sin otra dimensión; el concepto de ingresos es el que más cifras tiene en el informe, y el total es la cifra de la empresa en ese mismo concepto. Se muestran los tres años que da el informe.",
         "Para que las líneas sumen el total sin contar nada dos veces:",
         {
@@ -134,7 +134,7 @@ const es: MethodologyText = {
       id: "promises",
       title: "Promesas frente a resultados",
       body: [
-        "En Finanzas › Gestión, al final: lo que el penúltimo 10-K dijo que la empresa esperaba, frente a lo que presenta el último. Sin ninguna consulta a FMP. [lib/promises.ts, lib/promisesData.ts]",
+        "En Cifras › Gestión, al final: lo que el penúltimo 10-K dijo que la empresa esperaba, frente a lo que presenta el último. Sin ninguna consulta a FMP. [lib/promises.ts, lib/promisesData.ts]",
         "Las perspectivas salen del MD&A del 10-K anterior (una petición a la SEC, una vez por informe): las frases que dicen que la empresa espera, prevé o anticipa algo, sin las de política contable (valor razonable, deterioro, impuestos diferidos, normas ASC), con las que nombran algo medible primero y hasta 30, en el orden del informe. Los resultados son las cifras del año que cubre el último 10-K frente al año anterior (ingresos, márgenes, resultado operativo, beneficio, BPA, I+D, flujo de caja, capex, recompras, dividendos, acciones) y los ingresos por segmento y región del mismo informe.",
         "Como las perspectivas son texto, Claude las cruza con las cifras, solo cuando lo pides (cuesta dinero) y una vez por informe. Cada afirmación tiene que citar la frase en la que se basa y, salvo que las cifras no puedan decirlo, las cifras con las que se comprobó; una afirmación que no cita lo que le dimos se descarta. La página muestra junto a cada una la frase tal como se presentó (en inglés) y las cifras con su fuente.",
         {
@@ -152,7 +152,7 @@ const es: MethodologyText = {
       id: "glance",
       title: "Lo que dicen los datos",
       body: [
-        "Cinco frases que el plan guiado de «Mi análisis» te ofrece como puntos a favor o en contra, cada una medida igual que en el resto de la app, nunca con reglas fijas del tipo «un PER bajo es bueno»:",
+        "Cinco frases que el plan guiado de «Mi tesis» te ofrece como puntos a favor o en contra, cada una medida igual que en el resto de la app, nunca con reglas fijas del tipo «un PER bajo es bueno»:",
         {
           list: [
             "Calidad: las pruebas de Buffett (alta, media o baja; ver más abajo).",
@@ -224,7 +224,7 @@ const es: MethodologyText = {
       id: "health-scores",
       title: "Chequeos de salud: Piotroski, Altman y Beneish",
       body: [
-        "En Finanzas › Lo esencial, tres puntuaciones clásicas de los últimos cinco ejercicios, calculadas con los 10-K. Cada una muestra sus componentes por año y enlaza el 10-K del que sale cada año. Señalan qué revisar; no son una recomendación. [lib/forensic.ts]",
+        "En Cifras › Lo esencial, tres puntuaciones clásicas de los últimos cinco ejercicios, calculadas con los 10-K. Cada una muestra sus componentes por año y enlaza el 10-K del que sale cada año. Señalan qué revisar; no son una recomendación. [lib/forensic.ts]",
         {
           list: [
             "Piotroski F (Piotroski 2000), de 0 a 9: un punto por rentabilidad sobre activos positiva, flujo de caja operativo positivo, rentabilidad mayor que el año anterior, flujo de caja mayor que el beneficio, menos deuda a largo plazo sobre activos medios (o sin deuda), mayor ratio de liquidez, no más acciones diluidas, mayor margen bruto y mayor rotación de activos. Lo que mide es la mejora frente al año anterior; 8–9 es alta y 0–1 baja, como en el estudio.",
@@ -340,7 +340,7 @@ const es: MethodologyText = {
       body: [
         {
           list: [
-            "Mi análisis (tesis, puntos a favor y en contra, valor razonable, notas): se guarda en la base de datos, ligado a tu invitación de la beta. Cada cambio de valor razonable queda registrado con el precio de ese momento.",
+            "Mi tesis (tesis, puntos a favor y en contra, valor razonable, notas): se guarda en la base de datos, ligado a tu invitación de la beta. Cada cambio de valor razonable queda registrado con el precio de ese momento.",
             "Tesis vivas: una tesis abierta con stop, objetivo, valor razonable, fecha de revisión o condiciones propias se vigila al abrir la app, tres veces con el mercado abierto y una después del cierre, en días hábiles (precio de Financial Modeling Prep con su hora; «Lo que dicen los datos», informes y fechas de resultados de la SEC). El stop y el objetivo se juzgan según lo que esperas (que suba o que baje); el valor razonable, cuando el precio lo cruza desde el lado en que estaba al guardarlo (si lo pusiste por debajo del precio, te avisamos si baja hasta él). Una alerta salta una vez mientras su condición se cumple, no se repite en 24 horas y se apaga cuando deja de cumplirse. Si un dato no está disponible, lo decimos y no apagamos ni inventamos alertas. Al cerrar una tesis se guardan el resultado, lo aprendido y el precio de ese momento. Si activas los avisos en un teléfono o navegador, cada alerta nueva te llega también allí (Web Push; no guardamos más que la dirección que da tu navegador para recibirlos).",
             "Las empresas que sigues, los indicadores del gráfico y las búsquedas guardadas: en tu cuenta, iguales en todos tus dispositivos. La primera vez que un dispositivo se sincroniza, lo que ya tenía guardado se suma a lo de tu cuenta, sin perder nada. Sin conexión se guardan en el navegador y se suben después.",
             "En cada navegador: acciones vistas recientemente y pares elegidos en Comparables.",
@@ -352,7 +352,7 @@ const es: MethodologyText = {
       id: "position-size",
       title: "Cuánto arriesgar (tamaño de la posición)",
       body: [
-        "En el plan de cada acción (Mi análisis: el paso «Cuánto arriesgar» del plan guiado, y debajo del plan guardado): cuántas acciones dan su entrada y su stop con una regla, con el valor de la posición, el dinero en riesgo, la parte de tu dinero y, si el plan tiene objetivo, lo que ganaría ahí, en tu moneda. [lib/sizer.ts]",
+        "En el plan de cada acción (Mi tesis: el paso «Cuánto arriesgar» del plan guiado, y debajo del plan guardado): cuántas acciones dan su entrada y su stop con una regla, con el valor de la posición, el dinero en riesgo, la parte de tu dinero y, si el plan tiene objetivo, lo que ganaría ahí, en tu moneda. [lib/sizer.ts]",
         {
           list: [
             "Stop: el de tu plan, o n veces el ATR (14 sesiones) desde la entrada, con n = 2 por defecto, que puedes llevar al plan. El ATR sale del historial diario de 5 años que comparten Valoración y el plan guiado, y solo se pide al elegir esta regla.",
@@ -477,7 +477,7 @@ const en: MethodologyText = {
       title: "Business condition (a score from 1 to 10)",
       body: [
         "The first thing on each stock's overview. A score from 1 to 10 that says how the business stands against the other listed companies in its industry, from its SEC filings alone (no FMP calls). It doesn't look at the price: a strong business can be expensive. [lib/condition.ts]",
-        "The industry is the narrowest level of its SEC SIC code (4, 3 or 2 digits) with at least 10 companies with figures. The figures are the SEC's frames: the same figure for every company at once, so the company and its peers are measured the same way. Each one enters with the latest fiscal year it has filed, the same one you see in Financials, and with the balance sheet of its own year end: June's for a company that closes in June.",
+        "The industry is the narrowest level of its SEC SIC code (4, 3 or 2 digits) with at least 10 companies with figures. The figures are the SEC's frames: the same figure for every company at once, so the company and its peers are measured the same way. Each one enters with the latest fiscal year it has filed, the same one you see in Numbers, and with the balance sheet of its own year end: June's for a company that closes in June.",
         "Six parts, each with several measures:",
         {
           list: [
@@ -493,7 +493,7 @@ const en: MethodologyText = {
         "Beside the score: its place in the industry and the share of the other scored companies below it. Each part opens its evidence: each measure's value, the industry median, its score and the filing lines the figures came from (XBRL concept, form, filing date and period, linked to the filing at the SEC).",
         "The score is recorded each day it changes (the score, a part, a measure or the company's newest filing). When it moves, the card says why: the part that moved most and, within it, the measure, and whether a filing of the company's own did it or its industry moved. Until there are two records, it compares this year's annual figures with last year's. When the way of measuring changes the record starts again: last in December 2026, when each company moved to its own fiscal year.",
         "Price sits apart, below a rule, and never enters the score: where today's P/E (price/sales without profits; price/book for financials) sits in its own 5-year history, from 1 (the cheapest tenth of its history) to 10 (the dearest). It reads the stock page's cached quote and the stored prices: no extra calls.",
-        "The score is also in your companies list and in the stock screener (a column, a sort and a minimum), and at /compare for two companies side by side. It describes; it doesn't recommend buying or selling.",
+        "The score is also in your companies list and in the stock screener (a column, a sort and a minimum), and in Numbers › Side by side for two companies. It describes; it doesn't recommend buying or selling.",
       ],
     },
     {
@@ -509,7 +509,7 @@ const en: MethodologyText = {
       id: "filing-watch",
       title: "Filing watch",
       body: [
-        "In each stock's Filings tab: a card for every report of the last two years (10-K, 10-Q, 20-F, 40-F), every late-filing notice and every 8-K with a red flag, plus insiders' clustered selling and large 13F holders leaving. All of it comes from the SEC (no FMP calls). A red flag is a reason to read the filing, not a verdict. [lib/filingWatch.ts]",
+        "In each stock's Filings: a card for every report of the last two years (10-K, 10-Q, 20-F, 40-F), every late-filing notice and every 8-K with a red flag, plus insiders' clustered selling and large 13F holders leaving. All of it comes from the SEC (no FMP calls). A red flag is a reason to read the filing, not a verdict. [lib/filingWatch.ts]",
         "The red flags:",
         {
           list: [
@@ -534,7 +534,7 @@ const en: MethodologyText = {
       id: "management",
       title: "Management: where the cash went",
       body: [
-        "In Financials › Management: the last ten fiscal years of the cash-flow statement in the 10-Ks (XBRL), with no FMP calls. Each bar is a year: capital spending (capex), acquisitions (net of the cash acquired), dividends and buybacks, stacked; the line across each bar is the year's operating cash flow. A line the company doesn't tag counts as zero in the sums (a company that pays no dividend tags none) and the table shows it as “—”. Projected figures and the last four quarters are left out. [lib/management.ts, lib/quant/capital.ts]",
+        "In Numbers › Management: the last ten fiscal years of the cash-flow statement in the 10-Ks (XBRL), with no FMP calls. Each bar is a year: capital spending (capex), acquisitions (net of the cash acquired), dividends and buybacks, stacked; the line across each bar is the year's operating cash flow. A line the company doesn't tag counts as zero in the sums (a company that pays no dividend tags none) and the table shows it as “—”. Projected figures and the last four quarters are left out. [lib/management.ts, lib/quant/capital.ts]",
         "The sentences add up the years with operating cash flow: the share of that cash that went to each use, the long-term debt taken on less the debt repaid, and what's left (cash flow + net debt − uses), which stayed as cash, financial investments or uses these lines don't name. When it's negative, the difference was paid from cash, sales of investments or new shares.",
         "The three efficiency measures:",
         {
@@ -551,7 +551,7 @@ const en: MethodologyText = {
       id: "segments",
       title: "Segments and regions",
       body: [
-        "In Financials › Management, below the cash: revenue the way the latest 10-K breaks it down, read from that filing's own XBRL at sec.gov (the SEC's company facts carry no dimensions), with no FMP calls. Each filing is read once: the XBRL document and its labels, three requests to the SEC per new 10-K, and the result is stored. [lib/segments.ts, lib/segmentsData.ts]",
+        "In Numbers › Management, below the cash: revenue the way the latest 10-K breaks it down, read from that filing's own XBRL at sec.gov (the SEC's company facts carry no dimensions), with no FMP calls. Each filing is read once: the XBRL document and its labels, three requests to the SEC per new 10-K, and the result is stored. [lib/segments.ts, lib/segmentsData.ts]",
         "Three cuts, when the filing gives them: segments (us-gaap:StatementBusinessSegmentsAxis), regions (srt:StatementGeographicalAxis) and product lines (srt:ProductOrServiceAxis). Each line is a member with a yearly revenue figure and no other dimension; the revenue concept is the one with the most figures in the filing, and the total is the company's figure in that same concept. The page shows the three years the filing gives.",
         "So that the lines add up to the total without counting anything twice:",
         {
@@ -569,7 +569,7 @@ const en: MethodologyText = {
       id: "promises",
       title: "Promises against results",
       body: [
-        "In Financials › Management, at the end: what the second-latest 10-K said the company expected, against what the latest one reports. No FMP calls. [lib/promises.ts, lib/promisesData.ts]",
+        "In Numbers › Management, at the end: what the second-latest 10-K said the company expected, against what the latest one reports. No FMP calls. [lib/promises.ts, lib/promisesData.ts]",
         "The outlook comes from the earlier 10-K's MD&A (one request to the SEC, once per filing): the sentences saying the company expects, forecasts or anticipates something, without those on accounting policy (fair value, impairment, deferred tax, ASC standards), those naming something measurable first, up to 30, in the filing's order. The results are the figures for the year the latest 10-K covers against the year before (revenue, margins, operating income, net income, EPS, R&D, cash flow, capex, buybacks, dividends, shares) and revenue by segment and region from the same filing.",
         "Because the outlook is plain text, Claude matches it to the figures, only when you ask (it costs money) and once per filing. Every claim must cite the sentence it rests on and, unless the figures can't tell, the figures it was checked against; a claim that doesn't cite what we gave it is dropped. The page shows beside each one the sentence as filed and the figures with their source.",
         {
@@ -587,7 +587,7 @@ const en: MethodologyText = {
       id: "glance",
       title: "What the data says",
       body: [
-        "Five sentences that the guided plan in “My research” offers as points for or against, each measured the same way as everywhere else in the app, never with fixed rules like “a low P/E is good”:",
+        "Five sentences that the guided plan in “My thesis” offers as points for or against, each measured the same way as everywhere else in the app, never with fixed rules like “a low P/E is good”:",
         {
           list: [
             "Quality: the Buffett tests (high, mixed or low; see below).",
@@ -659,7 +659,7 @@ const en: MethodologyText = {
       id: "health-scores",
       title: "Health checks: Piotroski, Altman and Beneish",
       body: [
-        "On Financials › Highlights, three classic scores for the last five fiscal years, computed from the 10-Ks. Each shows its parts by year and links the 10-K each year comes from. They point at what to look into; they aren't a recommendation. [lib/forensic.ts]",
+        "On Numbers › Highlights, three classic scores for the last five fiscal years, computed from the 10-Ks. Each shows its parts by year and links the 10-K each year comes from. They point at what to look into; they aren't a recommendation. [lib/forensic.ts]",
         {
           list: [
             "Piotroski F (Piotroski 2000), 0 to 9: a point each for positive return on assets, positive operating cash flow, return on assets up on the year before, cash flow above profit, lower long-term debt over average assets (or no debt), a higher current ratio, no more diluted shares, a higher gross margin and higher asset turnover. It measures improvement on the year before; 8–9 is high and 0–1 low, as in the study.",
@@ -787,7 +787,7 @@ const en: MethodologyText = {
       id: "position-size",
       title: "How much to risk (position size)",
       body: [
-        "In each stock's plan (My research: the guided plan's \"How much to risk\" step, and below the saved plan): how many shares its entry and stop give under a rule, with the position value, the money at risk, the share of your money and, when the plan has a target, what it would gain there, in your currency. [lib/sizer.ts]",
+        "In each stock's plan (My thesis: the guided plan's \"How much to risk\" step, and below the saved plan): how many shares its entry and stop give under a rule, with the position value, the money at risk, the share of your money and, when the plan has a target, what it would gain there, in your currency. [lib/sizer.ts]",
         {
           list: [
             "Stop: your plan's, or n times the ATR (14 sessions) from the entry, n = 2 by default, which you can put into the plan. The ATR comes from the 5-year daily history shared with Valuation and the guided plan, and is asked for only when you pick that rule.",

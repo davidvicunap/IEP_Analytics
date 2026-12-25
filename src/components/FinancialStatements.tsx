@@ -1,217 +1,175 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { statementOf, type DeskState, type Per, type Years } from "@/lib/desk";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtAsOf, fmtBig, fmtDate, fmtNum } from "@/lib/format";
-import { filingUrl, type Cell, type LineKey, type Period, type Split, type StatementKey } from "@/lib/secFinancials";
-import { filingDocUrl, xbrlViewerUrl, type Filing } from "@/lib/filingsShared";
-import {
-  checkColumn, ttmColumn, type CheckIssue, type Column,
-} from "@/lib/statements";
-import {
-  STATEMENT_ROWS, cagr, commonBase, fmtPct, fmtPerShare, fmtScaled, notReportedSince, pickScale, shownValue, type Mode, type Row,
-} from "@/lib/financialsView";
-import { useFilings } from "./filingsHooks";
+import type { Cell, LineKey, Split, StatementKey } from "@/lib/secFinancials";
+import type { CheckIssue } from "@/lib/statements";
+import { STATEMENT_ROWS, cagr, commonBase, fmtPct, fmtPerShare, fmtScaled, notReportedSince, pickScale, shownValue, type Mode, type Row } from "@/lib/financialsView";
+import { backOf, marginOf, pickFigure, shownColumns, statementColumns, type Columns, type DisplayColumn } from "@/lib/statementColumns";
+import type { DeskActions } from "./desk/useDeskState";
 import { useFinancials } from "./financialsHooks";
-import { IssueNote, Panel, Segmented, Skeleton } from "./ui";
+import { ChevronDownIcon } from "./icons";
+import { IssueNote, Segmented, Skeleton, buttonClass } from "./ui";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { DataTable, RowHeader, Td, Th, Tr } from "./ui/table";
 
 type Lang = "es" | "en";
-type Kind = "actual" | "ttm";
-type Range = "5" | "10" | "all";
-const RANGES: Range[] = ["5", "10", "all"];
+const YEARS: Years[] = ["5", "10", "all"];
 const MODES: Mode[] = ["values", "common", "growth"];
-
-interface DisplayColumn {
-  period: Period;
-  kind: Kind;
-  cells: Column;
-  /** What the growth reading compares with: the year before, or the same quarter a year earlier. */
-  prev: Column | null;
-  checks: ReturnType<typeof checkColumn> | null;
-}
-
-type Margin = "gross" | "operating" | "net";
-
-/** Margin = line ÷ revenue; gross profit falls back to revenue − cost of revenue. */
-export function marginOf(c: Column, margin: Margin): number | null {
-  const r = c.revenue?.value;
-  if (!r) return null;
-  const v =
-    margin === "gross"
-      ? c.grossProfit?.value ?? (c.costOfRevenue?.value != null ? r - c.costOfRevenue.value : null)
-      : margin === "operating"
-        ? c.operatingIncome?.value ?? null
-        : c.netIncome?.value ?? null;
-  return v == null ? null : v / r;
-}
-
-const DAY = 86_400_000;
-const yearApart = (a: string, b: string) => {
-  const d = (Date.parse(b) - Date.parse(a)) / DAY;
-  return d > 340 && d < 390;
-};
-
-const columnOf = (lines: Partial<Record<LineKey, Cell[]>>, i: number): Column => {
-  const out: Column = {};
-  for (const [k, list] of Object.entries(lines) as [LineKey, Cell[]][]) out[k] = list[i];
-  return out;
-};
 
 /**
  * One SEC statement as a printed annual report reads: one unit for the table, subtotals in
  * bold, negatives in parentheses, the latest year on the right next to its 5-year growth and
- * trend. Three readings: values, share of revenue (or assets), change on the year before.
- * The statement is chosen by the stock page tab's sub-navigation.
+ * trend. Three readings: values, share of revenue (or assets), change on the year before. Any
+ * figure opens beside the table with the filing it came from. How it reads and what's picked
+ * live in the address, so the next company opens the same way.
  */
-export default function FinancialStatements({ symbol, statement }: { symbol: string; statement: StatementKey }) {
+export default function FinancialStatements({ symbol, statement, title, state: desk, go }: { symbol: string; statement: StatementKey; title: React.ReactNode; state: DeskState; go: DeskActions }) {
   const { t, lang } = useI18n();
-  const [period, setPeriod] = useState<"annual" | "quarterly">("annual");
-  const [range, setRange] = useState<Range>("10");
-  const [mode, setMode] = useState<Mode>("values");
-  const { state: filings } = useFilings(symbol);
+  const { per, years, mode } = desk;
   const { state, retry } = useFinancials(symbol);
-
-  const byAccn = useMemo(() => {
-    const m = new Map<string, Filing>();
-    if (filings.status === "ok") for (const f of filings.data.filings) m.set(f.accn, f);
-    return m;
-  }, [filings]);
-
-  // Every actual period (growth needs the one before the first shown), then the last 12 months.
-  const { actual, extra } = useMemo(() => {
-    const none = { actual: [] as DisplayColumn[], extra: [] as DisplayColumn[] };
-    if (state.status !== "ok") return none;
-    const fin = state.data;
-    const set = period === "annual" ? fin.annual : fin.quarterly;
-    const actual: DisplayColumn[] = set.periods.map((p, i) => {
-      const cells = columnOf(set.lines, i);
-      const back = period === "annual" ? i - 1 : i - 4;
-      const prev = back >= 0 && yearApart(set.periods[back].end, p.end) ? columnOf(set.lines, back) : null;
-      return { period: p, kind: "actual", cells, prev, checks: checkColumn(cells) };
-    });
-    const extra: DisplayColumn[] = [];
-    if (period === "annual") {
-      const ttm = ttmColumn(fin.quarterly, fin.annual.periods.at(-1)?.end ?? null);
-      if (ttm) extra.push({ period: ttm.period, kind: "ttm", cells: ttm.cells, prev: null, checks: checkColumn(ttm.cells) });
-    }
-    return { actual, extra };
-  }, [state, period]);
-
-  if (state.status === "loading") {
-    return (
-      <div className="space-y-3">
-        <p role="status" className="text-sm text-muted-foreground">{t.fin.loading}</p>
-        <Skeleton className="h-10 w-full max-w-md" />
-        <Skeleton className="h-80" />
-      </div>
-    );
-  }
-  if (state.status === "error") {
-    return (
-      <Panel title={t.fin.title}>
-        <IssueNote issue={state.issue} onRetry={retry} />
-      </Panel>
-    );
-  }
-
-  const fin = state.data;
-  const perYear = period === "annual" ? 1 : 4;
-  const shown = range === "all" ? actual : actual.slice(-Number(range) * perYear);
-  const columns = [...shown, ...extra];
-  const base = commonBase(statement);
-
-  const unitLine =
-    mode === "common" ? t.fin.commonLine[base as "revenue" | "totalAssets"] : mode === "growth" ? t.fin.growthLine[period] : null;
+  const columns = useMemo(() => (state.status === "ok" ? statementColumns(state.data, per) : null), [state, per]);
+  const base = commonBase(statement) as "revenue" | "totalAssets";
 
   return (
-    <div className="space-y-3">
-      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&>*]:shrink-0">
-        <Segmented
-          label={t.fin.periodLabel}
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { value: "annual", label: t.fin.annual },
-            { value: "quarterly", label: t.fin.quarterly },
-          ]}
-        />
-        <Segmented label={t.fin.rangeLabel} value={range} onChange={setRange} options={RANGES.map((r) => ({ value: r, label: t.fin.ranges[r] }))} />
-        <Segmented
-          label={t.fin.modeLabel}
-          value={mode}
-          onChange={setMode}
-          options={MODES.map((m) => ({ value: m, label: m === "common" ? t.fin.modes.common[base as "revenue" | "totalAssets"] : t.fin.modes[m] }))}
-        />
+    <div>
+      <div className="flex min-h-11 items-center justify-between gap-x-3 sm:min-h-9">
+        {title}
+        <Controls per={per} years={years} mode={mode} base={base} go={go} />
       </div>
-
-      <StatementTable
-        key={`${period}-${statement}`}
-        statement={statement}
-        columns={columns}
-        actual={actual}
-        mode={mode}
-        annual={period === "annual"}
-        summary={mode === "values"}
-        splits={fin.shares.splits}
-        unitLine={unitLine}
-        cik={fin.cik}
-        byAccn={byAccn}
-        lang={lang}
-      />
-
-      <div className="max-w-[80ch] space-y-1 text-2xs leading-relaxed text-muted-foreground">
-        <p>{t.fin.derivedNote}</p>
-        {period === "annual" && extra.some((c) => c.kind === "ttm") && <p>{t.fin.ttmNote}</p>}
-        {statement === "income" && mode === "values" && <p>{fill(t.fin.verifyNote, { list: [t.fin.checks.gross, t.fin.checks.balance].join("; ") })}</p>}
-        {statement === "cashflow" && mode !== "growth" && <p>{t.fin.outflowNote}</p>}
-        {columns.some((c) => Object.values(c.cells).some((x) => x?.alt)) && <p>{t.fin.altNote}</p>}
-        <p>
-          {t.fin.source} · {t.data.updated} <time dateTime={state.fetchedAt}>{fmtAsOf(state.fetchedAt, lang)}</time>
-        </p>
-      </div>
+      {state.status === "loading" ? (
+        <div className="mt-3" aria-busy="true">
+          <p role="status" className="sr-only">
+            {t.fin.loading}
+          </p>
+          {/* The table's own rhythm: a header, then a line per row. */}
+          <Skeleton className="h-6 w-full" />
+          {STATEMENT_ROWS[statement].map((r) => (
+            <div key={r.key} className="flex h-9 items-center justify-between border-t border-border">
+              <Skeleton className="h-3.5 w-36" />
+              <Skeleton className="h-3.5 w-1/2" />
+            </div>
+          ))}
+        </div>
+      ) : state.status === "error" ? (
+        <IssueNote className="mt-4" issue={state.issue} onRetry={retry} />
+      ) : (
+        <>
+          <StatementTable
+            key={`${per}-${statement}`}
+            statement={statement}
+            all={columns!}
+            columns={shownColumns(columns!, per, years)}
+            mode={mode}
+            annual={per === "annual"}
+            splits={state.data.shares.splits}
+            lang={lang}
+            picked={desk.line && !desk.doc && statementOf(desk.line) === statement ? { line: desk.line, back: desk.back } : null}
+            onPick={go.figure}
+          />
+          <div className="mt-4 max-w-[80ch] space-y-1 text-2xs leading-relaxed text-muted-foreground">
+            <p>{mode === "common" ? t.fin.commonLine[base] : mode === "growth" ? t.fin.growthLine[per] : t.fin.pickNote}</p>
+            <p>{t.fin.derivedNote}</p>
+            {columns!.ttm && <p>{t.fin.ttmNote}</p>}
+            {statement === "income" && mode === "values" && <p>{fill(t.fin.verifyNote, { list: [t.fin.checks.gross, t.fin.checks.balance].join("; ") })}</p>}
+            {statement === "cashflow" && mode !== "growth" && <p>{t.fin.outflowNote}</p>}
+            {columns!.actual.some((c) => Object.values(c.cells).some((x) => x?.alt)) && <p>{t.fin.altNote}</p>}
+            <p>
+              {t.fin.source} · {t.data.updated} <time dateTime={state.fetchedAt}>{fmtAsOf(state.fetchedAt, lang)}</time>
+            </p>
+          </div>
+        </>
+      )}
     </div>
+  );
+}
+
+/** Annual or quarterly, how many years, and how to read them: three groups in a row, or one menu where they don't fit. */
+function Controls({ per, years, mode, base, go }: { per: Per; years: Years; mode: Mode; base: "revenue" | "totalAssets"; go: DeskActions }) {
+  const { t } = useI18n();
+  const pers = [
+    { value: "annual" as Per, label: t.fin.annual },
+    { value: "quarterly" as Per, label: t.fin.quarterly },
+  ];
+  const ranges = YEARS.map((r) => ({ value: r, label: t.fin.ranges[r] }));
+  const modes = MODES.map((m) => ({ value: m, label: m === "common" ? t.fin.modes.common[base] : t.fin.modes[m] }));
+  const menu = <T extends string>(label: string, value: T, options: { value: T; label: string }[], set: (v: T) => void) => (
+    <DropdownMenuRadioGroup value={value} onValueChange={(v) => set(v as T)} aria-label={label} className="border-t border-border pt-1.5 not-first:mt-1.5 first:border-0 first:pt-0">
+      <DropdownMenuLabel className="px-2">{label}</DropdownMenuLabel>
+      {options.map((o) => (
+        <DropdownMenuRadioItem key={o.value} value={o.value} className="min-h-11 px-2 text-ui sm:min-h-8">
+          {o.label}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
+  return (
+    <>
+      <div className="hidden shrink-0 items-center gap-2 @min-[52rem]:flex" data-testid="statement-controls">
+        <Segmented label={t.fin.periodLabel} value={per} onChange={(v) => go.read({ per: v })} options={pers} />
+        <Segmented label={t.fin.rangeLabel} value={years} onChange={(v) => go.read({ years: v })} options={ranges} />
+        <Segmented label={t.fin.modeLabel} value={mode} onChange={(v) => go.read({ mode: v })} options={modes} />
+      </div>
+      <div className="shrink-0 @min-[52rem]:hidden">
+        <DropdownMenu>
+          <DropdownMenuTrigger className={buttonClass("secondary", true)} data-testid="statement-menu">
+            {[pers.find((x) => x.value === per)!.label, mode === "values" ? ranges.find((x) => x.value === years)!.label : modes.find((x) => x.value === mode)!.label].join(", ")}
+            <ChevronDownIcon size={14} className="text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52 p-1.5">
+            {menu(t.fin.periodLabel, per, pers, (v) => go.read({ per: v }))}
+            {menu(t.fin.rangeLabel, years, ranges, (v) => go.read({ years: v }))}
+            {menu(t.fin.modeLabel, mode, modes, (v) => go.read({ mode: v }))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </>
   );
 }
 
 function StatementTable({
   statement,
+  all,
   columns,
-  actual,
   mode,
   annual,
-  summary,
   splits,
-  unitLine,
-  cik,
-  byAccn,
   lang,
+  picked,
+  onPick,
 }: {
   statement: StatementKey;
+  all: Columns;
   columns: DisplayColumn[];
-  actual: DisplayColumn[];
   mode: Mode;
   annual: boolean;
-  summary: boolean;
   splits: Split[];
-  unitLine: string | null;
-  cik: number;
-  byAccn: Map<string, Filing>;
   lang: Lang;
+  picked: { line: LineKey; back: number | "ttm" } | null;
+  onPick: (line: LineKey, back: number | "ttm") => void;
 }) {
+  const { actual } = all;
+  const summary = mode === "values";
   const { t } = useI18n();
   const scroller = useRef<HTMLDivElement>(null);
   const rows = STATEMENT_ROWS[statement].filter(
     (r) => !(mode === "common" && r.kind) && columns.some((c) => c.cells[r.key] && c.cells[r.key]!.value !== null),
   );
 
-  // Newest period is on the right: start scrolled to it.
+  // Newest period is on the right: start scrolled to it. Where the growth and trend columns after
+  // it would push the figures out of view (phones), the newest figures come first and those wait.
   useEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollLeft = el.scrollWidth;
+    const last = el?.querySelector<HTMLElement>("[data-newest]");
+    if (!el || !last) return;
+    const end = el.scrollWidth - el.clientWidth;
+    const after = el.scrollWidth - (last.offsetLeft + last.offsetWidth);
+    el.scrollLeft = after > el.clientWidth / 3 ? last.offsetLeft + last.offsetWidth - el.clientWidth : end;
   }, [columns.length, mode]);
 
-  if (rows.length === 0 || columns.length === 0) return null;
+  if (rows.length === 0 || columns.length === 0) return <p className="mt-4 text-sm text-muted-foreground">{t.fin.empty}</p>;
 
   // One unit for the money figures of the table; share counts get their own.
   const maxOf = (pick: (r: Row) => boolean) =>
@@ -233,22 +191,27 @@ function StatementTable({
     })
     .join(t.fin.and);
 
-  const tone = (k: Kind) => (k === "ttm" ? "bg-panel-2" : "");
+  // The figure in the panel, as the panel resolves it (a company may not have the period asked for).
+  const on = picked ? pickFigure(all, picked.line, picked.back, statement) : null;
+  // One stop for Tab per row: the newest period's figure. The rest are a click away, and in the panel's list.
+  const newest = shownActual.at(-1);
+  const tone = (k: DisplayColumn["kind"]) => (k === "ttm" ? "bg-muted" : "");
   const caption = `${t.fin.statements[statement]} · ${annual ? t.fin.annual : t.fin.quarterly}`;
 
   return (
-    <Panel>
-      <p className="mb-3 text-xs text-muted-foreground">
-        {unitLine ?? fill(t.fin.unitLine, { unit: t.fin.units[scale.unit] })}
-      </p>
-      <DataTable label={caption} fit scrollRef={scroller}>
+    <div className="mt-1">
+      {/* Phones: 44 px rows, because every figure is a target. */}
+      <DataTable label={caption} fit scrollRef={scroller} bleed="page" className="max-sm:[&>table]:[--dt-y:0.8rem]">
         <thead>
           <tr>
             <Th pin>
               <span className="sr-only">{t.fin.lineItem}</span>
+              {mode === "values" && <span>{fill(t.fin.unitHead, { unit: t.fin.units[scale.unit] })}</span>}
             </Th>
-            {columns.map((c) => (
-              <ColumnHeader key={`${c.kind}-${c.period.label}-${c.period.end}`} c={c} cik={cik} byAccn={byAccn} lang={lang} />
+            {columns.map((c, i) => (
+              <Th key={`${c.kind}-${c.period.label}-${c.period.end}`} data-newest={i === columns.length - 1 || undefined} num title={c.kind === "ttm" ? fill(t.fin.ttmSub, { d: fmtDate(c.period.end, lang) }) : fmtDate(c.period.end, lang)} className={`pl-4 font-medium text-foreground ${tone(c.kind)}`}>
+                {c.period.label}
+              </Th>
             ))}
             {summary && annual && (
               <Th num className="pl-6 font-medium" title={t.fin.cagrTitle}>
@@ -280,13 +243,35 @@ function StatementTable({
                 {columns.map((col, i) => {
                   const c = col.cells[r.key];
                   const v = shownValue(r, col.cells, col.prev, mode, statement);
-                  return (
-                    <Td key={i} num className={`pl-4 ${weight} ${tone(col.kind)}`} title={c && mode === "values" ? cellTitle(c, (x) => fmtValue(r, x), t.fin.altTitle, t.fin.splitTitle) : undefined}>
+                  const text = (
+                    <>
                       {fmtValue(r, v)}
                       {mode === "values" && c?.derived && c.derived !== "projection" && <span className="text-muted-foreground" aria-label={t.fin.derivedMark}>*</span>}
                       {mode === "values" && c?.alt && (
                         <span className="text-warn" aria-label={fill(t.fin.altTitle, { v: fmtValue(r, c.alt.value), concept: c.alt.concept })}>†</span>
                       )}
+                    </>
+                  );
+                  if (!c || c.value === null)
+                    return (
+                      <Td key={i} num className={`pl-4 ${weight} ${tone(col.kind)}`}>
+                        {text}
+                      </Td>
+                    );
+                  const chosen = on?.line === r.key && on.column === col;
+                  return (
+                    <Td key={i} num className={`relative pl-4 ${weight} ${tone(col.kind)}`} title={mode === "values" ? cellTitle(c, (x) => fmtValue(r, x), t.fin.altTitle, t.fin.splitTitle) : undefined}>
+                      {/* The button is the figure and the cell around it: the whole cell is the target. */}
+                      <button
+                        type="button"
+                        tabIndex={col === newest ? 0 : -1}
+                        aria-pressed={chosen}
+                        aria-label={`${t.fin.lines[r.key]}, ${col.period.label}: ${fmtValue(r, v)}`}
+                        onClick={() => onPick(r.key, backOf(all, col))}
+                        className={`cursor-pointer tabular-nums after:absolute after:inset-0 after:rounded-[3px] hover:after:bg-info/10 ${chosen ? "font-semibold after:ring-1 after:ring-info after:ring-inset after:bg-info/10" : ""}`}
+                      >
+                        {text}
+                      </button>
                     </Td>
                   );
                 })}
@@ -305,7 +290,7 @@ function StatementTable({
           })}
           {statement === "income" &&
             mode === "values" &&
-            (["gross", "operating", "net"] as Margin[]).map((m, k) => (
+            (["gross", "operating", "net"] as const).map((m, k) => (
               <Tr key={m} rule={k === 0 ? "strong" : undefined}>
                 <RowHeader pin className="pr-3 font-normal text-muted-foreground">
                   {t.fin.margins[m]}*
@@ -336,7 +321,7 @@ function StatementTable({
         </tbody>
       </DataTable>
       {splitText && <p className="mt-3 text-xs text-muted-foreground">{fill(t.fin.splitNote, { list: splitText })}</p>}
-    </Panel>
+    </div>
   );
 }
 
@@ -369,36 +354,6 @@ function Spark({ values }: { values: (number | null)[] }) {
         ),
       )}
     </svg>
-  );
-}
-
-function ColumnHeader({ c, cik, byAccn, lang }: { c: DisplayColumn; cik: number; byAccn: Map<string, Filing>; lang: Lang }) {
-  const { t } = useI18n();
-  const f = c.period.accn ? byAccn.get(c.period.accn) : undefined;
-  const docHref = f ? filingDocUrl(cik, f) : c.period.accn ? filingUrl(cik, c.period.accn) : null;
-  return (
-    <Th num className={`pl-4 text-ui font-semibold text-fg ${c.kind === "ttm" ? "bg-panel-2" : ""}`}>
-      {docHref ? (
-        <a href={docHref} target="_blank" rel="noopener noreferrer" className="link" title={`${t.fin.openFiling} · ${fmtDate(c.period.end, lang)}`}>
-          {c.period.label}
-        </a>
-      ) : (
-        <span title={fmtDate(c.period.end, lang)}>{c.period.label}</span>
-      )}
-      {/* The date lives in the title; the second line is the filing itself (or the TTM span),
-          8 px below so the two small links are 24 px apart, centre to centre (WCAG 2.5.8). */}
-      <span className="mt-2 block text-2xs font-normal text-muted-foreground">
-        {c.kind === "ttm" ? (
-          fill(t.fin.ttmSub, { d: fmtDate(c.period.end, lang) })
-        ) : f?.inlineXbrl ? (
-          <a href={xbrlViewerUrl(cik, f)} target="_blank" rel="noopener noreferrer" className="link" title={t.fin.xbrlTitle}>
-            {c.period.form ?? f.form} · {t.fin.xbrl}
-          </a>
-        ) : (
-          (c.period.form ?? "")
-        )}
-      </span>
-    </Th>
   );
 }
 

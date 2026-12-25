@@ -278,7 +278,7 @@ function YoursTable({ url, weights, lang }: { url: string; weights: Weights; lan
           {data.rows.map((r) => (
             <Tr key={r.symbol} hover>
               <Td pin className="max-w-[13rem] py-0 lg:max-w-[18rem]">
-                <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} data-nav-item className="group flex min-h-11 min-w-0 items-center sm:min-h-8">
+                <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} className="group flex min-h-11 min-w-0 items-center sm:min-h-8">
                   <span className="flex min-w-0 items-baseline gap-2">
                     <span className="shrink-0 font-semibold group-hover:underline">{r.symbol}</span>
                     {r.name && <span className="truncate text-muted-foreground">{companyName(r.name)}</span>}
@@ -347,7 +347,7 @@ function Results({ rows, screen, sortBy, lang }: { rows: ScreenHit[]; screen: Sc
               <Tr hover>
                 {/* One line per company: ticker, then its name (and, from lg, its industry in its own column). */}
                 <Td pin className="max-w-[13rem] py-0 lg:max-w-[18rem]">
-                  <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} data-nav-item className="group flex min-h-11 min-w-0 items-center sm:min-h-8">
+                  <Link href={`/stock/${encodeURIComponent(r.symbol)}`} prefetch={false} className="group flex min-h-11 min-w-0 items-center sm:min-h-8">
                     <span className="flex min-w-0 items-baseline gap-2">
                       <span className="shrink-0 font-semibold group-hover:underline">{r.symbol}</span>
                       <span className="truncate text-muted-foreground">{companyName(r.name)}</span>

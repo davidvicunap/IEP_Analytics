@@ -14,6 +14,9 @@ export const EVENT_NAMES = [
   "alerts_telegram_on", // retired with Telegram alerts; kept so earlier rows still count
   "alert_sent", // server side, per delivery
   "alert_opened", // a page opened from a notification or a Telegram button
+  "company_switched", // moved to another company on the desk (props: by, "keys", "list" or "swipe")
+  "figure_opened", // opened a figure's filing beside the statements
+  "filing_read", // opened a 10-K beside the page
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 export const isEventName = (v: unknown): v is EventName => typeof v === "string" && (EVENT_NAMES as readonly string[]).includes(v);
@@ -44,6 +47,10 @@ export type FunnelStep = (typeof FUNNEL_STEPS)[number];
 export const PATH_STEPS = ["followed", "fairValue", "plan"] as const;
 export type PathStep = (typeof PATH_STEPS)[number];
 
+/** What the desk is for: moving between companies without losing the view, and reading the filing behind a figure. */
+export const DESK_TASKS = ["company_switched", "figure_opened", "filing_read"] as const satisfies readonly EventName[];
+export type DeskTask = (typeof DESK_TASKS)[number];
+
 export interface Funnel {
   people: number;
   active7: number;
@@ -52,6 +59,8 @@ export interface Funnel {
   steps: Record<FunnelStep, number>;
   /** Nested: each step counts only people who also did the ones before it. */
   path: Record<PathStep, number>;
+  /** How many people did each of the desk's tasks, and how many times in all. */
+  desk: Record<DeskTask, { people: number; times: number }>;
   /** People whose first visit was 14+ days ago, and how many of them came back in days 7–14 after it. */
   week2: { eligible: number; returned: number };
 }
@@ -65,6 +74,7 @@ export function funnel(rows: EventRow[], now: Date): Funnel {
   const has = (list: EventRow[], ...names: EventName[]) => list.some((r) => names.includes(r.name));
   const steps: Record<FunnelStep, number> = { visit: 0, position: 0, exit: 0, alertsOn: 0, alertSent: 0, alertOpened: 0 };
   const path: Record<PathStep, number> = { followed: 0, fairValue: 0, plan: 0 };
+  const desk = Object.fromEntries(DESK_TASKS.map((k) => [k, { people: 0, times: 0 }])) as Funnel["desk"];
   let active7 = 0;
   let active30 = 0;
   const week2 = { eligible: 0, returned: 0 };
@@ -86,6 +96,11 @@ export function funnel(rows: EventRow[], now: Date): Funnel {
         if (has(list, "plan_saved")) path.plan++;
       }
     }
+    for (const k of DESK_TASKS) {
+      const times = list.filter((r) => r.name === k).length;
+      if (times > 0) desk[k].people++;
+      desk[k].times += times;
+    }
     const visits = list.filter((r) => r.name === "visit").map((r) => Date.parse(r.at)).sort((a, b) => a - b);
     const first = visits[0];
     if (first !== undefined && t - first >= 14 * DAY) {
@@ -93,5 +108,5 @@ export function funnel(rows: EventRow[], now: Date): Funnel {
       if (visits.some((v) => v - first >= 7 * DAY && v - first < 14 * DAY)) week2.returned++;
     }
   }
-  return { people: by.size, active7, active30, steps, path, week2 };
+  return { people: by.size, active7, active30, steps, path, desk, week2 };
 }

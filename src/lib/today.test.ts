@@ -1,19 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysBetween, movers, resultsWithin, worthChecking } from "./today";
-
-describe("today's movers among your companies", () => {
-  it("largest moves first, either way; unpriced left out; ties by symbol", () => {
-    const rows = [
-      { symbol: "KO", changePercent: -1.99 },
-      { symbol: "MSFT", changePercent: 1.24 },
-      { symbol: "NVDA", changePercent: -1.99 },
-      { symbol: "JPM", changePercent: 0.08 },
-      { symbol: "ORCL", changePercent: null },
-    ];
-    expect(movers(rows, 3).map((r) => r.symbol)).toEqual(["KO", "NVDA", "MSFT"]);
-    expect(movers(rows).map((r) => r.symbol)).toEqual(["KO", "NVDA", "MSFT", "JPM"]);
-  });
-});
+import { daysBetween, resultsWithin, worthChecking } from "./today";
 
 describe("results in the next two weeks", () => {
   it("from today to 14 days ahead, soonest first, with the days to go", () => {

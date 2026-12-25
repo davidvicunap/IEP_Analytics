@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/data", () => ({
   normalizeSymbol: (s: string) => (/^[A-Z]{1,5}$/i.test(s) ? s.toUpperCase() : null),
   getStockPage: vi.fn(async () => page.result),
-  getStockSections: vi.fn(() => ({ source: "FMP" })),
+  dataSource: () => "FMP",
 }));
 vi.mock("@/lib/stockSeed", () => ({ stockSeeds: vi.fn(async (s: string) => ({ [`/api/earnings/${s}`]: { ok: true, data: { symbol: s }, fetchedAt: "t" } })) }));
 vi.mock("@/components/StockView", () => ({ default: () => null }));
@@ -21,7 +21,7 @@ import DataUnavailable from "@/components/DataUnavailable";
 import { SeedProvider } from "@/lib/seed";
 import { stockSeeds } from "@/lib/stockSeed";
 
-const run = (ticker: string) => StockPage({ params: Promise.resolve({ ticker }) });
+const run = (ticker: string, query: Record<string, string> = {}) => StockPage({ params: Promise.resolve({ ticker }), searchParams: Promise.resolve(query) });
 
 type El = { type: unknown; props: Record<string, unknown> & { children?: El } };
 /** The page inside its seed provider (the header's earnings date, read with the page). */
@@ -52,7 +52,7 @@ describe("stock page status", () => {
     expect(stockSeeds).not.toHaveBeenCalled();
   });
 
-  it("renders the page with the quote and the streaming sections", async () => {
+  it("renders the page with the quote", async () => {
     const quote = { symbol: "ORCL", name: "Oracle", price: 1, change: 0, changePercent: 0 };
     page.result = { kind: "ok", identity: { symbol: "ORCL", name: "Oracle" }, quote, fetchedAt: "t", priceIssue: null };
     const outer = (await run("orcl")) as El;
@@ -61,6 +61,14 @@ describe("stock page status", () => {
     expect(el.type).toBe(StockView);
     expect(el.props.identity.symbol).toBe("ORCL");
     expect(el.props.quote.symbol).toBe("ORCL");
+  });
+
+  it("reads the earnings date only for the chart view, the one that shows it", async () => {
+    page.result = { kind: "ok", identity: { symbol: "ORCL", name: "Oracle" }, quote: null, fetchedAt: null, priceIssue: null };
+    for (const tab of ["numbers", "filings", "research", "business"]) await run("ORCL", { tab });
+    expect(stockSeeds).not.toHaveBeenCalled(); // each would be a provider call for every company passed on the way
+    for (const query of [{}, { tab: "chart" }, { tab: "nonsense" }] as Record<string, string>[]) await run("ORCL", query);
+    expect(stockSeeds).toHaveBeenCalledTimes(3);
   });
 
   it("opens a company with no price at all, saying why", async () => {

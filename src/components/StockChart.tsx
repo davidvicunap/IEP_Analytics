@@ -5,8 +5,9 @@ import dynamic from "next/dynamic";
 import { useJsonStore } from "@/lib/localStore";
 import { chartEngineStore } from "@/lib/priceChartClient";
 import { DeepI18n, useI18n } from "@/lib/i18n";
+import ChartSkeleton from "./chart/ChartSkeleton";
 import PriceChart from "./chart/PriceChart";
-import { buttonClass, Panel, Skeleton } from "./ui";
+import { buttonClass, Skeleton } from "./ui";
 
 // TradingView's embed and its indicator menu load when it's picked, not with every stock page.
 const AdvancedChart = dynamic(() => import("./chart/AdvancedChart"), { loading: () => <Skeleton className="h-[min(64vh,600px)] min-h-[400px] w-full" /> });
@@ -19,14 +20,16 @@ const AdvancedChart = dynamic(() => import("./chart/AdvancedChart"), { loading: 
 export default function StockChart({ symbol, exchange }: { symbol: string; exchange?: string }) {
   const { t } = useI18n();
   return (
-    // Phones: edge to edge, so the chart gets the whole width instead of losing it to a card.
-    <Panel title={t.chart.priceTitle} className="max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 max-sm:px-4">
-      <Suspense fallback={<Skeleton className="h-[min(60vh,540px)] min-h-[340px] w-full" />}>
+    <section aria-labelledby="price-title">
+      <h2 id="price-title" className="sr-only">
+        {t.chart.priceTitle}
+      </h2>
+      <Suspense fallback={<ChartSkeleton />}>
         <DeepI18n>
           <Charts symbol={symbol} exchange={exchange} />
         </DeepI18n>
       </Suspense>
-    </Panel>
+    </section>
   );
 }
 

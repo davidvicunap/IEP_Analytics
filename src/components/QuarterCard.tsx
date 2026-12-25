@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtBig, fmtDate, fmtNum, fmtPrice } from "@/lib/format";
 import { filingDocUrl, filingIndexUrl } from "@/lib/filingsShared";
@@ -29,8 +28,8 @@ function Delta({ k, v, lang }: { k: QuarterMetric; v: number | null; lang: Lang 
   return <span className={v > 0 ? "text-up" : v < 0 ? "text-down" : ""}>{IS_MARGIN.has(k) ? fill(t.quarter.pts, { v: `${sign}${n}` }) : `${sign}${n}%`}</span>;
 }
 
-/** Overview card: the latest quarter against the same quarter a year ago and the one before. */
-export default function QuarterCard({ symbol }: { symbol: string }) {
+/** The latest quarter against the same quarter a year ago and the one before. `onRead` opens its 10-K beside the page. */
+export default function QuarterCard({ symbol, onRead }: { symbol: string; onRead: (accn: string) => void }) {
   const { t, lang } = useI18n();
   const Q = t.quarter;
   const { state, retry } = useResource<QuarterPayload>(`/api/sec/quarter/${encodeURIComponent(symbol)}`, { shared: true });
@@ -95,10 +94,10 @@ export default function QuarterCard({ symbol }: { symbol: string }) {
           </a>
         )}
         {r.filing?.form === "10-K" && (
-          <Link href={`/stock/${encodeURIComponent(symbol)}/report?accn=${encodeURIComponent(r.filing.accn)}`} className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8" title={t.filings.readTitle}>
+          <button type="button" onClick={() => onRead(r.filing!.accn)} className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8" title={t.filings.readTitle}>
             <FileTextIcon size={13} />
             {fill(Q.readReport, { f: r.filing.form })}
-          </Link>
+          </button>
         )}
         {release && (
           <a href={filingDocUrl(cik, release)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8">

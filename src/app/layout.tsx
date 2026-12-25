@@ -45,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* The saved theme, or dark, before anything paints (no flash). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-dvh flex flex-col">
+      <body className="group/body min-h-dvh flex flex-col">
         <I18nProvider initialLang={lang} dict={lang === "en" ? en : es}>
           <AppChrome demo={isDemo()} sampleAt={usingSample() ? sampleManifest()!.recordedAt : null}>
             {children}

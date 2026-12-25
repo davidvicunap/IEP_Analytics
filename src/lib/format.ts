@@ -99,6 +99,13 @@ export function fmtDate(iso: string, lang: Lang): string {
   return dateFormat(locale(lang), { dateStyle: "medium" }).format(d);
 }
 
+/** "Oct 28": the day and month, with the year only when it isn't this one. For lists where dates are recent. */
+export function fmtDay(iso: string, lang: Lang, thisYear = new Date().getFullYear()): string {
+  const d = new Date(iso.slice(0, 10) + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return iso;
+  return dateFormat(locale(lang), { month: "short", day: "numeric", ...(d.getFullYear() === thisYear ? {} : { year: "numeric" }) }).format(d);
+}
+
 /** Where a price sits between a low and a high, 0–100, clamped (a stale range can be passed). The middle when the range is empty. */
 export function rangePosition(low: number, high: number, price: number): number {
   if (!(high > low)) return 50;

@@ -204,6 +204,8 @@ function Notebook({ symbol, note, price, onReload }: { symbol: string; note: Res
 
   return (
     <div className="space-y-4">
+      {/* Asked before another company replaces this page (Desk). */}
+      {dirty && <span data-unsaved hidden />}
       <ListingNotice symbol={symbol} />
       {planned && (
         <div ref={plannedRef} className="space-y-2">

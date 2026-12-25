@@ -7,7 +7,7 @@ export default function Footer() {
   const { t } = useI18n();
   return (
     <footer className="border-t border-line text-xs text-muted-foreground px-4 py-5 mb-16 md:mb-0">
-      <div className="max-w-7xl mx-auto sm:px-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+      <div className="mx-auto max-w-7xl group-has-[[data-desk]]/body:max-w-none sm:px-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
         <p>
           {t.app.disclaimer}{" "}
           <Link className="underline underline-offset-2 hover:text-fg" href="/methodology">

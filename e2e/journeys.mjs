@@ -13,8 +13,13 @@ const base = process.argv[2] ?? "http://localhost:3123";
 const results = [];
 // ONLY="live thesis" runs the matching journeys; several names separated by "|" run each (CI's smoke set).
 const only = process.env.ONLY ? process.env.ONLY.split("|").map((s) => s.trim()).filter(Boolean) : null;
+// SHARD="2/3" runs every third journey, starting with the second: each shard against its own server
+// (the demo keeps notebooks in memory), so they can run side by side.
+const [shard, shards] = (process.env.SHARD ?? "1/1").split("/").map(Number);
+let listed = 0;
 async function test(name, fn) {
   if (only && !only.some((o) => name.includes(o))) return;
+  if (listed++ % shards !== shard - 1) return;
   const t0 = Date.now();
   try {
     await fn();
@@ -60,6 +65,7 @@ async function page({ width = 1280, height = 900, lang = "es", theme = "light", 
   await ctx.route(/tradingview\.com/, (r) => r.abort());
   await ctx.route(/\/api\/prefs/, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
   if (!secSample) await ctx.route(/\/api\/(sec|valuation|scores)\//, (r) => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "not_configured" }) }));
+  if (process.env.WAIT_MS) ctx.setDefaultTimeout(Number(process.env.WAIT_MS)); // fail sooner while writing a journey
   const p = await ctx.newPage();
   p.errors = [];
   p.on("pageerror", (e) => p.errors.push(e.message));
@@ -99,6 +105,11 @@ const tvStandIn = (p) =>
   p.route(/s3\.tradingview\.com\/external-embedding\//, (r) =>
     r.fulfill({ status: 200, contentType: "text/javascript", body: `(()=>{const c=document.currentScript.parentElement;const f=document.createElement("iframe");f.style.cssText="display:block;height:100%;width:100%";c.append(f);})();` }),
   );
+/** Opens another of the tab's views from the menu under its title. */
+async function pick(p, name) {
+  await p.getByTestId("view-picker").click();
+  await p.getByRole("menuitemradio", { name, exact: true }).click();
+}
 const openAdvanced = (p) => p.locator("#price").getByRole("button", { name: /Advanced chart \(TradingView\)|Gráfico avanzado \(TradingView\)/ }).click();
 
 // ---- Search ---------------------------------------------------------------------------------
@@ -219,11 +230,10 @@ await test("command palette: Ctrl+K goes to a stock's section, follows it, switc
   // A ticker and a section, in any order.
   await open();
   await box().fill("dcf msft");
-  await p.getByRole("option", { name: /MSFT · Reverse DCF/ }).waitFor();
+  await p.getByRole("option", { name: /MSFT · What the price implies/ }).waitFor();
   await axe(p);
   await p.keyboard.press("Enter");
-  await p.waitForURL(/\/stock\/MSFT\?tab=valuation$/);
-  await p.getByRole("button", { name: "Comps", pressed: true }).waitFor();
+  await p.waitForURL((u) => u.pathname === "/stock/MSFT" && u.search === "?tab=numbers&view=dcf");
   // A section alone means the stock on screen; arrows move, Enter runs.
   await open();
   await box().fill("insiders");
@@ -258,7 +268,7 @@ await test("command palette: Ctrl+K goes to a stock's section, follows it, switc
   await p.context().close();
 });
 
-await test("keyboard shortcuts: ? lists them, g then h/s/c goes, 1–5 pick a stock's tab, j/k move through your companies and Enter opens; nothing while typing; the palette shows them", async () => {
+await test("keyboard shortcuts: ? lists them, 1–4 pick a company's view, a letter starts a search; nothing while typing; single keys can be switched off", async () => {
   const p = await page({ watchlist: ["ORCL", "MSFT", "KO"], lang: "en", user: newUser() });
   await p.goto(base + "/");
   await p.getByTestId("company-KO").waitFor();
@@ -266,64 +276,60 @@ await test("keyboard shortcuts: ? lists them, g then h/s/c goes, 1–5 pick a st
   await p.keyboard.press("?");
   const sheet = p.getByRole("dialog", { name: "Keyboard shortcuts" });
   await sheet.waitFor();
-  await sheet.getByText("Valuation tab").waitFor();
+  await sheet.getByText("Previous and next company").waitFor();
   await axe(p);
   await p.keyboard.press("Escape");
   await sheet.waitFor({ state: "detached" });
   // While typing, letters are text.
   const box = searchBox(p).first();
   await box.click();
-  await p.keyboard.type("gs?j");
-  assert((await box.inputValue()) === "gs?j", `typed ${await box.inputValue()}`);
+  await p.keyboard.type("gs?1");
+  assert((await box.inputValue()) === "gs?1", `typed ${await box.inputValue()}`);
   assert(new URL(p.url()).pathname === "/" && (await sheet.count()) === 0, "a shortcut fired while typing");
   await box.fill("");
   await p.keyboard.press("Escape");
   await p.locator("main h1").first().click();
-  // j/k: through the companies, in their order; Enter opens the one with the focus.
-  const focused = () => p.evaluate(() => document.activeElement?.textContent?.trim());
-  await p.keyboard.press("j");
-  assert((await focused()) === "ORCL", `j: ${await focused()}`);
-  await p.keyboard.press("j");
-  await p.keyboard.press("j");
-  await p.keyboard.press("j"); // the end holds
-  assert((await focused()) === "KO", `j j j: ${await focused()}`);
-  await p.keyboard.press("k");
-  assert((await focused()) === "MSFT", `k: ${await focused()}`);
+  // A ticker typed anywhere opens it: the first letter starts the search, none is lost or doubled.
+  const palette = p.getByRole("dialog", { name: "Commands" });
+  const typed = p.getByRole("combobox", { name: "Type a command, an action or a company" });
+  await p.keyboard.type("msft");
+  await palette.waitFor();
+  assert((await typed.inputValue()) === "msft", `the palette has "${await typed.inputValue()}"`);
   await p.keyboard.press("Enter");
-  await p.waitForURL(/\/stock\/MSFT/);
-  // 1–5: the stock's tabs, with the focus on the tab so its name is read out.
-  await p.getByRole("tab", { name: "Overview" }).waitFor();
-  await p.locator("main h1").first().click();
-  await p.keyboard.press("3");
-  const valuation = p.getByRole("tab", { name: "Valuation" });
-  await until(async () => (await valuation.getAttribute("aria-selected")) === "true", "3 didn't pick Valuation");
-  assert((await valuation.getAttribute("aria-keyshortcuts")) === "3", "the tab doesn't name its key");
-  assert(await valuation.evaluate((el) => el === document.activeElement), "the focus isn't on the tab");
-  assert(new URL(p.url()).searchParams.get("tab") === "valuation", p.url());
-  await p.keyboard.press("5");
-  await until(async () => (await p.getByRole("tab", { name: "My research" }).getAttribute("aria-selected")) === "true", "5 didn't pick My research");
-  // g then s, h: the half-typed g is shown and read out.
-  await p.locator("main h1").first().click();
-  await p.keyboard.press("g");
-  await p.getByRole("status").filter({ hasText: "Go to: h, Research · s, Screener" }).waitFor();
-  await p.keyboard.press("s");
-  await p.waitForURL(/\/screener/);
-  await p.keyboard.press("g");
-  await p.keyboard.press("h");
-  await p.waitForURL((u) => new URL(u).pathname === "/");
-  await p.getByTestId("company-KO").waitFor();
-  assert((await p.getByRole("navigation", { name: /main|principal/i }).getByRole("link", { name: "Screener" }).getAttribute("aria-keyshortcuts")) === "g s", "the nav link doesn't name its keys");
-  // The palette: each page with its keys, and the list itself.
+  await p.waitForURL((u) => u.pathname === "/stock/MSFT");
+  // 1–4: the company's views, with the focus on the link so its name is read out.
+  const views = p.getByRole("navigation", { name: "Views of MSFT" });
+  await views.waitFor();
+  const numbers = views.getByRole("link", { name: "Numbers" });
+  await p.keyboard.press("2");
+  await until(async () => (await numbers.getAttribute("aria-current")) === "page", "2 didn't pick Numbers");
+  assert((await numbers.getAttribute("aria-keyshortcuts")) === "2", "the link doesn't name its key");
+  assert(await numbers.evaluate((el) => el === document.activeElement), "the focus isn't on the link");
+  assert(new URL(p.url()).searchParams.get("tab") === "numbers", p.url());
+  await p.keyboard.press("4");
+  await until(async () => (await views.getByRole("link", { name: "My thesis" }).getAttribute("aria-current")) === "page", "4 didn't pick My thesis");
+  await p.keyboard.press("1");
+  await p.waitForURL((u) => !u.search.includes("tab="));
+  // The palette leads to the list too.
   await p.keyboard.press("Control+k");
   const options = p.getByRole("listbox", { name: "Commands" }).getByRole("option");
   await options.first().waitFor();
-  assert((await options.filter({ hasText: "Stock screener" }).getAttribute("aria-keyshortcuts")) === "g s", "the palette doesn't show g s");
   await p.keyboard.type("shortcuts");
   await options.filter({ hasText: "Keyboard shortcuts" }).waitFor();
   await p.keyboard.press("Enter");
   await sheet.waitFor();
+  // Switched off, single keys do nothing; / and Ctrl+K still work, and the choice is kept.
+  await sheet.getByRole("checkbox", { name: /^Single-key shortcuts/ }).uncheck();
   await p.keyboard.press("Escape");
   await sheet.waitFor({ state: "detached" });
+  await p.reload();
+  await views.waitFor();
+  await p.locator("#stock-title").click();
+  await p.keyboard.type("2k");
+  await p.waitForTimeout(400);
+  assert(!p.url().includes("tab=") && (await palette.count()) === 0, "a single key still works when switched off");
+  await p.keyboard.press("Control+k");
+  await palette.waitFor();
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
@@ -615,7 +621,7 @@ await test("your companies: each row says the next thing to know (a new filing, 
   await p.context().close();
 });
 
-await test("today on the hub: SPY and QQQ, your companies by the day's move from the same prices, results due in 14 days (FMP's date over the SEC estimate), the whole market only when asked; phones from 320 px", async () => {
+await test("today on the hub: SPY and QQQ from the list's own prices, results due in 14 days (FMP's date over the SEC estimate), the whole market only when asked; phones from 320 px", async () => {
   const p = await hubWithFollowed({ watchlist: ["ORCL", "MSFT", "KO", "JPM"], lang: "en" });
   const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   const at = new Date().toISOString();
@@ -646,17 +652,13 @@ await test("today on the hub: SPY and QQQ, your companies by the day's move from
   await p.route(/\/api\/movers/, (r) => r.fulfill(movers));
   await p.goto(base + "/");
   const box = p.getByTestId("today");
-  await box.getByTestId("movers").waitFor();
+  await box.getByTestId("market-line").waitFor();
   const before = { ...asked };
-  // The same prices the list shows: SPY and QQQ's day, then the companies by the size of their move.
+  // The same prices the list shows: SPY and QQQ's day. The companies' own moves are in the list beside it.
   const quotes = await p.evaluate(async () => Object.fromEntries((await (await fetch("/api/quotes?symbols=ORCL,MSFT,KO,JPM,SPY,QQQ")).json()).quotes.map((q) => [q.symbol, q])));
   const pct = (v) => (Math.round(v * 100) === 0 ? "0.00%" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}%`);
   const line = await box.getByTestId("market-line").innerText();
   for (const b of ["SPY", "QQQ"]) assert(line.includes(b) && line.includes(pct(quotes[b].changePercent)), `market line: ${line}`);
-  const order = ["ORCL", "MSFT", "KO", "JPM"].sort((a, b) => Math.abs(quotes[b].changePercent) - Math.abs(quotes[a].changePercent) || a.localeCompare(b));
-  const shown = await box.getByTestId("movers").locator("li").allInnerTexts();
-  assert(shown.map((t) => t.split(/\s/)[0]).join() === order.join(), `movers ${shown.map((t) => t.split(/\s/)[0])} vs ${order}`);
-  for (const [i, s] of order.entries()) assert(shown[i].includes(pct(quotes[s].changePercent)), `${s}: ${shown[i]}`);
   // Results: FMP's date for KO, the SEC estimate for MSFT, sooner first; ORCL too far, JPM unknown.
   const results = box.getByTestId("results");
   await results.getByText("on FMP's calendar").waitFor();
@@ -799,7 +801,7 @@ await test("against its industry: one table with the industry's median, where th
       },
     })),
   );
-  await p.goto(base + "/stock/ORCL?tab=business&view=highlights");
+  await p.goto(base + "/stock/ORCL?tab=numbers&view=highlights");
   const table = p.getByRole("region", { name: "Against its industry" });
   const margin = table.locator("[data-ratio=operatingMargin]");
   await margin.waitFor();
@@ -812,7 +814,7 @@ await test("against its industry: one table with the industry's median, where th
   await table.locator("[data-ratio=debtToEquity]").getByText("History too short (under 5 years) to compare.").waitFor();
   await table.locator("[data-ratio=revenueGrowth]").getByText("Not enough data to calculate it.").waitFor();
   assert((await table.locator("[data-ratio=equityToAssets]").count()) === 0, "a ratio that doesn't apply has a row");
-  assert((await p.locator("article").filter({ hasText: "Operating margin" }).count()) === 0, "the old cards are back");
+  assert((await p.locator("article article").filter({ hasText: "Operating margin" }).count()) === 0, "the old cards are back");
   await axe(p);
   await margin.getByText("See history").click();
   await margin.getByRole("table").getByText("FY2024").waitFor();
@@ -846,7 +848,7 @@ await test("comps: peers without a price are named in one line, not empty rows; 
       },
     })),
   );
-  await p.goto(base + "/stock/ORCL?tab=valuation&view=comps");
+  await p.goto(base + "/stock/ORCL?tab=numbers&view=comps");
   const table = p.getByRole("region", { name: "Comparable companies" });
   await table.getByText("DELL", { exact: true }).waitFor();
   assert((await table.getByText("SMCI", { exact: true }).count()) === 0, "an unpriced peer is still a table row");
@@ -1198,34 +1200,200 @@ await test("methodology: reachable from the footer, contents link to sections, i
 
 // ---- Stock page -------------------------------------------------------------------------------
 
-await test("stock: tabs are history entries; keyboard Home/End; old tab links land on the new place", async () => {
+await test("stock: four views are history entries with addresses of their own; old tab links land on the new place", async () => {
   const p = await page();
   await p.goto(base + "/stock/ORCL");
-  assert((await p.getByRole("tab").count()) === 5, "five tabs");
-  await p.getByRole("tab", { name: "Finanzas", exact: true }).click();
-  await p.waitForURL(/tab=business/);
-  await p.getByRole("button", { name: "Resultados" }).click();
-  await p.waitForURL(/view=income/);
+  const views = p.getByRole("navigation", { name: "Vistas de ORCL" });
+  assert((await views.getByRole("link").count()) === 4, "four views");
+  const current = (name) => views.getByRole("link", { name, exact: true }).getAttribute("aria-current");
+  await views.getByRole("link", { name: "Cifras", exact: true }).click();
+  await p.waitForURL(/tab=numbers/);
+  const picker = p.getByTestId("view-picker");
+  assert((await picker.innerText()).startsWith("Resultados"), `Numbers opens on ${await picker.innerText()}`);
+  await pick(p, "Balance");
+  await p.waitForURL(/view=balance/);
   await p.goBack();
-  await p.waitForURL((u) => u.search.includes("tab=business") && !u.search.includes("view="));
+  await p.waitForURL((u) => u.search === "?tab=numbers");
   await p.goBack();
   await p.waitForURL((u) => !u.search.includes("tab="));
-  assert((await p.getByRole("tab", { name: "Resumen" }).getAttribute("aria-selected")) === "true", "Back didn't return to overview");
+  await until(async () => (await current("Gráfico")) === "page", "Back didn't return to the chart");
   await p.goForward();
-  await p.waitForURL(/tab=business/);
-  await p.getByRole("tab", { name: "Finanzas", exact: true }).focus();
-  await p.keyboard.press("End");
-  await p.waitForURL(/tab=research/);
-  assert(await p.evaluate(() => document.activeElement?.id === "tab-research"), "End didn't move focus");
-  await p.keyboard.press("Home");
-  await p.waitForURL((u) => !u.search.includes("tab="));
-  await p.waitForFunction(() => document.getElementById("tab-overview")?.getAttribute("aria-selected") === "true");
-  // Links from before the merge land on the new place, without an extra history entry.
-  await p.goto(base + "/stock/ORCL?tab=news");
-  await p.waitForURL((u) => u.search === "?tab=filings");
-  assert((await p.getByRole("tab", { name: "Informes" }).getAttribute("aria-selected")) === "true", "old news link");
-  await p.goto(base + "/stock/ORCL?tab=chart");
-  await p.waitForURL((u) => !u.search.includes("tab="));
+  await p.waitForURL(/tab=numbers/);
+  await until(async () => (await current("Cifras")) === "page", "Forward didn't return to Numbers");
+  // Addresses from before the desk land on the new place, without an extra history entry.
+  for (const [old, now] of [
+    ["?tab=news", "?tab=filings"],
+    ["?tab=overview", ""],
+    ["?tab=business", "?tab=numbers&view=highlights"],
+    ["?tab=numbers&view=income", "?tab=numbers&view=income"],
+    ["?tab=numbers&view=dcf", "?tab=numbers&view=dcf"],
+    ["?tab=insiders", "?tab=filings&view=insiders"],
+  ]) {
+    await p.goto(base + "/stock/ORCL" + old);
+    await p.waitForURL((u) => u.search === now, { timeout: 5000 }).catch(() => {
+      throw new Error(`${old} → ${new URL(p.url()).search}, expected ${now}`);
+    });
+  }
+  assert((await current("Informes")) === "page", "the old insiders link");
+  await p.context().close();
+});
+
+await test("desk: → opens the next company in the same view, running through the list opens only the one you stop on; the list, its keys and its place", async () => {
+  const p = await page({ watchlist: ["MSFT", "KO", "NVDA", "ORCL"], lang: "en", user: newUser(), secSample: true });
+  const opened = [];
+  const events = [];
+  p.on("request", (r) => {
+    if (r.url().endsWith("/api/events")) events.push(r.postData());
+    const m = r.url().match(/\/stock\/([A-Z]+)\?.*_rsc=/);
+    if (m && !r.headers()["next-router-prefetch"]) opened.push(m[1]);
+  });
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=cashflow&per=quarterly");
+  const list = p.getByTestId("company-list");
+  const on = () => list.locator("[data-on]").innerText().then((s) => s.split("\n")[0]);
+  await p.getByRole("region", { name: /^Cash flow/ }).waitFor();
+  assert((await on()) === "MSFT", `the list marks ${await on()}`);
+  await list.getByRole("link", { name: /^KO\s+10-Q, / }).waitFor(); // each row's latest filing
+  // One key: the next company, the same statement, the same periods.
+  await p.keyboard.press("ArrowRight");
+  await p.waitForURL((u) => u.pathname === "/stock/KO");
+  assert(new URL(p.url()).search === "?tab=numbers&view=cashflow&per=quarterly", `the view was lost: ${p.url()}`);
+  await p.getByRole("heading", { level: 1, name: /Coca-Cola/ }).waitFor();
+  await p.getByRole("region", { name: /^Cash flow/ }).waitFor();
+  // Two quick presses: the one in between is never opened (its price is never asked for).
+  opened.length = 0;
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press("ArrowRight");
+  await until(async () => (await on()) === "ORCL", async () => `the highlight didn't follow the keys: ${await on()}`, 250);
+  await p.waitForURL((u) => u.pathname === "/stock/ORCL");
+  assert(!opened.includes("NVDA"), `opened on the way: ${opened.join(", ")}`);
+  await p.getByRole("heading", { level: 1, name: /Oracle/ }).waitFor();
+  await p.keyboard.press("ArrowRight"); // the end holds
+  await p.waitForTimeout(500);
+  assert(new URL(p.url()).pathname === "/stock/ORCL", "the end of the list doesn't hold");
+  // Up and down inside the list; Back returns to the company before.
+  await list.getByRole("link", { name: /^ORCL/ }).focus();
+  await p.keyboard.press("ArrowUp");
+  await p.waitForURL((u) => u.pathname === "/stock/NVDA");
+  assert(await list.getByRole("link", { name: /^NVDA/ }).evaluate((el) => el === document.activeElement), "the focus left the list");
+  await p.goBack();
+  await p.waitForURL((u) => u.pathname === "/stock/ORCL");
+  // A company typed or searched opens in the same view, and joins the list as recent.
+  await p.locator("#stock-title").click();
+  await p.keyboard.type("jpm");
+  await p.getByRole("option", { name: /JPM/ }).first().waitFor();
+  await p.keyboard.press("Enter");
+  await p.waitForURL((u) => u.pathname === "/stock/JPM");
+  assert(new URL(p.url()).searchParams.get("view") === "cashflow", `the view was lost: ${p.url()}`);
+  // Moves are counted, never which company.
+  assert(events.some((e) => e.includes("company_switched") && e.includes('"by":"keys"')) && !events.some((e) => /MSFT|KO|NVDA|ORCL|JPM/.test(e)), `events: ${events.join(" ")}`);
+  await until(async () => (await on()) === "JPM", "the company opened isn't in the list");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("desk: a figure opens the filing behind it beside the table, with every year; the 10-K reads in the panel; the next company keeps the same line", async () => {
+  const p = await page({ width: 1440, watchlist: ["MSFT", "KO"], lang: "en", user: newUser(), secSample: true });
+  await p.goto(base + "/stock/MSFT?tab=numbers");
+  const table = p.getByRole("region", { name: /^Income statement/ });
+  const row = (name) => table.getByRole("row", { name });
+  await row(/^Net income/).waitFor();
+  // The figure and its filing, checked against the API the table reads.
+  const api = await p.evaluate(() => fetch("/api/sec/financials/MSFT").then((r) => r.json()));
+  const net = api.data.annual.lines.netIncome;
+  const last = net.length - 1;
+  await row(/^Net income/).getByRole("button").nth(-2).click(); // the last column is the 12 months to date
+  await p.waitForURL((u) => u.searchParams.get("line") === "netIncome");
+  const card = p.getByTestId("figure-card");
+  await card.waitFor();
+  const shown = await p.getByTestId("figure-value").innerText();
+  assert(shown === `$${(net[last].value / 1e9).toFixed(2)}B`, `the card shows ${shown}, the API ${net[last].value}`);
+  const original = await card.getByRole("link", { name: /Original at the SEC/ }).getAttribute("href");
+  assert(original.includes(net[last].accn.replace(/-/g, "")), `the card links ${original}, the figure came from ${net[last].accn}`);
+  // Every year is a step to that year's figure and filing.
+  const before = api.data.annual.periods[last - 1].label;
+  await card.getByRole("button", { name: new RegExp(`^${before}`) }).click();
+  await until(async () => (await p.getByTestId("figure-value").innerText()) === `$${(net[last - 1].value / 1e9).toFixed(2)}B`, "the year picked isn't shown");
+  await axe(p);
+  // The next company: the same line, as many years back.
+  await p.keyboard.press("ArrowRight");
+  await p.waitForURL((u) => u.pathname === "/stock/KO");
+  const ko = await p.evaluate(() => fetch("/api/sec/financials/KO").then((r) => r.json()));
+  const koNet = ko.data.annual.lines.netIncome;
+  await until(async () => (await p.getByTestId("figure-value").innerText().catch(() => "")) === `$${(koNet.at(-2).value / 1e9).toFixed(2)}B`, "KO's figure isn't beside its table");
+  // The panel hides and stays hidden on the next visit.
+  await p.getByRole("button", { name: "Hide filings" }).first().click();
+  await p.getByTestId("filing-panel").waitFor({ state: "hidden" });
+  assert(!new URL(p.url()).searchParams.has("line"), "the figure stayed open");
+  await p.goto(base + "/stock/MSFT");
+  await p.getByRole("button", { name: "Show filings" }).waitFor();
+  assert(!(await p.getByTestId("filing-panel").isVisible()), "the panel came back");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("desk on a phone: a swipe moves to the next company; a figure's filing slides up as a sheet; no sideways scroll at 320 px", async () => {
+  const p = await page({ width: 390, height: 844, touch: true, watchlist: ["MSFT", "KO", "NVDA"], lang: "es", user: newUser(), secSample: true });
+  await p.goto(base + "/stock/MSFT?tab=numbers");
+  const table = p.getByRole("region", { name: /^Resultados/ });
+  await table.getByRole("row", { name: /^Beneficio neto/ }).waitFor();
+  // It opens on the newest figures, not on the columns after them.
+  const seen = await table.evaluate((el) => {
+    const th = el.querySelector("[data-newest]").getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return th.left >= box.left && th.right <= box.right + 1;
+  });
+  assert(seen, "the newest figures are out of view");
+  // Real touches through the browser's own protocol: from the middle to the left, over the title.
+  const cdp = await p.context().newCDPSession(p);
+  const swipe = async (y, from, to) => {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from, y }] });
+    for (let i = 1; i <= 5; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from + ((to - from) * i) / 5, y }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  const title = await p.locator("#stock-title").boundingBox();
+  await swipe(title.y + title.height / 2, 260, 60);
+  await p.waitForURL((u) => u.pathname === "/stock/KO");
+  assert(new URL(p.url()).searchParams.get("tab") === "numbers", "the swipe lost the view");
+  await table.getByRole("row", { name: /^Beneficio neto/ }).waitFor();
+  // Across the table the gesture scrolls the table: the company stays.
+  const cell = await table.getByRole("row", { name: /^Beneficio neto/ }).boundingBox();
+  await swipe(cell.y + 10, 200, 340);
+  await p.waitForTimeout(500);
+  assert(new URL(p.url()).pathname === "/stock/KO", "scrolling the table changed the company");
+  // A figure: its filing in a sheet; closing it gives the table back.
+  await table.getByRole("row", { name: /^Beneficio neto/ }).getByRole("button").last().tap();
+  const sheet = p.getByRole("dialog");
+  await sheet.getByTestId("figure-card").waitFor();
+  await axe(p);
+  await sheet.getByRole("button", { name: "Ocultar informes" }).tap();
+  await sheet.waitFor({ state: "detached" });
+  await p.waitForURL((u) => !u.searchParams.has("line"));
+  await p.setViewportSize({ width: 320, height: 760 });
+  for (const search of ["", "?tab=numbers", "?tab=numbers&view=compare&with=KO", "?tab=filings", "?tab=filings&view=filings", "?tab=research"]) {
+    await p.goto(base + "/stock/MSFT" + search);
+    await p.locator("#stock-title").waitFor();
+    await p.waitForTimeout(250);
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert(over <= 0, `${search || "chart"} overflows by ${over}px at 320`);
+  }
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("desk: a plan with unsaved changes is never lost to a key press; you choose to leave it", async () => {
+  const p = await page({ watchlist: ["MSFT", "KO"], lang: "en", user: newUser() });
+  await p.goto(base + "/stock/MSFT?tab=research");
+  const text = p.locator("textarea").first();
+  await text.fill("Cloud keeps compounding.");
+  await p.locator("#stock-title").click();
+  await p.keyboard.press("ArrowRight");
+  await p.getByText("What you wrote about MSFT isn't saved.").waitFor();
+  assert(new URL(p.url()).pathname === "/stock/MSFT", "the page changed without asking");
+  assert((await text.inputValue()) === "Cloud keeps compounding.", "the text was lost");
+  await p.getByRole("button", { name: "Go to KO without saving" }).click();
+  await p.waitForURL((u) => u.pathname === "/stock/KO");
+  assert(new URL(p.url()).searchParams.get("tab") === "research", p.url());
   await p.context().close();
 });
 
@@ -1275,37 +1443,39 @@ function financialsPayload() {
 }
 
 await test("financials: highlights in words, statements in one unit, three readings, phone width", async () => {
-  const p = await page();
+  const p = await page({ width: 1440 }); // the three controls side by side; narrower, they are one menu
   await p.route(/\/api\/sec\/financials\//, (r) => r.fulfill(json(financialsPayload())));
-  await p.goto(base + "/stock/ORCL?tab=business&view=highlights");
-  const fin = p.getByRole("tabpanel", { name: "Finanzas" });
+  await p.goto(base + "/stock/ORCL?tab=numbers&view=highlights");
+  const fin = p.locator("main");
   await fin.getByText(/^Los ingresos crecieron un 10% al año entre FY2020 y FY2025/).waitFor();
   await fin.getByText("Por cada dólar de beneficio generó $1.42 de flujo de caja libre en los últimos 5 años.").waitFor();
   await fin.getByText(/^Tiene más caja que deuda: caja neta de \$10B al cierre de FY2025\./).waitFor();
-  await p.getByRole("button", { name: "Resultados" }).click();
+  await pick(p, "Resultados");
   await p.waitForURL(/view=income/);
-  await p.getByText("Cifras en miles de millones de dólares; negativos entre paréntesis.").waitFor();
+  await p.getByRole("columnheader", { name: "US$, miles de millones" }).waitFor();
   await p.getByText("No reportado desde FY2024").waitFor();
   await p.getByText("Acciones y BPA de años anteriores ajustados por el split 4:1 de 2022, para que los años se puedan comparar.").waitFor();
   const table = p.getByRole("region", { name: "Resultados · Anual" });
   assert((await table.getByRole("row", { name: /^Ingresos/ }).innerText()).includes("161.1"), "revenue in billions");
   await p.getByRole("button", { name: "% de ingresos" }).click();
   await p.getByText("Cada línea como porcentaje de los ingresos del mismo período.").waitFor();
-  assert((await table.getByRole("row", { name: /^Costo de ventas/ }).innerText()).includes("60.0%"), "common size");
+  await until(async () => (await table.getByRole("row", { name: /^Costo de ventas/ }).innerText()).includes("60.0%"), "common size");
   await p.getByRole("button", { name: "Variación" }).click();
-  assert((await table.getByRole("row", { name: /^Ingresos/ }).innerText()).includes("10.0%"), "growth");
+  await until(async () => (await table.getByRole("row", { name: /^Ingresos/ }).innerText()).includes("10.0%"), "growth");
   await axe(p);
-  await p.getByRole("button", { name: "Flujo de caja" }).click();
+  assert(new URL(p.url()).searchParams.get("as") === "growth", "how the statement reads isn't in the address");
+  await pick(p, "Flujo de caja");
   await p.waitForURL(/view=cashflow/);
   await p.getByRole("button", { name: "Valores" }).click();
-  assert((await p.getByRole("region", { name: "Flujo de caja · Anual" }).getByRole("row", { name: /^Inversión en activos/ }).innerText()).includes("(5.0)"), "payments in parentheses");
+  const capex = p.getByRole("region", { name: "Flujo de caja · Anual" }).getByRole("row", { name: /^Inversión en activos/ });
+  await until(async () => (await capex.innerText()).includes("(5.0)"), async () => `payments in parentheses: ${await capex.innerText()}`);
   await p.context().close();
 
   const phone = await page({ width: 360, height: 780, touch: true });
   await phone.route(/\/api\/sec\/financials\//, (r) => r.fulfill(json(financialsPayload())));
   for (const view of ["highlights", "income"]) {
-    await phone.goto(base + `/stock/ORCL?tab=business&view=${view}`);
-    await phone.getByText(view === "income" ? "Cifras en miles de millones de dólares; negativos entre paréntesis." : /^Los ingresos crecieron/).waitFor();
+    await phone.goto(base + `/stock/ORCL?tab=numbers&view=${view}`);
+    await phone.getByText(view === "income" ? "US$, miles de millones" : /^Los ingresos crecieron/).waitFor();
     const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert(over <= 0, `${view}: page overflows by ${over}px`);
   }
@@ -1344,7 +1514,7 @@ await test("overview: the condition score on the SEC sample: the score and its i
   // Price stays apart, and in the demo it says why there's no reading.
   await card.getByTestId("condition-price").getByText(/^This needs real market prices\./).waitFor();
   assert((await card.getByRole("link", { name: "How it's calculated" }).getAttribute("href")) === "/methodology#condition", "methodology link");
-  assert((await card.getByRole("link", { name: "Compare with another company" }).getAttribute("href")) === "/compare?a=KO", "compare link");
+  assert((await card.getByRole("link", { name: "Compare with another company" }).getAttribute("href")) === "/stock/KO?tab=numbers&view=compare", "compare link");
   // The year-on-year change says which part moved.
   await card.getByTestId("condition-change").waitFor();
   await axe(p);
@@ -1364,10 +1534,11 @@ await test("overview: the condition score on the SEC sample: the score and its i
   await phone.context().close();
 });
 
-await test("compare: two companies side by side from the address; tickers are checked; each column opens its stock", async () => {
-  const p = await page({ lang: "en", secSample: true });
+await test("compare: another company beside this one inside Numbers; tickers are checked; old addresses land there", async () => {
+  const p = await page({ lang: "en", secSample: true, watchlist: ["MSFT", "KO"], user: newUser() });
   await p.goto(base + "/compare?a=MSFT&b=ORCL");
-  await p.getByRole("heading", { level: 1, name: "Compare two companies" }).waitFor();
+  await p.waitForURL((u) => u.pathname === "/stock/MSFT" && u.searchParams.get("view") === "compare" && u.searchParams.get("with") === "ORCL");
+  await p.getByTestId("compare-score-ORCL").waitFor();
   const [a, b] = await p.evaluate(() => Promise.all(["MSFT", "ORCL"].map((s) => fetch(`/api/sec/condition/${s}`).then((r) => r.json()))));
   for (const [s, c] of [["MSFT", a], ["ORCL", b]]) {
     const shown = (await p.getByTestId(`compare-score-${s}`).innerText()).replace(/\s/g, "");
@@ -1377,25 +1548,26 @@ await test("compare: two companies side by side from the address; tickers are ch
   await table.getByRole("row", { name: /^Financial strength/ }).waitFor();
   await table.getByRole("row", { name: /^Debt \/ equity/ }).getByText(/^median /).first().waitFor();
   // The same ticker twice, or junk, is refused in place.
-  const form = p.locator("form");
-  await form.getByLabel("Second company").fill("msft");
-  await form.getByRole("button", { name: "Compare" }).click();
-  await p.getByRole("alert").getByText("Pick two different companies.").waitFor();
-  await form.getByLabel("Second company").fill("12");
-  await form.getByRole("button", { name: "Compare" }).click();
+  const field = p.getByLabel("Compare with");
+  const go = p.getByRole("button", { name: "Compare", exact: true });
+  await field.fill("msft");
+  await go.click();
+  await p.getByRole("alert").getByText("That's the company on screen. Pick another one.").waitFor();
+  await field.fill("12");
+  await go.click();
   await p.getByRole("alert").getByText(/^Type a ticker/).waitFor();
-  await form.getByLabel("Second company").fill("ko");
-  await form.getByRole("button", { name: "Compare" }).click();
-  await p.waitForURL(/\?a=MSFT&b=KO$/);
+  // One of your companies is one click.
+  await p.getByRole("group", { name: "Your companies" }).getByRole("button", { name: "KO", exact: true }).click();
+  await p.waitForURL((u) => u.searchParams.get("with") === "KO");
   await p.getByTestId("compare-score-KO").waitFor();
   await axe(p);
   await p.getByRole("link", { name: "Open KO" }).click();
-  await p.waitForURL(/\/stock\/KO$/);
+  await p.waitForURL((u) => u.pathname === "/stock/KO");
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 
   const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
-  await phone.goto(base + "/compare?a=KO&b=NVDA");
+  await phone.goto(base + "/stock/KO?tab=numbers&view=compare&with=NVDA");
   await phone.getByTestId("compare-score-NVDA").waitFor();
   const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert(over <= 0, `page overflows by ${over}px`);
@@ -1487,8 +1659,8 @@ await test("management: ten years of where the cash went, read year by year with
   const fin = await p.request.get(base + "/api/sec/financials/NVDA").then((r) => r.json());
   assert(fin.ok, `financials: ${JSON.stringify(fin).slice(0, 200)}`);
   const labels = fin.data.annual.periods.map((x) => x.label).slice(-10);
-  await p.goto(base + "/stock/NVDA?tab=business");
-  await p.getByRole("group", { name: "Financials" }).getByRole("button", { name: "Management" }).click();
+  await p.goto(base + "/stock/NVDA?tab=numbers");
+  await pick(p, "Management");
   await p.waitForURL(/view=management/);
   const view = p.getByTestId("management");
   await view.getByRole("heading", { name: "Where the cash went" }).waitFor();
@@ -1520,7 +1692,7 @@ await test("management: ten years of where the cash went, read year by year with
 
   // A bank: operating cash flow nets to less than nothing, so no shares; the chart and the share count stay.
   const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
-  await phone.goto(base + "/stock/JPM?tab=business&view=management");
+  await phone.goto(base + "/stock/JPM?tab=numbers&view=management");
   const bank = phone.getByTestId("management");
   await bank.getByTestId("management-says").getByText(/^El flujo de caja operativo sumó −\$.* así que no hay una parte que repartir/).waitFor();
   await bank.getByTestId("management-efficiency").getByText("Faltan las cifras de algún año en los informes").first().waitFor();
@@ -1540,7 +1712,7 @@ await test("segments: revenue by segment, region and product line from the lates
     const cuts = r.data.report.breakdowns;
     assert(cuts.length >= 2 && cuts.every((b) => b.years.length === 3 && b.total.at(-1) > 0), `${s} cuts: ${cuts.map((b) => b.kind).join(", ")}`);
   }
-  await p.goto(base + "/stock/MSFT?tab=business&view=management");
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=management");
   const seg = p.getByTestId("segments");
   await seg.getByRole("heading", { name: "Segments and regions" }).waitFor();
   await seg.getByRole("region", { name: "Segments of MSFT: revenue by year from the 10-K" }).waitFor();
@@ -1556,7 +1728,7 @@ await test("segments: revenue by segment, region and product line from the lates
 
   // A phone: the cuts fill the row, the reconciling lines say what they are, the table scrolls inside itself.
   const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
-  await phone.goto(base + "/stock/KO?tab=business&view=management");
+  await phone.goto(base + "/stock/KO?tab=numbers&view=management");
   const ko = phone.getByTestId("segments");
   await ko.getByRole("region", { name: "Segmentos de KO: ingresos por año según el 10-K" }).getByRole("row", { name: /^Eliminaciones / }).waitFor();
   await ko.getByTestId("segments-says").getByText(/^Bottling Investments se redujo un \d+% al año/).waitFor();
@@ -1576,7 +1748,7 @@ await test("segments: revenue by segment, region and product line from the lates
 await test("promises against results: last year's 10-K outlook beside this year's figures; with AI on, each claim quotes its sentence and the figures it was checked against; a company with one 10-K says so; phones from 320 px", async () => {
   // Without an AI key (the demo): the sentences and the figures, side by side, and why there's no matching.
   const p = await page({ lang: "en", secSample: true });
-  await p.goto(base + "/stock/NVDA?tab=business&view=management");
+  await p.goto(base + "/stock/NVDA?tab=numbers&view=management");
   const nvda = p.getByTestId("promises");
   await nvda.getByRole("heading", { name: "Promises against results" }).waitFor();
   await nvda.getByText(/^What the FY2025 10-K said the company expected, against what the FY2026 10-K reports\./).waitFor();
@@ -1607,7 +1779,7 @@ await test("promises against results: last year's 10-K outlook beside this year'
       { expected: "Revenue would keep rising.", sentences: [s.id], outcome: "met", happened: "Revenue rose.", results: [f.id] },
     ] } }));
   });
-  await on.goto(base + "/stock/ORCL?tab=business&view=management");
+  await on.goto(base + "/stock/ORCL?tab=numbers&view=management");
   const orcl = on.getByTestId("promises");
   await orcl.getByRole("button", { name: "Check them against the results" }).click();
   const claims = orcl.getByRole("list", { name: "What was expected, and what happened" });
@@ -1622,9 +1794,9 @@ await test("promises against results: last year's 10-K outlook beside this year'
 
   // A phone: a company whose filings list holds one 10-K says so; another's sentences fit at 320 px.
   const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
-  await phone.goto(base + "/stock/JPM?tab=business&view=management");
+  await phone.goto(base + "/stock/JPM?tab=numbers&view=management");
   await phone.getByTestId("promises").getByText(/^Por ahora solo hay un 10-K/).waitFor();
-  await phone.goto(base + "/stock/KO?tab=business&view=management");
+  await phone.goto(base + "/stock/KO?tab=numbers&view=management");
   await phone.getByTestId("promises-all").getByText(/^Todo lo leído: /).tap();
   await phone.getByTestId("promises-all").getByText(/^Ingresos · FY2025: /).first().waitFor();
   const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -1652,11 +1824,11 @@ await test("data tabs: an expired beta session asks to sign in again and comes b
   const p = await page();
   // The gate answers 401 without our envelope; before, most tabs showed an empty message.
   await p.route(/\/api\/sec\/(quality|ratios)\//, (r) => r.fulfill(json({ error: "beta_required" }, 401)));
-  await p.goto(base + "/stock/ORCL?tab=business");
+  await p.goto(base + "/stock/ORCL?tab=numbers&view=highlights");
   await p.getByText("Tu acceso a la beta caducó. Vuelve a entrar para ver esta sección.").first().waitFor();
   const link = p.getByRole("link", { name: "Volver a entrar a la beta" }).first();
   const href = await link.getAttribute("href");
-  assert(href === "/beta?next=%2Fstock%2FORCL%3Ftab%3Dbusiness", `href ${href}`);
+  assert(href === "/beta?next=%2Fstock%2FORCL%3Ftab%3Dnumbers%26view%3Dhighlights", `href ${href}`);
   assert(!(await p.getByText("rechazó nuestra credencial").count()), "blamed the data provider");
   await axe(p);
   await p.context().close();
@@ -1671,7 +1843,8 @@ await test("data tabs: a failed read offers a retry that asks again in place", a
   await p.goto(base + "/stock/ORCL?tab=filings&view=insiders");
   await p.getByText("El proveedor de datos no responde. Inténtalo de nuevo más tarde.").waitFor();
   await p.getByRole("button", { name: "Reintentar" }).click();
-  await p.getByText("La fuente de datos no está configurada.").waitFor();
+  // The filing panel beside the page says the same of its own source (every SEC route is blocked here).
+  await p.locator("section").getByText("La fuente de datos no está configurada.").waitFor();
   assert(calls === 2, `calls ${calls}`);
   assert((await p.getByRole("button", { name: "Reintentar" }).count()) === 0, "no retry for a permanent issue");
   assert(p.errors.length === 0, p.errors.join(" | "));
@@ -1685,18 +1858,19 @@ await test("every stock opens: no price, last close or stored price, each said p
   // No price at all: the page still opens, says why and points to the live chart.
   await p.goto(base + "/stock/HIMS");
   await p.getByRole("heading", { level: 1 }).waitFor();
-  const none = p.locator("[data-price-basis=none]");
-  await none.getByText("Price unavailable").waitFor();
+  await p.locator("[data-price-basis=none]").getByText("Price unavailable").waitFor();
+  const none = p.locator("[data-price-note=none]");
   assert((await none.innerText()).includes("isn't included in the current data plan"), await none.innerText());
-  await none.getByRole("button", { name: "See the live chart" }).click();
   await p.locator("#price").waitFor();
-  assert((await p.getByRole("tab", { name: "Filings" }).count()) === 1, "tabs missing");
+  assert((await p.getByRole("navigation", { name: "Views of HIMS" }).getByRole("link").count()) === 4, "views missing");
   await axe(p);
   // Last daily close and stored price: the price is shown, labelled with what it is.
   await p.goto(base + "/stock/SMCI");
-  await p.locator("[data-price-basis=close]").getByText(/^Closing price of/).waitFor();
+  await p.locator("[data-price-basis=close]").getByText(/^Close, /).waitFor();
+  await p.locator("[data-price-note=close]").getByText(/^Closing price of/).waitFor();
   await p.goto(base + "/stock/AMD");
-  const stored = p.locator("[data-price-basis=stored]");
+  await p.locator("[data-price-basis=stored]").getByText(/^Stored, /).waitFor();
+  const stored = p.locator("[data-price-note=stored]");
   await stored.getByText(/^Last price we stored/).waitFor();
   assert((await stored.innerText()).includes("daily request limit"), await stored.innerText());
   assert(p.errors.length === 0, p.errors.join(" | "));
@@ -1717,8 +1891,7 @@ await test("research notebook: write a thesis and fair value, add a note, find i
   await p.getByText("Unsaved changes").waitFor();
   await p.getByRole("button", { name: "Save" }).click();
   await p.getByText(/^Saved ·/).waitFor();
-  // The header shows the fair value against the price; the history records it.
-  await p.getByTestId("fair-value-line").getByText("Your fair value: $75.00").waitFor();
+  // The history records it; the chart view says it against the price (below).
   await p.getByRole("region", { name: "Your fair value over time" }).getByText("By hand").waitFor();
   // A dated note, then a reload: everything is still there.
   const note = `Q3: volumes up in Latin America (${Date.now()})`;
@@ -1730,8 +1903,9 @@ await test("research notebook: write a thesis and fair value, add a note, find i
   assert((await p.getByLabel("Thesis", { exact: true }).inputValue()).startsWith("Pricing power"), "thesis not kept");
   await axe(p);
   // The overview card and the list page show it too.
-  await p.getByRole("tab", { name: "Overview" }).click();
+  await p.getByRole("navigation", { name: "Views of KO" }).getByRole("link", { name: "Chart" }).click();
   await p.locator("#research-card").getByText(thesisText).waitFor();
+  await p.getByTestId("fair-value-line").getByText("Your fair value: $75.00").waitFor();
   await p.goto(base + "/research");
   const row = p.getByTestId("company-KO");
   // One fair value on screen: a column on wide screens, a line under the name on phones.
@@ -2336,11 +2510,7 @@ await test("backtester: your companies on a phone in Spanish from 320 px; no com
 await test("institutions: a company's 13F holders on the SEC sample, the quarter and its 45-day lag first; each holder's part worked out again from the shares; reached from the Filings tab; outside the sample said so; 320 px in Spanish", async () => {
   const p = await page({ lang: "en", theme: "dark", colorScheme: "dark", secSample: true });
   await p.goto(base + "/stock/KO?tab=filings");
-  const view = p.getByRole("button", { name: "Institutions", exact: true });
-  await until(async () => {
-    if ((await view.getAttribute("aria-pressed")) !== "true") await view.click();
-    return (await view.getAttribute("aria-pressed")) === "true";
-  }, "Institutions never opened");
+  await pick(p, "Institutions");
   await p.waitForURL(/view=institutions/);
   const rows = p.getByTestId("inst-top").locator("tr");
   await rows.first().waitFor();
@@ -2404,6 +2574,7 @@ await test("stats: the admin funnel counts first-party events (here, the demo's 
   await path.getByText("Followed a stock").waitFor();
   assert(Number(await path.locator("li").first().locator(".num").innerText()) >= 1, "the follow was counted");
   await path.getByText("…then set a fair value on the home page").waitFor();
+  await p.getByTestId("stats-desk").getByText("Moved to another company").waitFor();
   await axe(p);
   await p.context().close();
 });
@@ -2411,7 +2582,7 @@ await test("stats: the admin funnel counts first-party events (here, the demo's 
 await test("error tracking: an uncaught error in the browser reaches /stats as its route's pattern with the ticker and amounts taken out; the endpoint refuses other sites and junk; provider failures have their own table", async () => {
   const p = await page({ lang: "en" });
   await p.goto(base + "/stock/MSFT");
-  await p.getByRole("tab", { name: "Overview" }).waitFor();
+  await p.getByRole("navigation", { name: "Views of MSFT" }).waitFor();
   const stamp = Date.now().toString(36).replace(/\d/g, "");
   const sent = p.waitForResponse((r) => r.url().endsWith("/api/errors") && r.request().method() === "POST");
   // The tab is in the server's HTML; the reporter starts once the page hydrates. Until then a throw
@@ -2536,7 +2707,7 @@ await test("live thesis: a stop and a condition raise alerts in the tab, on the 
 await test("health checks: Piotroski, Altman and Beneish from the 10-Ks, each part by year, and no made-up prices in the demo", async () => {
   const p = await page({ lang: "en", secSample: true, width: 390, height: 844, touch: true });
   const sec = p.locator("section[aria-labelledby=hl-scores]");
-  await p.goto(base + "/stock/NVDA?tab=business&view=highlights");
+  await p.goto(base + "/stock/NVDA?tab=numbers&view=highlights");
   await sec.getByRole("heading", { name: "Health checks" }).waitFor();
   await sec.getByText(/^\d of 9$/).waitFor();
   // NVDA is a manufacturer: the original Z needs market prices, and the demo's are simulated.
@@ -2554,12 +2725,12 @@ await test("health checks: Piotroski, Altman and Beneish from the 10-Ks, each pa
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scroll at 390 px");
   await axe(p);
   // ORCL isn't a manufacturer (Z″, no prices) and reports no gross profit: those scores say so.
-  await p.goto(base + "/stock/ORCL?tab=business&view=highlights");
+  await p.goto(base + "/stock/ORCL?tab=numbers&view=highlights");
   await sec.getByText("Altman Z″-score", { exact: true }).waitFor();
   await sec.getByText(/^\d+\.\d\d$/).first().waitFor();
   await sec.getByText("Can't compute without gross profit.").first().waitFor();
   // A bank gets none of them, and is told why.
-  await p.goto(base + "/stock/JPM?tab=business&view=highlights");
+  await p.goto(base + "/stock/JPM?tab=numbers&view=highlights");
   await sec.getByText(/These scores don't fit banks and insurers/).waitFor();
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
@@ -2893,7 +3064,7 @@ await test("quarter in review: the latest quarter against a year ago and the qua
 
 for (const [lang, theme] of [["es", "light"], ["en", "dark"]]) {
   await test(`journey (${lang}, ${theme}): search → stock → follow → your companies, accessible on the way`, async () => {
-    const p = await page({ lang, theme, width: 390, height: 844, touch: true });
+    const p = await page({ lang, theme, width: 390, height: 844, touch: true, user: newUser() });
     await p.goto(base + "/");
     await axe(p);
     const box = searchBox(p);
@@ -2930,13 +3101,14 @@ await test("language switch loads the other dictionary and keeps the page workin
 });
 
 await test("slow network: home shows search and skeletons before quotes arrive", async () => {
-  const p = await page({ width: 390, height: 844, touch: true });
+  const p = await page({ width: 390, height: 844, touch: true, watchlist: ["KO", "MSFT"], user: newUser() });
+  await p.context().addCookies([{ name: "iep.followed", value: "KO,MSFT", url: base }]);
   const cdp = await p.context().newCDPSession(p);
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 400, downloadThroughput: 50_000, uploadThroughput: 20_000 });
   await p.goto(base + "/", { waitUntil: "commit" });
   await p.getByRole("heading", { level: 1 }).waitFor();
-  await searchBox(p).waitFor();
+  await p.getByRole("button", { name: "Buscar" }).waitFor();
   await p.getByText("$").first().waitFor({ timeout: 30_000 });
   await p.context().close();
 });
@@ -2948,9 +3120,9 @@ await test("demo SEC sample: real statements for its companies, labeled; others 
   const last = fin.data.annual.periods.at(-1).label;
   const revenue = (fin.data.annual.lines.revenue.at(-1).value / 1e9).toFixed(1);
   const p = await page({ lang: "en", secSample: true });
-  await p.goto(base + "/stock/MSFT?tab=business&view=income");
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=income");
   await p.getByRole("note").getByText(/SEC figures for MSFT, NVDA, KO, JPM and ORCL are real, recorded/).waitFor();
-  const table = p.getByRole("region", { name: /^Income · Annual/ });
+  const table = p.getByRole("region", { name: /^Income statement · Annual/ });
   await table.getByRole("row", { name: /^Revenue/ }).waitFor();
   assert((await table.innerText()).includes(last), `the latest fiscal year (${last}) is a column`);
   assert((await table.getByRole("row", { name: /^Revenue/ }).innerText()).includes(revenue), `MSFT's ${last} revenue (${revenue}B) from the sample`);
@@ -2960,10 +3132,10 @@ await test("demo SEC sample: real statements for its companies, labeled; others 
   await p.getByRole("heading", { name: "Business condition" }).first().waitFor();
   assert(!(await p.getByText("The data source isn't configured.").count()), "no 'not configured' on a sample company");
   // A company outside the sample says so; it isn't "not found" or "not configured".
-  await p.goto(base + "/stock/HIMS?tab=business");
+  await p.goto(base + "/stock/HIMS?tab=numbers&view=highlights");
   await p.getByText(/^Not in the demo's SEC sample\./).first().waitFor();
   // Valuation needs real prices: it explains why it's off instead of mixing in simulated ones.
-  await p.goto(base + "/stock/MSFT?tab=valuation");
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=comps");
   await p.getByText(/^This needs real market prices\. Demo prices are simulated/).first().waitFor();
   // The screener runs over the sample's companies.
   await p.goto(base + "/screener");
@@ -2996,7 +3168,7 @@ await test("valuation history: the chart names its lines and shows its figures a
   for (const theme of ["dark", "light"]) {
     const p = await page({ lang: "en", theme });
     await p.route(/\/api\/valuation\/MSFT$/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, data: payload, fetchedAt: payload.quoteAt }) }));
-    await p.goto(base + "/stock/MSFT?tab=valuation&view=history");
+    await p.goto(base + "/stock/MSFT?tab=numbers&view=history");
     const section = p.locator("#multiple-history");
     await section.locator("canvas").first().waitFor();
     const legend = await section.getByRole("listitem").allInnerTexts();
@@ -3044,7 +3216,7 @@ await test("DCF: bear, base and bull with probabilities, refused inputs explaine
   const payload = { symbol: "MSFT", businessType: "general", price: 480, marketCap: 3.6e12, quoteAt: "2026-12-03T21:00:00.000Z", ttm: null, multiples, monthly: [], history: { issue: "shortHistory", from: null }, maker };
   const p = await page({ lang: "en", theme: "dark", user: newUser(), width: 390, height: 844, touch: true });
   await p.route(/\/api\/valuation\/MSFT$/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, data: payload, fetchedAt: payload.quoteAt }) }));
-  await p.goto(base + "/stock/MSFT?tab=valuation&view=dcf");
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=dcf");
   const dcf = p.locator("#dcf");
   await dcf.getByRole("heading", { name: "Your DCF: bear, base and bull" }).waitFor();
   const table = dcf.getByRole("region", { name: "Scenario assumptions and values per share" });

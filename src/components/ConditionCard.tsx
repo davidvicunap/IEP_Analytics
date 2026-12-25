@@ -29,7 +29,7 @@ export default function ConditionCard({ symbol }: { symbol: string }) {
   if (state.status === "loading") return <ConditionSkeleton />;
   if (state.status === "error")
     return (
-      <Panel bare className="lg:pt-6" title={C.title} id="condition">
+      <Panel bare title={C.title} id="condition">
         <IssueNote issue={state.issue} onRetry={retry} />
         <PricePosition symbol={symbol} />
       </Panel>
@@ -39,7 +39,7 @@ export default function ConditionCard({ symbol }: { symbol: string }) {
   const groupLine = d.group ? (d.group.name ? fill(C.group, { g: d.group.name, s: d.group.sic }) : fill(C.groupNoName, { s: d.group.sic })) : null;
   const quarters = d.quarters.length ? fill(C.sourceQuarters, { from: d.quarters[0].replace("CY", ""), to: d.quarters.at(-1)!.replace("CY", "") }) : "";
   return (
-    <Panel bare className="lg:pt-6" title={C.title} id="condition">
+    <Panel bare title={C.title} id="condition">
       {d.score !== null ? (
         <div>
           <p className="flex items-baseline gap-1">
@@ -84,7 +84,7 @@ export default function ConditionCard({ symbol }: { symbol: string }) {
           {C.trackRecord}
         </Link>
         {" · "}
-        <Link href={`/compare?a=${encodeURIComponent(symbol)}`} className="link">
+        <Link href={`/stock/${encodeURIComponent(symbol)}?tab=numbers&view=compare`} className="link">
           {C.compareWith}
         </Link>
       </p>
@@ -355,7 +355,7 @@ function PricePosition({ symbol }: { symbol: string }) {
 export function ConditionSkeleton() {
   const { t } = useI18n();
   return (
-    <Panel bare className="lg:pt-6" title={t.condition.title} id="condition">
+    <Panel bare title={t.condition.title} id="condition">
       <div aria-busy="true">
         <p role="status" className="sr-only">
           {t.condition.loading}

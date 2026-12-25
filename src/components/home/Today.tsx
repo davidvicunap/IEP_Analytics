@@ -6,9 +6,9 @@ import { fill, useI18n } from "@/lib/i18n";
 import { BENCHMARKS } from "@/lib/dashboard";
 import type { MarketMovers } from "@/lib/data";
 import type { EarningsPayload } from "@/lib/earningsData";
-import { fmtDate, fmtPrice } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import { sharedLoader, type ViewResult } from "@/lib/resource";
-import { movers, resultsWithin, worthChecking, type ResultsDate } from "@/lib/today";
+import { resultsWithin, worthChecking, type ResultsDate } from "@/lib/today";
 import type { DataSource } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 import { Change, IssueNote, Skeleton, SourceNote, buttonClass } from "../ui";
@@ -16,8 +16,8 @@ import { useHubCompanies } from "./useHubCompanies";
 
 
 /**
- * Beside your companies: how the market moved (SPY, QQQ), which of your companies moved most,
- * and whose results are due in the next two weeks. Read from the same prices and SEC summaries
+ * Beside your companies: how the market moved (SPY, QQQ) and whose results are due in the next
+ * two weeks (each company's own move is in its row). Read from the same prices and SEC summaries
  * as the list (no request of its own, but FMP's earnings date for the few close enough to check).
  * The whole market's movers only when asked for: they cost two calls an hour.
  */
@@ -27,7 +27,6 @@ export default function Today({ initialFollowed = null }: { initialFollowed?: st
   const hub = useHubCompanies(initialFollowed);
   const { q, snaps, symbols, today } = hub;
   const quoteOf = (s: string) => q.items.find((i) => i.symbol === s)?.quote ?? null;
-  const moving = movers(symbols.map((s) => ({ symbol: s, changePercent: quoteOf(s)?.changePercent ?? null, price: quoteOf(s)?.price ?? null })));
   // SEC estimates close enough to check against FMP's calendar.
   const estimates = symbols
     .map((s) => {
@@ -50,7 +49,6 @@ export default function Today({ initialFollowed = null }: { initialFollowed?: st
   const asOf = q.items.map((i) => i.fetchedAt).filter((x): x is string => !!x).sort().at(-1);
 
   if (!hub.ready || symbols.length === 0) return null;
-  const rowsShown = Math.min(symbols.length, 5);
   return (
     <section aria-labelledby="hub-today" data-testid="today">
       <h2 id="hub-today" className="section-title flex min-h-9 items-center">
@@ -68,33 +66,6 @@ export default function Today({ initialFollowed = null }: { initialFollowed?: st
           );
         })}
       </p>
-
-      <h3 className="mt-5 text-ui font-medium text-muted-foreground">{T.moving}</h3>
-      {q.loading ? (
-        <ul className="mt-1" aria-hidden="true">
-          {Array.from({ length: rowsShown }, (_, i) => (
-            <li key={i} className="flex min-h-11 items-center">
-              <Skeleton className="h-4 w-full" />
-            </li>
-          ))}
-        </ul>
-      ) : moving.length === 0 ? (
-        <p className="mt-1 text-sm text-muted-foreground">{T.noPrices}</p>
-      ) : (
-        <ul className="mt-1 divide-y divide-line" data-testid="movers">
-          {moving.map((m) => (
-            <li key={m.symbol}>
-              <Link href={`/stock/${encodeURIComponent(m.symbol)}`} prefetch={false} className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 hover:bg-panel-2">
-                <span className="font-semibold">{m.symbol}</span>
-                <span className="num flex items-center gap-3 text-sm">
-                  <span className="text-muted-foreground">{fmtPrice(m.price ?? undefined, lang)}</span>
-                  <Change pct={m.changePercent!} className="w-16 justify-end" />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
 
       <h3 className="mt-5 text-ui font-medium text-muted-foreground">{T.results}</h3>
       {!snapsSettled ? (

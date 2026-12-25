@@ -56,10 +56,10 @@ import { useResource } from "@/lib/useResource";
 import type { Candle, PriceHistory } from "@/lib/types";
 import { ChartFrame, type LegendItem } from "../ui/chart";
 import { DataTable, Td, Th, RowHeader } from "../ui/table";
-import { IssueNote, Segmented, Skeleton } from "../ui";
+import { IssueNote, Segmented } from "../ui";
+import ChartSkeleton, { CHART_HEIGHT } from "./ChartSkeleton";
 import PriceStudiesMenu from "./PriceStudiesMenu";
 
-const HEIGHT = "h-[min(60vh,540px)] min-h-[340px]";
 /** Each level keeps its own dash, so the lines tell apart without colour (their labels name them). */
 const LEVEL_STYLE: Record<LevelKind, LineStyle> = { entry: LineStyle.Solid, stop: LineStyle.Dashed, target: LineStyle.Dashed, fairValue: LineStyle.Dotted };
 
@@ -137,8 +137,7 @@ export default function PriceChart({
   if (state.status === "loading")
     return (
       <div aria-busy="true" aria-label={P.loading}>
-        {toolbar}
-        <Skeleton className={`mt-3 w-full ${HEIGHT}`} />
+        <ChartSkeleton toolbar={toolbar} />
       </div>
     );
   if (state.status === "error")
@@ -300,7 +299,7 @@ export default function PriceChart({
           marks={marks}
           style={prefs.style}
           cursor={cursor}
-          heightClass={HEIGHT}
+          heightClass={CHART_HEIGHT}
           label={fillIn(P.region, { s: symbol, tf: P.periods[tf] })}
           levelNames={P.levels}
           onCursor={(next, byKeyboard) => {
@@ -391,7 +390,7 @@ function ChartCanvas({
     const cents = new Intl.NumberFormat(lang === "es" ? "es-US" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const chart = createChart(node, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: c.surface }, textColor: c.text, fontSize: c.fontSize, attributionLogo: true, panes: { separatorColor: withAlpha(c.grid, 0.6) } },
+      layout: { background: { type: ColorType.Solid, color: token("--background") } /* it sits on the page, not in a card */, textColor: c.text, fontSize: c.fontSize, attributionLogo: true, panes: { separatorColor: withAlpha(c.grid, 0.6) } },
       grid: { vertLines: { color: withAlpha(c.grid, 0.33) }, horzLines: { color: withAlpha(c.grid, 0.33) } },
       rightPriceScale: { borderColor: c.axis },
       timeScale: { borderColor: c.axis, fixLeftEdge: true, fixRightEdge: true },
