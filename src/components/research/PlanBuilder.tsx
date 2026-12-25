@@ -93,6 +93,9 @@ export default function PlanBuilder({
     setStep(n);
   };
   const set = <K extends keyof Draft>(k: K) => (v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
+  // Asked before another company replaces this page (Desk).
+  const [start] = useState(draft);
+  const changed = JSON.stringify(draft) !== JSON.stringify(start);
   const watchable = draft.stop !== null || draft.target !== null || draft.fairValue !== null || draft.reviewBy !== null || note.checks.length > 0;
 
   const save = async () => {
@@ -120,6 +123,7 @@ export default function PlanBuilder({
       }
       id="plan-builder"
     >
+      {changed && <span data-unsaved hidden />}
       <ol aria-label={P.stepsLabel} className="mb-5 grid grid-cols-4 gap-1.5">
         {STEPS.map((k, i) => (
           <li key={k}>
@@ -322,7 +326,7 @@ function LevelsStep({ symbol, draft, set, price }: { symbol: string; draft: Draf
         <p className="text-sm font-medium">{P.fairValueTitle}</p>
         <p className="mb-1.5 text-xs text-muted-foreground">
           {P.fairValueHint}{" "}
-          <Link href={`/stock/${encodeURIComponent(symbol)}?tab=valuation`} prefetch={false} className="link">
+          <Link href={`/stock/${encodeURIComponent(symbol)}?tab=numbers&view=comps`} prefetch={false} className="link">
             {P.dcfLink}
           </Link>
         </p>

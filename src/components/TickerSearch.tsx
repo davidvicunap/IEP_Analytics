@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fill, useI18n } from "@/lib/i18n";
+import { switchHref } from "@/lib/desk";
 import { SearchController, TICKER, normalizeTerm, type SearchState } from "@/lib/search";
 import { CloseIcon, SearchIcon } from "./icons";
 import { Kbd } from "./ui/kbd";
@@ -57,7 +58,7 @@ export default function TickerSearch({
       inputRef.current?.focus();
       return;
     }
-    router.push(`/stock/${encodeURIComponent(symbol)}`);
+    router.push(switchHref(symbol, window.location.pathname, window.location.search));
   };
 
   useEffect(() => {

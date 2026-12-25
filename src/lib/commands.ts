@@ -2,21 +2,26 @@
 // stock sections, actions and settings are matched here in both languages (accents optional);
 // only company names go to the search (the SEC list, no FMP quota). "msft valoración",
 // "dcf msft", "seguir ko", "oscuro" and, on a stock page, just "insiders" all work.
+import { switchHref } from "./desk";
 import { TICKER } from "./search";
 
 /** How much to risk: the sizing in a stock's plan (My research). */
 const SIZE_WORDS = ["tamano", "size", "sizing", "kelly", "calculadora", "calculator", "dimensionar"] as const;
 
+/** A company's places. An address that isn't a view of its page starts with a slash. */
 export const SECTIONS = {
-  overview: { words: ["resumen", "overview", "precio", "price"], path: "" },
-  business: { words: ["negocio", "business", "calidad", "quality", "ratios"], path: "?tab=business&view=highlights" },
-  management: { words: ["gestion", "management", "direccion", "capital", "recompras", "buybacks", "roiic", "asignacion", "allocation", "dilucion", "dilution", "segmentos", "segments", "regiones", "regions", "promesas", "promises", "perspectivas", "outlook", "guidance"], path: "?tab=business&view=management" },
-  statements: { words: ["estados", "statements", "financials", "finanzas", "cuentas", "balance", "income", "resultados"], path: "?tab=business&view=income" },
-  valuation: { words: ["valoracion", "valuation"], path: "?tab=valuation" },
-  comps: { words: ["comparables", "comps", "peers", "pares"], path: "?tab=valuation&view=comps" },
-  history: { words: ["historia", "history", "multiplos", "multiples"], path: "?tab=valuation&view=history" },
-  dcf: { words: ["dcf", "descontado", "discounted", "expectativas", "expectations", "implied", "implicito"], path: "?tab=valuation" },
-  filings: { words: ["filings", "informes", "presentaciones", "sec", "noticias", "news", "8-k", "8k", "comunicados", "releases"], path: "?tab=filings" },
+  chart: { words: ["grafico", "chart", "precio", "price", "resumen", "overview", "cotizacion"], path: "" },
+  highlights: { words: ["negocio", "business", "calidad", "quality", "ratios", "destacados", "highlights"], path: "?tab=numbers&view=highlights" },
+  management: { words: ["gestion", "management", "direccion", "capital", "recompras", "buybacks", "roiic", "asignacion", "allocation", "dilucion", "dilution", "segmentos", "segments", "regiones", "regions", "promesas", "promises", "perspectivas", "outlook", "guidance"], path: "?tab=numbers&view=management" },
+  income: { words: ["estados", "statements", "financials", "finanzas", "cuentas", "cifras", "numbers", "income", "resultados"], path: "?tab=numbers&view=income" },
+  balance: { words: ["balance"], path: "?tab=numbers&view=balance" },
+  cashflow: { words: ["flujo", "caja", "cash", "cashflow"], path: "?tab=numbers&view=cashflow" },
+  comps: { words: ["comparables", "comps", "peers", "pares", "valoracion", "valuation"], path: "?tab=numbers&view=comps" },
+  history: { words: ["historia", "history", "multiplos", "multiples"], path: "?tab=numbers&view=history" },
+  dcf: { words: ["dcf", "descontado", "discounted", "expectativas", "expectations", "implied", "implicito"], path: "?tab=numbers&view=dcf" },
+  compare: { words: ["comparar", "compare", "versus", "vs"], path: "?tab=numbers&view=compare" },
+  watch: { words: ["vigilancia", "watch", "alertas", "alerts", "senales", "flags"], path: "?tab=filings&view=watch" },
+  filings: { words: ["filings", "informes", "presentaciones", "sec", "noticias", "news", "8-k", "8k", "comunicados", "releases"], path: "?tab=filings&view=filings" },
   insiders: { words: ["insiders", "directivos", "form4"], path: "?tab=filings&view=insiders" },
   institutions: { words: ["institutions", "institucionales", "instituciones", "13f", "holders", "tenedores", "inversores"], path: "?tab=filings&view=institutions" },
   research: { words: ["analisis", "research", "tesis", "thesis", "notas", "notes"], path: "?tab=research" },
@@ -54,7 +59,8 @@ const ACTIONS = {
 type ActionId = keyof typeof ACTIONS;
 
 export type Command =
-  | { type: "stock"; symbol: string; name?: string; section: SectionId }
+  /** `keep`: no view was named, so the company opens in the one on screen. */
+  | { type: "stock"; symbol: string; name?: string; section: SectionId; keep?: boolean }
   | { type: "follow"; symbol: string; name?: string; on: boolean }
   | { type: "page"; page: PageId }
   | { type: "setting"; setting: SettingId }
@@ -75,8 +81,9 @@ export const normalize = (s: string) =>
 const matches = (token: string, word: string) => token === word || (token.length >= 3 && word.startsWith(token));
 const anyWord = (token: string, words: readonly string[]) => words.some((w) => matches(token, w));
 
-/** The href a stock command opens. */
-export function hrefFor(c: Extract<Command, { type: "stock" }>): string {
+/** The href a stock command opens, from the page on screen (`path` and `search` are its address). */
+export function hrefFor(c: Extract<Command, { type: "stock" }>, path = "", search = ""): string {
+  if (c.keep) return switchHref(c.symbol, path, search);
   const s = encodeURIComponent(c.symbol);
   return `/stock/${s}${SECTIONS[c.section].path}`;
 }
@@ -158,8 +165,8 @@ export function commandsFor(q: string, ctx: Context): Command[] {
   const norm = normalize(q);
 
   if (!norm) {
-    if (ctx.symbol) for (const s of ["valuation", "research", "statements", "insiders"] as const) push({ type: "stock", symbol: ctx.symbol, section: s });
-    for (const s of ctx.recent.slice(0, 4)) push({ type: "stock", symbol: s, section: "overview" });
+    if (ctx.symbol) for (const s of ["income", "comps", "insiders", "research"] as const) push({ type: "stock", symbol: ctx.symbol, section: s });
+    for (const s of ctx.recent.slice(0, 4)) push({ type: "stock", symbol: s, section: "chart", keep: true });
     for (const p of ["screener", "research", "portfolio"] as const) push({ type: "page", page: p });
     push({ type: "shortcuts" });
     return out;
@@ -180,7 +187,12 @@ export function commandsFor(q: string, ctx: Context): Command[] {
   const found = ctx.results.some((r) => r.symbol === rest.toUpperCase());
   if (!found) for (const o of others) if (o.exact) push(o.c);
 
-  // A company was named: its section (or the overview), or the action on it.
+  // "dis" is Disney once the search has found it; until then (or without it) it may be the DCF.
+  const other = alt ? { symbol: alt.toUpperCase(), name: ctx.results.find((r) => r.symbol === alt.toUpperCase())?.name } : null;
+  const openOther = () => other && push({ type: "stock", ...other, section: "chart", keep: true });
+  if (other?.name !== undefined) openOther();
+
+  // A company was named: its section (or the view on screen), or the action on it.
   if (rest) {
     const symbols: { symbol: string; name?: string }[] = [];
     const typed = rest.toUpperCase();
@@ -193,15 +205,14 @@ export function commandsFor(q: string, ctx: Context): Command[] {
     symbols.sort((a, b) => (a.symbol === typed ? -1 : b.symbol === typed ? 1 : 0) || +known.includes(b.symbol) - +known.includes(a.symbol));
     for (const s of symbols) {
       if (action) push({ type: "follow", symbol: s.symbol, name: s.name, on: action === "follow" });
-      else push({ type: "stock", symbol: s.symbol, name: s.name, section: section ?? "overview" });
+      else push(section ? { type: "stock", symbol: s.symbol, name: s.name, section } : { type: "stock", symbol: s.symbol, name: s.name, section: "chart", keep: true });
     }
   } else if (ctx.symbol && (section || action)) {
     // Nothing but a section or an action: the stock on screen.
     if (action) push({ type: "follow", symbol: ctx.symbol, on: action === "follow" });
     else if (section) push({ type: "stock", symbol: ctx.symbol, section });
   }
-  // "dis": Disney too, not only the DCF.
-  if (alt) push({ type: "stock", symbol: alt.toUpperCase(), name: ctx.results.find((r) => r.symbol === alt.toUpperCase())?.name, section: "overview" });
+  openOther();
 
   for (const o of others) push(o.c);
   return out;

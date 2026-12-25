@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtDate } from "@/lib/format";
@@ -15,7 +14,8 @@ export { useFilings, useFormLabel } from "./filingsHooks";
 import { useFilings, useFormLabel } from "./filingsHooks";
 import { DataTable, Td, Th } from "./ui/table";
 
-export default function FilingsPanel({ symbol }: { symbol: string }) {
+/** `onRead` opens a 10-K beside the list. */
+export default function FilingsPanel({ symbol, onRead }: { symbol: string; onRead: (accn: string) => void }) {
   const { t, lang } = useI18n();
   const [older, setOlder] = useState(false);
   const { state, retry } = useFilings(symbol, older);
@@ -118,9 +118,9 @@ export default function FilingsPanel({ symbol }: { symbol: string }) {
                   <Td num>
                     {f.form === "10-K" && (
                       <>
-                        <Link className="link font-medium" href={`/stock/${encodeURIComponent(symbol)}/report?accn=${encodeURIComponent(f.accn)}`} title={t.filings.readTitle}>
+                        <button type="button" className="link font-medium" onClick={() => onRead(f.accn)} title={t.filings.readTitle}>
                           {t.filings.read}
-                        </Link>
+                        </button>
                         <span className="text-muted-foreground"> · </span>
                       </>
                     )}

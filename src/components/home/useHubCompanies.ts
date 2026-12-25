@@ -1,9 +1,9 @@
 "use client";
 
-// The hub's companies, as both of its views read them (the list, and Today beside it): your
-// notebooks, what you hold and what you follow, in one order, with their prices and SEC
-// summaries. Every source is shared (seeded resources, the quote cache, one batch request per
-// list), so a second reader costs no request.
+// Your companies in one order: your notebooks, what you hold and what you follow. The desk reads
+// the list alone (useCompanies, no prices); the hub's two views (the list, and Today beside it)
+// add prices and SEC summaries. Every source is shared (seeded resources, the quote cache, one
+// batch request per list), so a second reader costs no request.
 import { useMemo, useState } from "react";
 import { companyRows } from "@/lib/companies";
 import { BENCHMARKS } from "@/lib/dashboard";
@@ -23,7 +23,8 @@ export const localToday = () => {
 
 const NONE: string[] = [];
 
-export function useHubCompanies(initialFollowed: string[] | null) {
+/** The companies and where they come from; no prices asked for. */
+export function useCompanies(initialFollowed: string[] | null) {
   const notesRes = useNotes();
   const notes = notesRes.state.status === "ok" ? notesRes.state.data : notesRes.state.status === "loading" ? (notesRes.state.previous?.data ?? null) : null;
   const tradesRes = useTrades();
@@ -43,10 +44,16 @@ export function useHubCompanies(initialFollowed: string[] | null) {
   const rows = useMemo(() => companyRows({ notes: (notes ?? []).map((n) => n.symbol), held, followed }), [notes, held, followed]);
   const symbols = useMemo(() => rows.map((r) => r.symbol), [rows]);
   const ready = !!notes && (!!trades || tradesRes.state.status === "error");
+  return { notesRes, notes, tradesRes, trades, info, ledger, open, hydrated, followed, rows, symbols, ready };
+}
+
+export function useHubCompanies(initialFollowed: string[] | null) {
+  const list = useCompanies(initialFollowed);
+  const { symbols, ready } = list;
   // SPY and QQQ are priced in the same request: the day's market line and the summary's comparison.
   const priced = useMemo(() => [...new Set([...symbols, ...BENCHMARKS])], [symbols]);
   const q = useQuotes(priced, { enabled: ready && symbols.length > 0 });
   const snaps = useSnapshots(symbols, ready);
   const [today] = useState(localToday);
-  return { notesRes, notes, tradesRes, trades, info, ledger, open, hydrated, followed, rows, symbols, ready, priced, q, snaps, today };
+  return { ...list, priced, q, snaps, today };
 }

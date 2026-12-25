@@ -55,6 +55,7 @@ export default async function Home() {
             today
           )
         }
+        initialFollowed={followed}
         alertsHeight={reservedAlertsHeight(jar)}
         pushOn={pushWasOn(jar)}
       />

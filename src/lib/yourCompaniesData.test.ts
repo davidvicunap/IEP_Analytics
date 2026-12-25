@@ -3,13 +3,13 @@ import type { HistoryDeps } from "./dailyPricesData";
 
 vi.mock("./screenerData", () => ({ getUniverse: vi.fn() }));
 vi.mock("./secSample", () => ({ secDb: vi.fn() }));
-vi.mock("./peers", () => ({ companyYearInputs: vi.fn() }));
+vi.mock("./peers", async (actual) => ({ ...(await actual<typeof import("./peers")>()), companyNewestYear: vi.fn() }));
 vi.mock("./compsData", () => ({ coverOf: vi.fn() }));
 vi.mock("./dailyPricesData", () => ({ storedAsIs: vi.fn() }));
 
 import { coverOf } from "./compsData";
 import { storedAsIs } from "./dailyPricesData";
-import { companyYearInputs } from "./peers";
+import { companyNewestYear } from "./peers";
 import { getUniverse } from "./screenerData";
 import { secDb } from "./secSample";
 import { getYourCompanies } from "./yourCompaniesData";
@@ -31,7 +31,7 @@ beforeEach(() => {
     fetchedAt: "2026-12-01T07:00:00.000Z",
   });
   vi.mocked(secDb).mockResolvedValue({} as never);
-  vi.mocked(companyYearInputs).mockImplementation(async (_db, cik) => (cik === 21344 ? { netIncome: 10, ocf: 12, capex: 2 } : { netIncome: 50 }));
+  vi.mocked(companyNewestYear).mockImplementation(async (_db, cik) => ({ cik, year: 2025, end: "2025-12-31", inputs: cik === 21344 ? { netIncome: 10, ocf: 12, capex: 2 } : { netIncome: 50 }, prior: null }));
   vi.mocked(coverOf).mockResolvedValue({ value: 2, end: "2026-10-20", filed: "2026-10-28", accn: "x", form: "10-Q" });
   vi.mocked(storedAsIs).mockResolvedValue(
     new Map([

@@ -101,7 +101,7 @@ export function Segmented<T extends string>({
   fill?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className={cn(fill ? "grid w-full auto-cols-fr grid-flow-col sm:inline-flex sm:w-auto" : "inline-flex", "rounded-lg bg-muted p-0.5", className)}>
+    <div role="group" aria-label={label} className={cn(fill ? "grid w-full auto-cols-fr grid-flow-col sm:inline-flex sm:w-auto" : "inline-flex", "rounded-lg bg-muted p-0.5 text-ui", className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -110,7 +110,8 @@ export function Segmented<T extends string>({
           title={o.title}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-11 min-w-11 rounded-md px-3 text-ui font-medium transition-colors sm:h-8 sm:min-w-9",
+            // The size is the group's: cn() would drop text-ui beside a text colour, taking both for colours.
+            "h-11 min-w-11 rounded-md px-3 font-medium transition-colors sm:h-8 sm:min-w-9",
             fill && "min-w-0 px-1 leading-tight sm:px-3",
             value === o.value ? "bg-card text-foreground ring-1 ring-border-strong" : "text-muted-foreground hover:text-foreground",
           )}
@@ -337,8 +338,8 @@ export function Explain({ children, label, className = "mt-2" }: { children: Rea
 
 // ---- Watchlist action -------------------------------------------------------------------
 
-/** Follow or unfollow a stock. In the stock header (`inHeader`) it matches the row: compact on desktop, an icon on phones. */
-export function WatchButton({ symbol, className = "", inHeader = false }: { symbol: string; className?: string; inHeader?: boolean }) {
+/** Follow or unfollow a stock. `iconOnly`: a star beside the company's name, its label for screen readers and on hover. */
+export function WatchButton({ symbol, className = "", iconOnly = false }: { symbol: string; className?: string; iconOnly?: boolean }) {
   const { t } = useI18n();
   const { has, add, remove, list } = useWatchlist();
   const on = has(symbol);
@@ -361,10 +362,11 @@ export function WatchButton({ symbol, className = "", inHeader = false }: { symb
       type="button"
       onClick={click}
       aria-pressed={on}
-      className={buttonClass("secondary", inHeader, cn(on && "bg-muted", className))}
+      title={iconOnly ? (on ? t.stock.removeWatch : t.stock.addWatch) : undefined}
+      className={iconOnly ? cn("grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-muted sm:h-9 sm:w-9", className) : buttonClass("secondary", false, cn(on && "bg-muted", className))}
     >
       <StarIcon filled={on} size={18} className={on ? "text-fg" : "text-muted-foreground"} />
-      <span className={inHeader ? "max-sm:sr-only" : ""}>{on ? t.stock.removeWatch : t.stock.addWatch}</span>
+      <span className={iconOnly ? "sr-only" : ""}>{on ? t.stock.removeWatch : t.stock.addWatch}</span>
     </button>
   );
 }

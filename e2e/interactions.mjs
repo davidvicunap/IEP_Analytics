@@ -43,6 +43,11 @@ await measure("chart indicator (RSI)", () => p.getByRole("checkbox", { name: "RS
 await measure("chart indicator (MMS 50)", () => p.getByRole("checkbox", { name: "MMS 50" }).tap());
 await p.keyboard.press("Escape");
 await measure("theme toggle", () => btn(/Tema|Theme/).tap());
-await measure("tab switch (Finanzas/Resumen)", (i) => p.getByRole("tab", { name: i % 2 ? /^Resumen$|^Overview$/ : /^Finanzas$|^Financials$/ }).tap());
-await measure("view switch (Resultados/Balance)", (i) => btn(i % 2 ? /^Balance$/ : /^Resultados$|^Income$/).tap());
+const views = p.getByRole("navigation", { name: /Vistas de|Views of/ });
+await measure("view switch (Cifras/Gráfico)", (i) => views.getByRole("link", { name: i % 2 ? /^Gráfico$|^Chart$/ : /^Cifras$|^Numbers$/ }).tap());
+await views.getByRole("link", { name: /^Cifras$|^Numbers$/ }).tap();
+await measure("statement menu", async (i) => {
+  await p.getByTestId("view-picker").tap();
+  await p.getByRole("menuitemradio").nth(i % 2 ? 0 : 1).tap();
+});
 await b.close();

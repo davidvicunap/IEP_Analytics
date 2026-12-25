@@ -7,7 +7,7 @@ import { unstable_cache } from "next/cache";
 import { getDb, type Db } from "@/db/client";
 import { isDemo, recentPrices } from "./data";
 import { marketCapFrom, parseCoverShares, type CoverShares, type MarketCap } from "./marketCap";
-import { companyYearInputs, ensureSic, latestMetricsYear, suggestedPeers } from "./peers";
+import { companyNewestYear, ensureSic, fiscalYear, latestMetricsYear, suggestedPeers, type CompanyYear } from "./peers";
 import { secJson } from "./sec";
 import { businessType, type BusinessType, type RatioInputs } from "./ratios";
 import { getSecurity } from "./securities";
@@ -23,7 +23,9 @@ export interface CompsCompanyData {
   marketCap: number | null; // SEC shares × price; null when either is missing
   /** What the market value rests on: the share count (and its source) and the price (and its time). */
   marketCapBasis: MarketCap | null;
-  inputs: RatioInputs | null; // fiscal-year SEC figures (same year for everyone)
+  inputs: RatioInputs | null; // SEC figures of its newest fiscal year
+  /** That year's last day. */
+  yearEnd: string | null;
 }
 
 /** Peer prices up to a day old are enough for comps (and spare the provider's daily quota). */
@@ -87,10 +89,11 @@ export async function buildComps(db: Db, symbol: string, requested: string[] | n
   const year = latest.year;
   const { sic, sicDescription } = await sicOf(db, security.cik);
 
-  const targetInputs = await companyYearInputs(db, security.cik, year);
+  const target = await companyNewestYear(db, security.cik, year);
+  const named = (y: CompanyYear | null) => (y ? fiscalYear(y) : year);
   let symbols: string[];
   if (requested) symbols = requested;
-  else symbols = sic ? await suggestedPeers(db, sic, year, security.cik, SUGGESTED_PEERS, targetInputs?.revenue ?? null) : [];
+  else symbols = sic ? await suggestedPeers(db, sic, year, security.cik, SUGGESTED_PEERS, target?.inputs.revenue ?? null) : [];
   symbols = [...new Set(symbols.map((s) => s.toUpperCase()))].filter((s) => s !== security.symbol).slice(0, MAX_PEERS);
 
   const unknown: string[] = [];
@@ -106,17 +109,17 @@ export async function buildComps(db: Db, symbol: string, requested: string[] | n
   const unpriced: string[] = [];
   const peers = await Promise.all(
     found.map(async (p): Promise<CompsCompanyData> => {
-      const [{ sic: peerSic }, inputs, cover] = await Promise.all([sicOf(db, p.cik), companyYearInputs(db, p.cik, year), coverOf(p.cik)]);
+      const [{ sic: peerSic }, y, cover] = await Promise.all([sicOf(db, p.cik), companyNewestYear(db, p.cik, year), coverOf(p.cik)]);
       const price = prices.get(p.symbol);
       if (!price || "error" in price) {
         unpriced.push(p.symbol);
         if (price) pricesIssue ??= price.error;
       }
-      const basis = price && !("error" in price) ? marketCapFrom(price.price, price.at, cover, inputs, year, now) : null;
-      return { symbol: p.symbol, name: p.name, sic: peerSic, marketCap: basis?.value ?? null, marketCapBasis: basis, inputs };
+      const basis = price && !("error" in price) ? marketCapFrom(price.price, price.at, cover, y?.inputs ?? null, named(y), now) : null;
+      return { symbol: p.symbol, name: p.name, sic: peerSic, marketCap: basis?.value ?? null, marketCapBasis: basis, inputs: y?.inputs ?? null, yearEnd: y?.end ?? null };
     }),
   );
-  const targetBasis = marketCapFrom(own.price, own.at, await coverOf(security.cik), targetInputs, year, now);
+  const targetBasis = marketCapFrom(own.price, own.at, await coverOf(security.cik), target?.inputs ?? null, named(target), now);
 
   return {
     ok: true,
@@ -132,7 +135,8 @@ export async function buildComps(db: Db, symbol: string, requested: string[] | n
         price: own.price,
         marketCap: targetBasis?.value ?? null,
         marketCapBasis: targetBasis,
-        inputs: targetInputs,
+        inputs: target?.inputs ?? null,
+        yearEnd: target?.end ?? null,
       },
       peers,
       suggested: !requested,

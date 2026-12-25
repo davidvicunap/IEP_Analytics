@@ -14,7 +14,8 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "../src/db/schema";
 import type { Db } from "../src/db/client";
 import { parseFilings } from "../src/lib/filings";
-import { backfillSic, missingPastYear, QUARTERS_KEPT, refreshCompanyMetrics, refreshCompanyQuarters } from "../src/lib/peers";
+import { readNetIncomes } from "../src/lib/netIncome";
+import { backfillSic, missingPastYear, newerYearDue, QUARTERS_KEPT, refreshCompanyMetrics, refreshCompanyQuarters } from "../src/lib/peers";
 import { fetchCompanyTickers, secUserAgent, submissionsUrl } from "../src/lib/sec";
 import { LINES, companyFactsUrl, parseCompanyFacts } from "../src/lib/secFinancials";
 import { refreshSecurities } from "../src/lib/securities";
@@ -30,9 +31,9 @@ const log = (event: string, extra: Record<string, unknown> = {}) => console.log(
 let next = 0;
 let requests = 0;
 async function live(url: string): Promise<unknown> {
-  const wait = next - Date.now();
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  next = Date.now() + MIN_INTERVAL_MS;
+  const at = Math.max(Date.now(), next);
+  next = at + MIN_INTERVAL_MS; // reserved before waiting: frames are read several at a time
+  await new Promise((r) => setTimeout(r, at - Date.now()));
   requests++;
   const res = await fetch(url, { headers: { "User-Agent": secUserAgent(), Accept: "application/json" }, signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${url}`), { status: res.status });
@@ -105,11 +106,15 @@ async function main() {
   log("metrics", metrics);
   // The year before, for the screener's Piotroski F (the cron stores it the day after).
   log("metrics_prior", await refreshCompanyMetrics(db, new Date(), live, metrics.year - 1));
+  // The year after, for the companies that have already reported it (a fiscal year ending from June).
+  if (await newerYearDue(db, metrics.year, new Date())) log("metrics_newer", await refreshCompanyMetrics(db, new Date(), live, metrics.year + 1));
   // The condition score's past years (its history and track record) and the quarters its
   // direction reads: the cron fills these over its next runs.
   for (let y = await missingPastYear(db, metrics.year); y !== null; y = await missingPastYear(db, metrics.year)) {
     log("metrics_past", await refreshCompanyMetrics(db, new Date(), live, y));
   }
+  // Net income from the annual reports where the frames gave a proxy statement's.
+  log("net_income", await readNetIncomes(db, 5 * 60_000, null, live));
   log("quarters", await refreshCompanyQuarters(db, new Date(), live, QUARTERS_KEPT));
 
   // Only what this script writes: the 13F holders (record-13f-sample.ts) stay.
@@ -125,7 +130,7 @@ async function main() {
 
   const rows = await db.select().from(securities).orderBy(sql`${securities.rank} asc nulls last`, securities.symbol);
   const stored = await db
-    .select({ cik: schema.companyMetrics.cik, year: schema.companyMetrics.year, inputs: schema.companyMetrics.inputs, sources: schema.companyMetrics.sources })
+    .select({ cik: schema.companyMetrics.cik, year: schema.companyMetrics.year, periodEnd: schema.companyMetrics.periodEnd, inputs: schema.companyMetrics.inputs, sources: schema.companyMetrics.sources })
     .from(schema.companyMetrics);
   const quarters = await db
     .select({ cik: schema.companyQuarters.cik, quarter: schema.companyQuarters.quarter, inputs: schema.companyQuarters.inputs, sources: schema.companyQuarters.sources })

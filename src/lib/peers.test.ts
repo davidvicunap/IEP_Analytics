@@ -5,7 +5,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db/client";
-import { backfillSic, ensureSic, latestMetricsYear, metricsComplete, peerInputs, rankPeers, refreshCompanyMetrics, type ListedPeer } from "./peers";
+import { backfillSic, companyNewestYear, ensureSic, fiscalYear, latestMetricsYear, metricsComplete, newerYearDue, newestYears, peerInputs, rankPeers, refreshCompanyMetrics, type ListedPeer } from "./peers";
 import { assembleRatios, sectorComparison } from "./ratiosData";
 import type { StatementSet } from "./secFinancials";
 
@@ -65,12 +65,13 @@ describe("SIC codes", () => {
 });
 
 describe("yearly peer inputs", () => {
-  const frame = (points: [number, number][]) => ({ data: points.map(([cik, val]) => ({ cik, val })) });
+  const flow = (year: number, points: [number, number][]) => ({ data: points.map(([cik, val]) => ({ cik, val, accn: `a${cik}`, start: `${year}-01-01`, end: `${year}-12-31` })) });
+  const at = (end: string, points: [number, number][]) => ({ data: points.map(([cik, val]) => ({ cik, val, accn: `a${cik}`, end })) });
   const fetchJson = async (url: string) => {
-    if (url.endsWith("NetIncomeLoss/USD/CY2025.json")) return frame([[1, 90], [2, 20], [3, 5], [99, 1]]);
-    if (url.endsWith("NetIncomeLoss/USD/CY2024.json")) return frame([[1, 80], [2, 18], [3, 4], [99, 1]]);
-    if (url.endsWith("Revenues/USD/CY2025.json")) return frame([[1, 400], [2, 100], [3, 50], [99, 10]]);
-    if (url.endsWith("StockholdersEquity/USD/CY2025Q4I.json")) return frame([[1, 300], [3, 25]]);
+    if (url.endsWith("NetIncomeLoss/USD/CY2025.json")) return flow(2025, [[1, 90], [2, 20], [3, 5], [99, 1]]);
+    if (url.endsWith("NetIncomeLoss/USD/CY2024.json")) return flow(2024, [[1, 80], [2, 18], [3, 4], [99, 1]]);
+    if (url.endsWith("Revenues/USD/CY2025.json")) return flow(2025, [[1, 400], [2, 100], [3, 50], [99, 10]]);
+    if (url.endsWith("StockholdersEquity/USD/CY2025Q4I.json")) return at("2025-12-31", [[1, 300], [3, 25]]);
     throw notFound();
   };
 
@@ -82,22 +83,62 @@ describe("yearly peer inputs", () => {
   it("stores the year before on request, with the figures the screener's scores read", async () => {
     expect(await metricsComplete(db, 2025)).toBe(false); // no current assets in these frames
     const prior = async (url: string) => {
-      if (url.endsWith("NetIncomeLoss/USD/CY2024.json")) return frame([[1, 80], [2, 18], [3, 4], [99, 1]]);
-      if (url.endsWith("AssetsCurrent/USD/CY2024Q4I.json")) return frame([[1, 40], [3, 10]]);
-      if (url.endsWith("Assets/USD/CY2023Q4I.json")) return frame([[1, 280]]);
-      if (url.endsWith("ShareBasedCompensation/USD/CY2024.json")) return frame([[1, 6]]);
+      if (url.endsWith("NetIncomeLoss/USD/CY2024.json")) return flow(2024, [[1, 80], [2, 18], [3, 4], [99, 1]]);
+      if (url.endsWith("AssetsCurrent/USD/CY2024Q4I.json")) return at("2024-12-31", [[1, 40], [3, 10]]);
+      if (url.endsWith("Assets/USD/CY2023Q4I.json")) return at("2023-12-31", [[1, 280]]);
+      if (url.endsWith("ShareBasedCompensation/USD/CY2024.json")) return flow(2024, [[1, 6]]);
       throw notFound();
     };
     expect(await refreshCompanyMetrics(db, new Date("2026-11-07"), prior, 2024)).toEqual({ year: 2024, companies: 3 });
     expect(await metricsComplete(db, 2024)).toBe(true);
     const [big] = await db.select().from(schema.companyMetrics).where(eq(schema.companyMetrics.cik, 1)).orderBy(schema.companyMetrics.year).limit(1);
-    expect(big).toMatchObject({ year: 2024, inputs: { netIncome: 80, currentAssets: 40, assetsPrev: 280 } });
+    expect(big).toMatchObject({ year: 2024, periodEnd: "2024-12-31", inputs: { netIncome: 80, currentAssets: 40, assetsPrev: 280 } });
     expect((await latestMetricsYear(db))?.year).toBe(2025); // the reference year stays the latest
+  });
+
+  it("replaces figures stored before balances were matched to the year end, and drops those with no fiscal year", async () => {
+    await db.insert(schema.companyMetrics).values({ cik: 5, year: 2025, inputs: { equity: 1 }, sources: null });
+    await db.update(schema.companyMetrics).set({ periodEnd: null }).where(eq(schema.companyMetrics.cik, 1));
+    await refreshCompanyMetrics(db, new Date("2026-11-07"), fetchJson);
+    const rows = await db.select().from(schema.companyMetrics).where(eq(schema.companyMetrics.year, 2025)).orderBy(schema.companyMetrics.cik);
+    expect(rows.map((r) => [r.cik, r.periodEnd])).toEqual([[1, "2025-12-31"], [2, "2025-12-31"], [3, "2025-12-31"]]);
   });
 
   it("returns peers in the same 2-digit SIC group, excluding the company", async () => {
     const peers = await peerInputs(db, 3571, 2025, 1);
     expect(peers).toEqual([{ cik: 3, sic: 3572, inputs: { revenue: 50, netIncome: 5, equity: 25 } }]);
+  });
+
+  describe("once a company has reported the year after the reference year", () => {
+    const FY26 = { start: "2025-07-01", end: "2026-06-30" };
+    const newer = async (url: string) => {
+      const p = (period: object, val: number, cik = 3) => ({ data: [{ cik, val, accn: "new", ...period }] });
+      if (url.endsWith("NetIncomeLoss/USD/CY2026.json")) return { data: [...p(FY26, 7).data, ...p(FY26, 95, 1).data] };
+      if (url.endsWith("Revenues/USD/CY2026.json")) return p(FY26, 60);
+      if (url.endsWith("StockholdersEquity/USD/CY2026Q2I.json")) return p({ end: "2026-06-30" }, 30);
+      throw notFound();
+    };
+
+    it("reads that year for it and the reference year for the others", async () => {
+      await refreshCompanyMetrics(db, new Date("2026-11-07"), newer, 2026);
+      expect((await latestMetricsYear(db))?.year).toBe(2025); // two companies out of three: not the reference year yet
+      const years = await newestYears(db, 2025);
+      expect(years.get(3)).toMatchObject({ year: 2026, end: "2026-06-30", inputs: { netIncome: 7, revenue: 60, equity: 30 }, prior: { netIncome: 5, equity: 25 } });
+      expect(fiscalYear(years.get(3)!)).toBe(2026);
+      // Company 1 has a profit but no balance sheet for it: its report isn't fully in.
+      expect(years.get(1)).toMatchObject({ year: 2025, end: "2025-12-31", prior: { netIncome: 80 } });
+      expect((await peerInputs(db, 3571, 2025, 1))[0].inputs.netIncome).toBe(7);
+      expect((await companyNewestYear(db, 2, 2025))?.year).toBe(2025);
+      expect(await companyNewestYear(db, 77, 2025)).toBeNull();
+    });
+
+    it("reads it again each day, from the August its first reports arrive", async () => {
+      const day = 86_400_000;
+      expect(await newerYearDue(db, 2025, new Date())).toBe(false); // just read
+      expect(await newerYearDue(db, 2025, new Date(Date.now() + day))).toBe(true);
+      expect(await newerYearDue(db, 2026, new Date("2027-07-30"))).toBe(false);
+      expect(await newerYearDue(db, 2026, new Date("2027-08-02"))).toBe(true);
+    });
   });
 });
 

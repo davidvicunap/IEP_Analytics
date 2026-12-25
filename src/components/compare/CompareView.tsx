@@ -1,110 +1,98 @@
 "use client";
 
-// /compare?a=&b=: two companies' condition scores side by side (lib/condition.ts, one request
-// each to /api/sec/condition/[symbol], public SEC data). Each score stays within the company's own
-// SEC industry; the page says so rather than pretend two industries share a scale.
+// Numbers › Side by side: this company's condition score beside another's (lib/condition.ts, one
+// request each to /api/sec/condition/[symbol], public SEC data). Each score stays within the
+// company's own SEC industry; the page says so rather than pretend two industries share a scale.
 //
-// Primary action: compare two companies' condition. Hierarchy: the two scores; the six parts in
-// two columns; each part's measures with their industry medians. Left out: charts, a "winner",
-// any blended total.
+// Primary action: put another company beside this one. Hierarchy: the two scores; the six parts
+// in two columns; each part's measures with their industry medians. Left out: charts, a
+// "winner", any blended total.
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useId, useState } from "react";
 import { PARTS, type ConditionMeasure, type Part } from "@/lib/condition";
 import type { ConditionPayload, PartPayload } from "@/lib/conditionData";
 import { fmtMeasure } from "@/lib/conditionFormat";
-import { fmtAsOf } from "@/lib/format";
+import { fmtAsOf, fmtDate } from "@/lib/format";
 import { fill, useI18n } from "@/lib/i18n";
 import type { Resource } from "@/lib/resource";
 import { useResource } from "@/lib/useResource";
+import { useDesk } from "../desk/DeskContext";
 import { DataTable, RowHeader, Td, Th, Tr } from "../ui/table";
 import { buttonClass, IssueNote, Skeleton } from "../ui";
 
 const TICKER = /^[A-Z][A-Z.\-]{0,9}$/;
-const clean = (raw: string | null) => (raw ?? "").trim().toUpperCase();
+/** How many of your companies are offered as one-click choices. */
+const OFFERED = 8;
 
-export default function CompareView() {
+export default function CompareView({ symbol, other, onOther }: { symbol: string; other: string | null; onOther: (symbol: string) => void }) {
   const { t } = useI18n();
   const P = t.compare;
-  const params = useSearchParams();
-  const router = useRouter();
-  const path = usePathname();
-  const a = clean(params.get("a"));
-  const b = clean(params.get("b"));
-  const ready = TICKER.test(a) && TICKER.test(b) && a !== b;
-
+  const ready = other !== null && other !== symbol;
   return (
-    <div className="space-y-8">
-      <header>
-        <h1 className="page-title">{P.title}</h1>
-        <p className="mt-2 max-w-[68ch] text-ui leading-relaxed text-muted-foreground">{P.intro}</p>
-        <TickerForm key={`${a}|${b}`} a={a} b={b} onSubmit={(x, y) => router.replace(`${path}?a=${encodeURIComponent(x)}&b=${encodeURIComponent(y)}`, { scroll: false })} />
-      </header>
-      {ready ? <Comparison a={a} b={b} /> : <p className="text-ui text-muted-foreground">{P.empty}</p>}
+    <div className="space-y-6">
+      <div>
+        <p className="max-w-[68ch] text-ui leading-relaxed text-muted-foreground">{P.intro}</p>
+        <Picker key={`${symbol}|${other ?? ""}`} symbol={symbol} other={other} onOther={onOther} />
+      </div>
+      {ready ? <Comparison a={symbol} b={other} /> : <p className="text-ui text-muted-foreground">{fill(P.empty, { s: symbol })}</p>}
     </div>
   );
 }
 
-function TickerForm({ a, b, onSubmit }: { a: string; b: string; onSubmit: (a: string, b: string) => void }) {
+/** Your companies as one-click choices, and a field for any other ticker. */
+function Picker({ symbol, other, onOther }: { symbol: string; other: string | null; onOther: (symbol: string) => void }) {
   const { t } = useI18n();
   const P = t.compare;
-  const [x, setX] = useState(a);
-  const [y, setY] = useState(b);
+  const { order } = useDesk();
+  const offered = order.filter((s) => s !== symbol).slice(0, OFFERED);
+  const [text, setText] = useState(other && other !== symbol ? other : "");
   const [error, setError] = useState<string | null>(null);
-  const errId = useId();
+  const id = useId();
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cx = clean(x);
-    const cy = clean(y);
-    if (!TICKER.test(cx) || !TICKER.test(cy)) return setError(P.invalid);
-    if (cx === cy) return setError(P.same);
+    const s = text.trim().toUpperCase();
+    if (!TICKER.test(s)) return setError(P.invalid);
+    if (s === symbol) return setError(P.same);
     setError(null);
-    onSubmit(cx, cy);
+    onOther(s);
   };
   return (
-    <form onSubmit={submit} className="mt-5 flex flex-wrap items-end gap-x-4 gap-y-3" noValidate>
-      <Field label={P.a} value={x} onChange={setX} placeholder={P.placeholder} invalid={!!error} describedBy={error ? errId : undefined} />
-      <Field label={P.b} value={y} onChange={setY} placeholder={P.placeholder} invalid={!!error} describedBy={error ? errId : undefined} />
-      <button type="submit" className={buttonClass("primary")}>
-        {P.go}
-      </button>
-      <button
-        type="button"
-        className={buttonClass("ghost")}
-        onClick={() => {
-          setX(y);
-          setY(x);
-        }}
-      >
-        {P.swap}
-      </button>
-      <p id={errId} role={error ? "alert" : undefined} className={error ? "basis-full text-xs text-down" : "sr-only"}>
+    <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-3" noValidate>
+      <div>
+        <label htmlFor={id} className="control-label mb-1.5 block">
+          {P.with}
+        </label>
+        <span className="flex gap-2">
+          <input
+            id={id}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={P.placeholder}
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-err` : undefined}
+            className="h-11 w-36 rounded-lg border border-input bg-card px-3 text-sm uppercase placeholder:normal-case placeholder:text-muted-foreground aria-invalid:border-down sm:h-9"
+          />
+          <button type="submit" className={buttonClass(other ? "secondary" : "primary", true)}>
+            {P.go}
+          </button>
+        </span>
+      </div>
+      {offered.length > 0 && (
+        <div role="group" aria-label={P.yours} className="flex flex-wrap gap-1.5">
+          {offered.map((s) => (
+            <button key={s} type="button" aria-pressed={s === other} onClick={() => onOther(s)} className="h-11 rounded-md border border-border px-2.5 text-ui font-medium hover:bg-muted aria-pressed:border-foreground aria-pressed:bg-muted sm:h-9">
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+      <p id={`${id}-err`} role={error ? "alert" : undefined} className={error ? "basis-full text-xs text-down" : "sr-only"}>
         {error ?? ""}
       </p>
     </form>
-  );
-}
-
-function Field({ label, value, onChange, placeholder, invalid, describedBy }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; invalid: boolean; describedBy?: string }) {
-  const id = useId();
-  return (
-    <div className="w-36">
-      <label htmlFor={id} className="control-label mb-1.5 block">
-        {label}
-      </label>
-      <input
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        autoCapitalize="characters"
-        autoComplete="off"
-        spellCheck={false}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        className="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm uppercase placeholder:normal-case placeholder:text-muted-foreground aria-invalid:border-down sm:h-9"
-      />
-    </div>
   );
 }
 
@@ -146,7 +134,7 @@ function Comparison({ a, b }: { a: string; b: string }) {
           </div>
         ) : null,
       )}
-      <DataTable label={fill(P.caption, { a, b })} bleed="page" minWidth="520px">
+      <DataTable label={fill(P.caption, { a, b })} bleed="page">
         <thead>
           <tr>
             <Th pin>
@@ -163,7 +151,7 @@ function Comparison({ a, b }: { a: string; b: string }) {
         </thead>
         <tbody>
           <Tr>
-            <RowHeader pin>{P.score}</RowHeader>
+            <RowHeader pin className="whitespace-normal">{P.score}</RowHeader>
             {data.map((d, i) => (
               <Td key={i} num>
                 {d?.score != null ? (
@@ -178,7 +166,7 @@ function Comparison({ a, b }: { a: string; b: string }) {
             ))}
           </Tr>
           <Tr>
-            <RowHeader pin>{P.industry}</RowHeader>
+            <RowHeader pin className="whitespace-normal">{P.industry}</RowHeader>
             {data.map((d, i) => (
               <Td key={i} num className="whitespace-normal text-xs text-muted-foreground">
                 {d?.group ? `${d.group.name ?? "SIC"} (${d.group.sic})` : "—"}
@@ -186,7 +174,7 @@ function Comparison({ a, b }: { a: string; b: string }) {
             ))}
           </Tr>
           <Tr>
-            <RowHeader pin>{P.rank}</RowHeader>
+            <RowHeader pin className="whitespace-normal">{P.rank}</RowHeader>
             {data.map((d, i) => (
               <Td key={i} num>
                 {d?.rank != null ? fill(C.rank, { r: d.rank, n: d.scored }) : "—"}
@@ -196,7 +184,7 @@ function Comparison({ a, b }: { a: string; b: string }) {
           {PARTS.map((k) => (
             <Fragment key={k}>
               <Tr rule="strong">
-                <RowHeader pin className="font-medium">
+                <RowHeader pin className="whitespace-normal font-medium">
                   {C.parts[k]}
                 </RowHeader>
                 {data.map((d, i) => {
@@ -236,7 +224,7 @@ function Comparison({ a, b }: { a: string; b: string }) {
       </DataTable>
       <p className="text-xs text-muted-foreground">
         {both
-          .map((x) => (x.r.state.status === "ok" ? `${x.s}: ${fill(C.source, { y: x.r.state.data.year, q: "", d: fmtAsOf(x.r.state.fetchedAt, lang) })}` : null))
+          .map((x) => (x.r.state.status === "ok" ? `${x.s}: ${fill(C.source, { y: x.r.state.data.end ? fmtDate(x.r.state.data.end, lang) : x.r.state.data.year, q: "", d: fmtAsOf(x.r.state.fetchedAt, lang) })}` : null))
           .filter(Boolean)
           .join(" ")}{" "}
         <Link href="/methodology#condition" className="link">

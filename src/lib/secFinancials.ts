@@ -273,9 +273,19 @@ function annualCell(gaap: ConceptMap, line: LineDef, p: Period): Cell {
     const f =
       line.kind === "instant"
         ? latest(facts, (x) => !x.start && near(x.end, p.end, 3) && (isAnnualForm(x.form) || isQuarterForm(x.form)))
-        : latest(facts, (x) => isAnnualForm(x.form) && isYear(x) && near(x.end, p.end, 3));
+        : reportedYear(facts, p.end);
     return cellFrom(f, concept);
   });
+}
+
+/** The latest annual report's figure for the fiscal year ending at `end` (proxies and other forms don't count). */
+const reportedYear = (facts: Fact[], end: string) => latest(facts, (x) => isAnnualForm(x.form) && isYear(x) && near(x.end, end, 3));
+
+/** The same figure from the SEC's answer about one concept of one company ("companyconcept"). */
+export function conceptYear(json: unknown, end: string): { val: number; accn: string; start?: string; end: string } | null {
+  if (!json || typeof json !== "object") return null;
+  const f = reportedYear(factsOf({ x: json as ConceptMap[string] }, "x", "USD"), end);
+  return f ? { val: f.val, accn: f.accn, start: f.start, end: f.end } : null;
 }
 
 // ---- Quarterly ------------------------------------------------------------

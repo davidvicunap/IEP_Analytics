@@ -89,7 +89,7 @@ export interface QuarterFigures {
   revenueAmbiguous?: number;
 }
 
-/** One company's figures: its reference year, the year before, and its quarters by calendar code. */
+/** One company's figures: its newest fiscal year, the year before, and its quarters by calendar code. */
 export interface ConditionInput {
   cik: number;
   sic: number | null;
@@ -402,8 +402,16 @@ export interface Snapshot {
   score: number | null;
   parts: Record<string, { score: number | null; measures: Record<string, number | null> }>;
   filing: { accn: string; end: string } | null;
-  basis: { year: number; quarter: string | null };
+  basis: { year: number; quarter: string | null; method?: number };
 }
+
+/**
+ * The version of the way the score is measured, kept with every snapshot. Two snapshots measured
+ * differently can't say what a filing changed, so a new version starts the history again.
+ * 2 (Dec 2026): each company's newest fiscal year, with balances from its own year end; before, one
+ * calendar year for everyone, with balances at December 31.
+ */
+export const METHOD = 2;
 
 /** What a stored snapshot keeps of a result: each part's decile and its measures' deciles. */
 export function snapshotParts(r: ConditionResult): Snapshot["parts"] {
@@ -422,7 +430,7 @@ export function changed(prev: Omit<Snapshot, "at"> | null, next: Omit<Snapshot, 
   if (!prev) return true;
   if (prev.score !== next.score) return true;
   if ((prev.filing?.accn ?? null) !== (next.filing?.accn ?? null)) return true;
-  if (prev.basis.year !== next.basis.year || prev.basis.quarter !== next.basis.quarter) return true;
+  if (prev.basis.year !== next.basis.year || prev.basis.quarter !== next.basis.quarter || prev.basis.method !== next.basis.method) return true;
   return !sameParts(prev.parts, next.parts);
 }
 

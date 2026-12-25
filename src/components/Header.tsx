@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { fmtDate } from "@/lib/format";
 import { fill, useI18n } from "@/lib/i18n";
-import { isTypingTarget } from "@/lib/shortcuts";
+import { isTypingTarget, PALETTE_EVENT } from "@/lib/shortcuts";
 import CommandPalette from "./CommandPalette";
 import { ExploreMenu } from "./ExploreMenu";
 import Shortcuts from "./Shortcuts";
@@ -23,7 +24,7 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
   const path = usePathname();
   const onHome = path === "/";
   const [open, setOpen] = useState(false); // narrow-screen search panel
-  const [palette, setPalette] = useState(false);
+  const [palette, setPalette] = useState<string | null>(null); // what it opens with, or null when closed
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), []);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -54,7 +55,7 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
       if (isK && e.isComposing) return;
       e.preventDefault();
       if (isK) {
-        setPalette((v) => !v);
+        setPalette((v) => (v === null ? "" : null));
         return;
       }
       const visible = [...document.querySelectorAll<HTMLInputElement>("[data-search-input]")].find((el) => el.offsetParent !== null);
@@ -64,11 +65,13 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
       } else setOpen(true);
     };
     window.addEventListener("keydown", onKey);
-    const fromMenu = () => setPalette(true);
-    window.addEventListener("iep-palette", fromMenu);
+    // From a menu, or from a letter typed on the page. Open before the next key arrives, so a
+    // ticker typed quickly reaches the field whole.
+    const fromPage = (e: Event) => flushSync(() => setPalette((v) => v ?? (e as CustomEvent<string | null>).detail ?? ""));
+    window.addEventListener(PALETTE_EVENT, fromPage);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("iep-palette", fromMenu);
+      window.removeEventListener(PALETTE_EVENT, fromPage);
     };
   }, []);
 
@@ -79,7 +82,7 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
 
   return (
     <header ref={headerRef} className="sticky top-0 z-30 bg-bg border-b border-line pt-[env(safe-area-inset-top)]">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center gap-2 sm:gap-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]">
+      <div className="mx-auto h-14 max-w-7xl px-3 group-has-[[data-desk]]/body:max-w-none sm:px-6 flex items-center gap-2 sm:gap-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]">
         <Link href="/" className="flex items-center gap-2 shrink-0 min-h-11 text-body font-semibold tracking-[-0.01em]" aria-label="Investment Edge Platform (IEP)">
           <LogoMark size={26} />
           {/* The short name always; the full one where there's room. */}
@@ -88,38 +91,35 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
           </span>
         </Link>
         <div className="flex-1 min-w-0">
-          {!onHome && (
-            <div className="hidden md:block max-w-xl">
-              <TickerSearch />
-            </div>
-          )}
+          {/* A page with its own main search (the first visit's home) hides this one. */}
+          <div className="hidden max-w-xl md:block md:group-has-[[data-main-search]]/body:hidden">
+            <TickerSearch />
+          </div>
         </div>
         <nav aria-label={t.ux.mainNav} className="hidden md:flex items-center gap-1 text-sm">
-          <NavLink href="/" active={onHome || path.startsWith("/research")} keys="g h">
+          <NavLink href="/" active={onHome || path.startsWith("/research")}>
             {t.nav.home}
           </NavLink>
-          <NavLink href="/screener" active={path.startsWith("/screener")} keys="g s">
+          <NavLink href="/screener" active={path.startsWith("/screener")}>
             {t.nav.screener}
           </NavLink>
           <ExploreMenu />
         </nav>
-        {!onHome && (
-          <button
-            ref={triggerRef}
-            type="button"
-            className={`${iconBtn} md:hidden`}
-            aria-label={t.nav.search}
-            aria-expanded={open}
-            aria-controls="mobile-search"
-            onClick={() => (open ? close() : setOpen(true))}
-          >
-            {open ? <CloseIcon /> : <SearchIcon />}
-          </button>
-        )}
+        <button
+          ref={triggerRef}
+          type="button"
+          className={`${iconBtn} md:hidden group-has-[[data-main-search]]/body:hidden`}
+          aria-label={t.nav.search}
+          aria-expanded={open}
+          aria-controls="mobile-search"
+          onClick={() => (open ? close() : setOpen(true))}
+        >
+          {open ? <CloseIcon /> : <SearchIcon />}
+        </button>
         <div className="flex items-center gap-0.5">
           <button
             type="button"
-            onClick={() => setPalette(true)}
+            onClick={() => setPalette("")}
             className="mr-1 hidden h-9 items-center gap-2 rounded-lg border border-border px-2.5 text-ui text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:inline-flex"
             aria-keyshortcuts="Control+K Meta+K"
           >
@@ -133,12 +133,12 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
           <ThemeToggle />
         </div>
       </div>
-      {open && !onHome && (
+      {open && (
         <div id="mobile-search" className="md:hidden border-t border-line px-3 py-2 bg-bg">
           <TickerSearch autoFocus onDone={() => setOpen(false)} onEscape={close} />
         </div>
       )}
-      <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      <CommandPalette open={palette !== null} initial={palette ?? ""} onClose={() => setPalette(null)} />
       <Shortcuts mac={mac} />
       {demo && (
         <p role="note" className="flex items-center justify-center gap-2 border-t border-line bg-warn-bg px-4 py-1.5 text-xs text-fg">
@@ -151,12 +151,11 @@ export default function Header({ demo, sampleAt = null }: { demo: boolean; sampl
   );
 }
 
-function NavLink({ href, active, keys, children }: { href: string; active: boolean; keys: string; children: React.ReactNode }) {
+function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      aria-keyshortcuts={keys}
       className={`inline-flex items-center h-9 px-3 rounded-md text-sm transition-colors ${
         active ? "bg-panel-2 text-fg font-medium" : "text-muted-foreground hover:text-fg"
       }`}

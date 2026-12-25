@@ -3,7 +3,7 @@
 // The admin funnel (/stats): people, activity and each step of the path the product is built on.
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtNum } from "@/lib/format";
-import { FUNNEL_STEPS, PATH_STEPS, type Funnel } from "@/lib/funnel";
+import { DESK_TASKS, FUNNEL_STEPS, PATH_STEPS, type Funnel } from "@/lib/funnel";
 import { EXPECTED_FAILURES, type ErrorCount, type FailureCount } from "@/lib/errorReports";
 import type { ProviderUsage } from "@/lib/quota";
 import { EmptyState, Panel, StatusMessage } from "./ui";
@@ -84,6 +84,13 @@ export default function StatsView({ data, fmp, errors }: { data: Funnel | null; 
                 );
               })}
             </ol>
+          </Panel>
+          <Panel title={S.desk} id="desk" description={S.deskNote}>
+            <StatList className="gap-4 sm:grid-cols-3" data-testid="stats-desk">
+              {DESK_TASKS.map((k) => (
+                <Stat key={k} label={S.deskTasks[k]} value={data.desk[k].times} meta={fill(data.desk[k].people === 1 ? S.byPerson : S.byPeople, { n: data.desk[k].people })} />
+              ))}
+            </StatList>
           </Panel>
           <Panel title={S.week2} id="week2">
             <p className="num text-2xl font-semibold">{fill(S.week2Value, { r: data.week2.returned, e: data.week2.eligible })}</p>

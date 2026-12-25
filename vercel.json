@@ -11,6 +11,18 @@
       "schedule": "41 7 * * *"
     },
     {
+      "path": "/api/cron/sec-metrics",
+      "schedule": "41 8 * * *"
+    },
+    {
+      "path": "/api/cron/sec-metrics",
+      "schedule": "41 9 * * *"
+    },
+    {
+      "path": "/api/cron/sec-metrics",
+      "schedule": "41 12 * * *"
+    },
+    {
       "path": "/api/cron/insiders",
       "schedule": "7 11 * * *"
     },

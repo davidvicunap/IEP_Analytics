@@ -24,13 +24,15 @@ const WATCHLIST = ["ORCL", "MSFT", "NVDA", "BRK.B", "GOOGL", "JPM"];
 const PAGES = [
   { name: "home", path: "/" },
   { name: "stock", path: "/stock/ORCL" },
-  { name: "business", path: "/stock/ORCL", tab: "business" },
-  { name: "statements", path: "/stock/MSFT?tab=business&view=income" }, // the widest table
-  { name: "valuation", path: "/stock/ORCL", tab: "valuation" },
-  { name: "filings", path: "/stock/ORCL", tab: "filings" },
+  { name: "highlights", path: "/stock/ORCL?tab=numbers&view=highlights" },
+  { name: "statements", path: "/stock/MSFT?tab=numbers" }, // the widest table
+  { name: "figure", path: "/stock/MSFT?tab=numbers&line=netIncome&back=1" }, // the filing beside it (a sheet below 1280 px)
+  { name: "compare", path: "/stock/MSFT?tab=numbers&view=compare&with=KO" },
+  { name: "valuation", path: "/stock/ORCL?tab=numbers&view=comps" },
+  { name: "filings", path: "/stock/ORCL?tab=filings" },
   { name: "screener", path: "/screener" },
-  { name: "notebook", path: "/stock/ORCL", tab: "research" },
-  { name: "plan", path: "/stock/ADBE", tab: "research" }, // an empty notebook: the guided plan
+  { name: "notebook", path: "/stock/ORCL?tab=research" },
+  { name: "plan", path: "/stock/ADBE?tab=research" }, // an empty notebook: the guided plan
   { name: "reader", path: "/stock/ORCL/report" },
   { name: "methodology", path: "/methodology" },
   { name: "stats", path: "/stats" }, // the demo's local user is the admin
@@ -50,11 +52,6 @@ const WIDTHS = quick
       { w: 640, h: 450, dpr: 2, name: "zoom200" }, // 1280×900 at 200 % zoom
     ];
 const COMBOS = quick ? [["es", "light"], ["en", "dark"]] : [["es", "light"], ["es", "dark"], ["en", "light"], ["en", "dark"]];
-
-const TAB_LABEL = {
-  es: { business: "Finanzas", valuation: "Valoración", filings: "Informes", research: "Mi análisis" },
-  en: { business: "Financials", valuation: "Valuation", filings: "Filings", research: "My research" },
-};
 
 async function open(browser, page, width, lang, theme) {
   const ctx = await browser.newContext({
@@ -85,9 +82,6 @@ async function open(browser, page, width, lang, theme) {
   tab.on("pageerror", (e) => tab.errors.push(e.message));
   tab.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && tab.errors.push(m.text()));
   await tab.goto(base + page.path, { waitUntil: "load", timeout: 60_000 });
-  if (page.tab) {
-    await tab.getByRole("tab", { name: TAB_LABEL[lang][page.tab], exact: true }).click();
-  }
   await tab.waitForTimeout(1200);
   return { ctx, tab };
 }
@@ -117,7 +111,7 @@ function overflowProbe() {
 
 function targetProbe() {
   const small = [];
-  for (const el of document.querySelectorAll("button, a[href], input:not([type=hidden]), select, summary, [role=tab]")) {
+  for (const el of document.querySelectorAll("button, a[href], input:not([type=hidden]), select, summary")) {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     const cs = getComputedStyle(el);
@@ -129,10 +123,10 @@ function targetProbe() {
     // A checkbox inside its label: the label is what's tapped, so measure that instead.
     const label = el.tagName === "INPUT" ? el.closest("label") : null;
     if (label && label.getBoundingClientRect().height >= 43.5) continue;
-    // A stretched link (its ::after covers the row it sits in, like the hub's companies): what's
-    // tapped is that row, so measure it instead of the link's own text.
+    // A stretched link or button (its ::after covers the row or cell it sits in, like the hub's
+    // companies and the statements' figures): what's tapped is that box, so measure it instead.
     const after = getComputedStyle(el, "::after");
-    if (el.tagName === "A" && after.position === "absolute" && after.content !== "none" && el.offsetParent) {
+    if ((el.tagName === "A" || el.tagName === "BUTTON") && after.position === "absolute" && after.content !== "none" && el.offsetParent) {
       const row = el.offsetParent.getBoundingClientRect();
       if (row.height >= 43.5 && row.width >= 24) continue;
     }

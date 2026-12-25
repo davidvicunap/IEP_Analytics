@@ -35,7 +35,7 @@ export default function AppChrome({ demo, sampleAt = null, children }: { demo: b
         {t.ux.skip}
       </a>
       <Header demo={demo} sampleAt={sampleAt} />
-      <main id="main" tabIndex={-1} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-24 md:pb-10 outline-none min-h-[calc(100dvh-3.5rem)]">
+      <main id="main" tabIndex={-1} className="mx-auto min-h-[calc(100dvh-3.5rem)] w-full max-w-7xl flex-1 px-4 pb-24 pt-4 outline-none has-[[data-desk]]:max-w-none has-[[data-desk]]:p-0 sm:px-6 md:pb-10">
         {children}
       </main>
       <Footer />

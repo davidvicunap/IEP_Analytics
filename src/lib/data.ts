@@ -232,22 +232,10 @@ export async function getQuotes(symbols: string[]): Promise<QuoteEntry[] & { ski
   return entries;
 }
 
-export interface StockSections {
-  source: DataSource;
-  profile: Promise<Result<Profile>>;
-}
-
-/**
- * Everything on the stock page except the quote, started in parallel and NOT awaited:
- * each section of the page waits only for its own data. The promises never reject; a
- * failure resolves to a typed Result.
- */
-export function getStockSections(symbol: string): StockSections {
+/** What a company does. Read only where it's shown (Numbers › Highlights), not with every page. */
+export async function getProfile(symbol: string): Promise<Result<Profile>> {
   trace("profile", symbol);
-  if (isDemo()) return { source: "DEMO", profile: demoResult("profile", mock.mockProfile(symbol)) };
-  // News comes from TradingView and SEC 8-K filings in the browser, and price history only
-  // where it's used (/api/history), not from every page view's share of the FMP quota.
-  return { source: "FMP", profile: fmp.fmpProfile(symbol) };
+  return isDemo() ? demoResult("profile", mock.mockProfile(symbol)) : fmp.fmpProfile(symbol);
 }
 
 const FMP_DAYS: PriceSource = { name: "fmp", history: (symbol, from) => fmp.fmpHistory(symbol, from) };
