@@ -116,18 +116,58 @@ const es: MethodologyText = {
       id: "segments",
       title: "Segmentos y regiones",
       body: [
-        "En Cifras › Gestión, debajo del dinero: los ingresos tal como los desglosa el último 10-K, leídos de su propio XBRL en sec.gov (los datos de empresa de la SEC no traen dimensiones), sin ninguna consulta a FMP. Se lee una vez por informe: el documento XBRL y sus etiquetas, tres peticiones a la SEC por cada 10-K nuevo, y el resultado se guarda. [lib/segments.ts, lib/segmentsData.ts]",
-        "Tres cortes, cuando el informe los da: segmentos (us-gaap:StatementBusinessSegmentsAxis), regiones (srt:StatementGeographicalAxis) y líneas de producto (srt:ProductOrServiceAxis). Cada línea es un miembro con una cifra anual de ingresos y sin otra dimensión; el concepto de ingresos es el que más cifras tiene en el informe, y el total es la cifra de la empresa en ese mismo concepto. Se muestran los tres años que da el informe.",
-        "Para que las líneas sumen el total sin contar nada dos veces:",
+        "En Cifras › Segmentos: los ingresos tal como la empresa los desglosa, de hasta diez años y por trimestre. Cada 10-K y 10-Q se lee una vez de su propio XBRL en sec.gov (los datos de empresa de la SEC no traen dimensiones), sin ninguna consulta a FMP, y lo que desglosa se guarda. La primera vez que se abre una empresa, los informes van llegando del más nuevo al más antiguo y la página dice cuántos faltan. [lib/segments.ts, lib/segmentHistory.ts, lib/segmentsData.ts]",
+        "Tres cortes, cuando los informes los dan: segmentos (us-gaap:StatementBusinessSegmentsAxis), regiones (srt:StatementGeographicalAxis) y líneas de producto (srt:ProductOrServiceAxis), y el beneficio operativo de cada segmento. Para que las líneas sumen el total sin contar nada dos veces, informe por informe:",
         {
           list: [
             "Una línea que es la suma de otras (un subtotal) se quita.",
-            "Las partidas de conciliación (corporativo, eliminaciones) se añaden en gris debajo de los segmentos, salvo las que solo repiten la suma de los miembros o el total.",
-            "Si aún suman más que el total, se busca el conjunto de líneas que lo iguala en todos los años (a menos de un 0,5 %); las demás son otra forma de cortar los mismos ingresos y la página dice cuáles quedaron fuera. Si ningún conjunto lo iguala, las líneas se solapan y la página lo dice: cada parte sigue siendo del total.",
-            "Lo que ninguna línea nombra aparece como «Sin desglosar en esta línea» cuando pasa del 0,5 % del total.",
+            "Las partidas de conciliación (corporativo, eliminaciones) van en gris debajo de los segmentos, salvo las que solo repiten la suma de los miembros o el total.",
+            "Si aún suman más que el total, se busca el conjunto de líneas que lo iguala (a menos de un 0,5 %); las demás son otra forma de cortar los mismos ingresos. Si ningún conjunto lo iguala, las líneas se solapan y la página lo dice.",
+            "Lo que ninguna línea nombra aparece como «Sin repartir en estas líneas» cuando pasa del 0,5 % del total. Si a una línea le falta la cifra de un año, esa parte se deja vacía en vez de contarla como sin repartir.",
           ],
         },
-        "La variación anual es compuesta entre el primer y el último año; el margen operativo, cuando el informe da el resultado operativo del segmento. Los nombres son las etiquetas del propio informe; los países, con su nombre en tu idioma.",
+        "Las empresas cambian lo que cuentan en cada línea, y cada informe vuelve a dar el año anterior con las líneas nuevas. Eso permite saber si dos informes miden lo mismo:",
+        {
+          list: [
+            "Si dos informes dan el mismo período con menos de un 1 % de diferencia, miden igual y la línea sigue.",
+            "Si difieren más, la línea se corta ahí: el gráfico no la une, la tabla lo marca con un borde discontinuo y la página da las dos cifras del mismo período, la de antes y la de ahora.",
+            "Las variaciones comparan siempre dos cifras medidas igual, nunca a través de un corte.",
+            "Una línea con otro nombre es la misma si repite las cifras de la anterior.",
+          ],
+        },
+        "El cuarto trimestre es el año menos sus primeros nueve meses, y un trimestre que solo se da acumulado es la diferencia de dos acumulados; los dos llevan un asterisco. Los nombres son los del propio informe; los países, en tu idioma.",
+      ],
+    },
+    {
+      id: "company-kpis",
+      title: "Las cifras que la empresa da en palabras",
+      body: [
+        "El crecimiento de un producto o el número de clientes suele estar solo en el texto del informe, sin etiqueta. En Cifras › Segmentos, esas cifras se leen del texto de los 10-K y 10-Q de los últimos cinco años, y del comunicado de resultados que cierra cada año. Se leen con reglas fijas, sin IA: cada cifra guarda la frase de la que sale y la abre en el informe. [lib/companyKpis.ts, lib/companyKpisData.ts]",
+        {
+          list: [
+            "Se leen las frases que nombran algo, dicen que subió, bajó o se mantuvo frente al año anterior y dan el porcentaje; y el importe, si está en la misma frase.",
+            "También las filas de tablas que cuentan cosas (personas, tiendas, suscriptores), solo si la propia fila cuadra con la variación que da.",
+            "Se dejan fuera los acumulados, las variaciones sobre el trimestre anterior, las listas que acaban en «respectively», los costos y las líneas de los estados financieros, que tienen su cifra exacta.",
+            "Un nombre con dos variaciones distintas en el mismo informe se deja fuera: no se sabe a cuál se refiere.",
+            "Un nombre es una línea cuando aparece en al menos tres informes. Si la empresa dice que lo renombró, la línea sigue con un corte que lo cuenta.",
+          ],
+        },
+        "Las variaciones son las que da la empresa, redondeadas como las escribe. No todas las empresas dan cifras así; cuando no hay ninguna que se repita, la página lo dice.",
+      ],
+    },
+    {
+      id: "metric-charts",
+      title: "Gráficos de cifras y tableros",
+      body: [
+        "Cualquier línea de Cifras se puede ver en un gráfico, hasta cinco a la vez, por año, trimestre o últimos 12 meses. Las cifras son las mismas de la tabla que tiene debajo y cada una abre el informe del que sale. [lib/metricSeries.ts, lib/lineChart.ts]",
+        {
+          list: [
+            "Un gráfico tiene una sola escala. Una línea en otra unidad (dólares junto a un porcentaje) no se dibuja; se puede leer todo como variación.",
+            "Las empresas cierran el año en meses distintos: cada punto está en su propia fecha de cierre y, al señalar un momento, cada línea dice su período más cercano.",
+            "Donde falta una cifra o la empresa cambia la medida, la línea se interrumpe. Nunca se une.",
+          ],
+        },
+        "Un tablero guarda qué se compara, no las cifras: cada vez que lo abres se leen los informes más nuevos, y un gráfico con un período que no habías visto lo dice una vez.",
       ],
     },
     {
@@ -187,16 +227,19 @@ const es: MethodologyText = {
       id: "ratios",
       title: "Ratios",
       body: [
+        "Cada ratio tiene una sola definición en toda la app: la tabla de Cifras › Ratios, los gráficos, la nota de salud del negocio, el screener, los comparables y las comprobaciones de una tesis leen la misma. Una prueba automática falla si dos pantallas dan valores distintos para la misma empresa y el mismo período. [lib/metrics.ts, lib/metricsAgree.test.ts]",
         {
           list: [
             "Márgenes: beneficio bruto, operativo, neto y flujo de caja libre, cada uno ÷ ingresos.",
             "Flujo de caja libre = flujo de caja operativo − inversiones en activo fijo (capex).",
             "ROIC = beneficio operativo × (1 − 21 %) ÷ (patrimonio + deuda a largo plazo). El 21 % es el tipo federal de EE. UU., para comparar empresas con el mismo criterio.",
-            "ROE = beneficio neto ÷ patrimonio; ROA = beneficio neto ÷ activos; deuda/patrimonio = deuda ÷ patrimonio.",
+            "ROE = beneficio neto ÷ patrimonio; ROA = beneficio neto ÷ activos; deuda/patrimonio = deuda a largo plazo ÷ patrimonio. Los saldos son los del cierre del período.",
+            "Deuda neta = deuda a largo plazo + deuda que vence en un año − efectivo − inversiones a corto plazo.",
+            "Las variaciones solo se calculan desde una cifra positiva: después de una pérdida no hay porcentaje que diga algo.",
           ],
         },
-        "Una empresa con patrimonio negativo no tiene ROE, ROIC ni deuda/patrimonio (se muestran como «—»). En bancos y aseguradoras los márgenes y la deuda no son comparables y no se muestran.",
-        "Las comparaciones con el sector usan las empresas del mismo grupo industrial de la SEC (los dos primeros dígitos del código SIC) con datos del mismo año.",
+        "Una empresa con patrimonio negativo no tiene ROE, ROIC ni deuda/patrimonio (se muestran como «—»). Los ratios que no encajan con un banco, una aseguradora o un REIT se dejan fuera y la página dice cuáles. Los que necesitan doce meses de beneficio (ROIC, ROE, ROA, deuda neta/EBITDA…) no se muestran por trimestre.",
+        "La comparación con el sector usa las mismas empresas que la nota: el nivel más estrecho del código SIC de la SEC (4, 3 o 2 dígitos) con al menos 10 empresas con cifras, cada una con su último año fiscal presentado. Solo acompaña al último año: al lado de un año anterior compararía dos años distintos.",
       ],
     },
     {
@@ -551,18 +594,58 @@ const en: MethodologyText = {
       id: "segments",
       title: "Segments and regions",
       body: [
-        "In Numbers › Management, below the cash: revenue the way the latest 10-K breaks it down, read from that filing's own XBRL at sec.gov (the SEC's company facts carry no dimensions), with no FMP calls. Each filing is read once: the XBRL document and its labels, three requests to the SEC per new 10-K, and the result is stored. [lib/segments.ts, lib/segmentsData.ts]",
-        "Three cuts, when the filing gives them: segments (us-gaap:StatementBusinessSegmentsAxis), regions (srt:StatementGeographicalAxis) and product lines (srt:ProductOrServiceAxis). Each line is a member with a yearly revenue figure and no other dimension; the revenue concept is the one with the most figures in the filing, and the total is the company's figure in that same concept. The page shows the three years the filing gives.",
-        "So that the lines add up to the total without counting anything twice:",
+        "In Numbers › Segments: revenue the way the company breaks it down, up to ten years and by quarter. Each 10-K and 10-Q is read once from its own XBRL at sec.gov (the SEC's company facts carry no dimensions), with no FMP calls, and what it breaks down is stored. The first time a company is opened its reports arrive newest first, and the page says how many are left. [lib/segments.ts, lib/segmentHistory.ts, lib/segmentsData.ts]",
+        "Three cuts, when the filings give them: segments (us-gaap:StatementBusinessSegmentsAxis), regions (srt:StatementGeographicalAxis) and product lines (srt:ProductOrServiceAxis), plus each segment's operating income. So that the lines add up to the total without counting anything twice, filing by filing:",
         {
           list: [
             "A line that is the sum of other lines (a subtotal) is dropped.",
-            "Reconciling items (corporate, eliminations) are added in grey below the segments, except those that only restate the members' sum or the total.",
-            "If the lines still add up to more than the total, the set of lines that matches it in every year (within 0.5%) is kept; the others are a second way of cutting the same revenue, and the page names them. If no set matches, the lines overlap and the page says so: each share is still of the total.",
-            "What no line names shows as “Not broken down on this line” when it is more than 0.5% of the total.",
+            "Reconciling items (corporate, eliminations) go in grey below the segments, except those that only restate the members' sum or the total.",
+            "If the lines still add up to more than the total, the set of lines that matches it (within 0.5%) is kept; the others are a second way of cutting the same revenue. If no set matches, the lines overlap and the page says so.",
+            "What no line names shows as “Not broken down on these lines” when it is more than 0.5% of the total. If a line has no figure for a year, that part is left empty instead of being counted as not broken down.",
           ],
         },
-        "The yearly change is compounded from the first year to the last; the operating margin appears when the filing gives the segment's operating income. Names are the filing's own labels; countries are named in your language.",
+        "Companies change what they count in each line, and each filing gives the year before again on the new lines. That says whether two filings measure the same thing:",
+        {
+          list: [
+            "If two filings give the same period within 1% of each other, they measure it the same way and the line goes on.",
+            "If they differ by more, the line stops there: the chart doesn't join it, the table marks it with a dashed edge, and the page gives both figures for the same period, the one before and the one since.",
+            "Growth always compares two figures measured the same way, never across a break.",
+            "A line under another name is the same line if it repeats the old one's figures.",
+          ],
+        },
+        "A fourth quarter is the year less its first nine months, and a quarter given only as a running total is the difference of two totals; both carry an asterisk. Names are the filing's own; countries are named in your language.",
+      ],
+    },
+    {
+      id: "company-kpis",
+      title: "Figures the company gives in words",
+      body: [
+        "A product's growth or a customer count is often only in the text of a report, with no tag. In Numbers › Segments those figures are read from the text of the last five years of 10-Ks and 10-Qs, and of the results press release that closes each year. They are read by fixed rules, with no AI: each figure keeps the sentence it comes from and opens it in the report. [lib/companyKpis.ts, lib/companyKpisData.ts]",
+        {
+          list: [
+            "Sentences that name something, say it rose, fell or stayed even on the year before and give the percentage are read; and the amount, if it is in the same sentence.",
+            "So are the rows of tables that count things (people, stores, subscribers), only when the row's own arithmetic matches the change it gives.",
+            "Running totals, changes on the quarter before, lists that end in “respectively”, costs and the lines of the financial statements, which have their own exact figures, are left out.",
+            "A name given two different changes in one report is left out: there's no telling which is meant.",
+            "A name is a line once at least three reports give it. If the company says it renamed it, the line goes on with a break that says so.",
+          ],
+        },
+        "Changes are the ones the company gives, rounded as it writes them. Not every company gives figures this way; when none repeats, the page says so.",
+      ],
+    },
+    {
+      id: "metric-charts",
+      title: "Charts of figures, and boards",
+      body: [
+        "Any line in Numbers can be charted, up to five at a time, by year, quarter or last 12 months. The figures are those of the table below the chart, and each one opens the filing it comes from. [lib/metricSeries.ts, lib/lineChart.ts]",
+        {
+          list: [
+            "A chart has one scale. A line in another unit (dollars beside a percentage) isn't drawn; everything can be read as change instead.",
+            "Companies close their year in different months: each point sits on its own closing date, and when you point at a moment each line says its nearest period.",
+            "Where a figure is missing or the company changes the measure, the line stops. It is never joined.",
+          ],
+        },
+        "A board keeps what you compare, not the figures: every time you open it the newest filings are read, and a chart with a period you hadn't seen says so once.",
       ],
     },
     {
@@ -622,16 +705,19 @@ const en: MethodologyText = {
       id: "ratios",
       title: "Ratios",
       body: [
+        "Each ratio has one definition in the whole app: the table in Numbers › Ratios, the charts, the condition score, the screener, the comps and a thesis's checks all read the same one. An automatic test fails if two screens give different values for the same company and period. [lib/metrics.ts, lib/metricsAgree.test.ts]",
         {
           list: [
             "Margins: gross, operating and net profit and free cash flow, each ÷ revenue.",
             "Free cash flow = operating cash flow − capital expenditure (capex).",
             "ROIC = operating income × (1 − 21%) ÷ (equity + long-term debt). 21% is the US federal rate, so companies are compared on the same basis.",
-            "ROE = net income ÷ equity; ROA = net income ÷ assets; debt/equity = debt ÷ equity.",
+            "ROE = net income ÷ equity; ROA = net income ÷ assets; debt/equity = long-term debt ÷ equity. Balances are those at the period's end.",
+            "Net debt = long-term debt + debt due within a year − cash − short-term investments.",
+            "Changes are only worked out from a positive figure: after a loss no percentage says anything.",
           ],
         },
-        "A company with negative equity has no ROE, ROIC or debt/equity (shown as “—”). For banks and insurers, margins and debt aren't comparable and aren't shown.",
-        "Sector comparisons use companies in the same SEC industry group (the first two digits of the SIC code) with data for the same year.",
+        "A company with negative equity has no ROE, ROIC or debt/equity (shown as “—”). Ratios that don't fit a bank, an insurer or a REIT are left out, and the page names them. Those that need twelve months of income (ROIC, ROE, ROA, net debt/EBITDA…) aren't shown by quarter.",
+        "The industry comparison uses the same companies as the score: the narrowest level of the SEC's SIC code (4, 3 or 2 digits) with at least 10 companies with figures, each on the latest fiscal year it has filed. It only goes beside the latest year: next to an older one it would compare two different years.",
       ],
     },
     {

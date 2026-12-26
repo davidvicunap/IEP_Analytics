@@ -2,13 +2,14 @@
 // value is validated (the server never stores anything the app couldn't read back), and how a
 // device's own settings merge with the account's the first time that device syncs, so nothing
 // you saved before is lost. Pure: storage is prefsStore.ts, the browser side prefsSync.ts.
+import { parseBoards } from "./boards";
 import { parseStudies } from "./chartStudies";
 import { isDefaultPriceChart, parsePriceChart } from "./priceChartPrefs";
 import { parseRisk } from "./planBuilder";
 import { WATCHLIST_LIMIT, sanitizeList } from "./watchlistShared";
 
-/** `risk`: the account size and % at risk the guided plan sizes positions with; `chartstudies`: the indicators TradingView charts open with; `pricechart`: our chart's style and indicators. */
-export const PREF_KEYS = ["watchlist", "screens", "risk", "chartstudies", "pricechart"] as const;
+/** `risk`: the account size and % at risk the guided plan sizes positions with; `chartstudies`: the indicators TradingView charts open with; `pricechart`: our chart's style and indicators; `boards`: your boards of saved charts. */
+export const PREF_KEYS = ["watchlist", "screens", "risk", "chartstudies", "pricechart", "boards"] as const;
 export type PrefKey = (typeof PREF_KEYS)[number];
 export const isPrefKey = (k: string): k is PrefKey => (PREF_KEYS as readonly string[]).includes(k);
 
@@ -43,6 +44,7 @@ const PARSE: Record<PrefKey, (raw: unknown) => unknown> = {
   risk: parseRisk,
   chartstudies: parseStudies,
   pricechart: parsePriceChart,
+  boards: parseBoards,
 };
 
 /** Keys whose value is an object rather than a list. */
@@ -71,6 +73,8 @@ export function mergePref(key: PrefKey, account: unknown, device: unknown): unkn
       return sanitizeList([...sanitizeList(account), ...sanitizeList(device)]).slice(0, WATCHLIST_LIMIT);
     case "screens":
       return parseScreens([...parseScreens(account), ...parseScreens(device)]);
+    case "boards":
+      return parseBoards([...parseBoards(account), ...parseBoards(device)]);
     case "risk":
       // One choice: the account's, unless it has none yet.
       return parseRisk(account).account !== null ? parseRisk(account) : parseRisk(device);

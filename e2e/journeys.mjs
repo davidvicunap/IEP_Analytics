@@ -776,52 +776,28 @@ await test("your companies: a phone keeps the page from scrolling sideways", asy
   await p.context().close();
 });
 
-await test("against its industry: one table with the industry's median, where the company stands and its own 10 years; gaps said in words", async () => {
-  const p = await page({ lang: "en" });
-  const row = (key, group, value, o = {}) => ({
-    key, group, better: o.better ?? "higher", applicable: o.applicable ?? true, value, note: o.note ?? null,
-    history: [{ label: "FY2024", value: value ? value * 0.9 : null }, { label: "FY2025", value }],
-    own: o.own === null ? null : { percentile: 95, median: value ? value * 0.8 : 0, n: 10 },
-    sector: o.sector === null ? null : { percentile: 97, median: 0.143, n: 62, sicPrefix: "35" },
-  });
-  await p.route(/\/api\/sec\/ratios\//, (r) =>
-    r.fulfill(json({
-      ok: true,
-      fetchedAt: new Date().toISOString(),
-      data: {
-        symbol: "ORCL", cik: 1341439, businessType: "general", sic: 7372, sicDescription: "Services-Prepackaged Software",
-        period: { label: "FY2025", end: "2025-09-27" }, peersYear: 2025,
-        ratios: [
-          row("operatingMargin", "profitability", 0.33),
-          row("roic", "returns", 0.69, { sector: null }),
-          row("debtToEquity", "health", 0.61, { better: "lower", own: null }),
-          row("revenueGrowth", "growth", null),
-          row("equityToAssets", "health", 0.2, { applicable: false }),
-        ],
-      },
-    })),
-  );
-  await p.goto(base + "/stock/ORCL?tab=numbers&view=highlights");
-  const table = p.getByRole("region", { name: "Against its industry" });
-  const margin = table.locator("[data-ratio=operatingMargin]");
+await test("ratios: every ratio by year with its industry's median and where the company stands; what doesn't fit the company is named; an industry that can't be read leaves the figures", async () => {
+  const p = await page({ lang: "en", width: 1440, height: 1000, secSample: true });
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=ratios");
+  const table = p.getByRole("region", { name: "Ratios of MSFT" });
+  const margin = table.locator("[data-row=operatingMargin]");
   await margin.waitFor();
-  const cells = await margin.locator(":scope > td").allInnerTexts();
-  assert(cells[0] === "33%" && cells[1] === "14.3%", `value and the industry's median: ${cells.join(" | ")}`);
-  await margin.getByText("Higher than 97%").waitFor();
-  await margin.getByText("of 62 companies · SIC 35xx").waitFor();
-  await margin.getByText("higher than 95% of its years").waitFor();
-  await table.locator("[data-ratio=roic]").getByText("Not enough comparable companies with data yet.").waitFor();
-  await table.locator("[data-ratio=debtToEquity]").getByText("History too short (under 5 years) to compare.").waitFor();
-  await table.locator("[data-ratio=revenueGrowth]").getByText("Not enough data to calculate it.").waitFor();
-  assert((await table.locator("[data-ratio=equityToAssets]").count()) === 0, "a ratio that doesn't apply has a row");
-  assert((await p.locator("article article").filter({ hasText: "Operating margin" }).count()) === 0, "the old cards are back");
+  assert((await margin.getByRole("button", { name: /^Operating margin, FY/ }).count()) === 10, "not ten years");
+  // The industry's median and the company's place, over how many companies.
+  await until(async () => /\d+\.\d%\s+\d+% of \d+$/.test((await margin.innerText()).trim()), async () => `the row ends ${await margin.innerText()}`);
   await axe(p);
-  await margin.getByText("See history").click();
-  await margin.getByRole("table").getByText("FY2024").waitFor();
-  // Definitions and method are folded under the section's source line (the last section on the tab).
-  await p.getByText("How it's calculated").last().click();
-  await p.getByText("Operating income ÷ revenue", { exact: false }).first().waitFor();
-  await p.getByText("Don't apply to this type of company: Equity / assets.", { exact: false }).waitFor();
+  // The formula opens with the figure.
+  await margin.getByRole("button", { name: /^Operating margin, FY/ }).last().click();
+  await p.getByTestId("figure-card").getByText(/^Operating income ÷ revenue\./i).waitFor();
+  // A bank has no operating margin: left out by name, not shown as a dash.
+  await p.goto(base + "/stock/JPM?tab=numbers&view=ratios");
+  await p.getByRole("region", { name: "Ratios of JPM" }).locator("[data-row=roe]").waitFor();
+  await p.getByText(/^Left out because they don't fit this type of company: .*Operating margin/).waitFor();
+  assert((await p.locator("[data-row=operatingMargin]").count()) === 0, "a bank's operating margin has a row");
+  // No industry to read: the company's own figures stay.
+  await p.route(/\/api\/sec\/ratios\//, (r) => r.fulfill(json({ ok: false, error: "upstream" }, 502)));
+  await p.goto(base + "/stock/KO?tab=numbers&view=ratios");
+  await p.locator("[data-row=operatingMargin]").getByRole("button", { name: /FY2025/ }).waitFor();
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
@@ -1645,7 +1621,7 @@ function financialsPayload() {
 }
 
 await test("financials: highlights in words, statements in one unit, three readings, phone width", async () => {
-  const p = await page({ width: 1440 }); // the three controls side by side; narrower, they are one menu
+  const p = await page({ width: 1760 }); // the three controls side by side; narrower, they are one menu
   await p.route(/\/api\/sec\/financials\//, (r) => r.fulfill(json(financialsPayload())));
   await p.goto(base + "/stock/ORCL?tab=numbers&view=highlights");
   const fin = p.locator("main");
@@ -1907,44 +1883,253 @@ await test("management: ten years of where the cash went, read year by year with
   await phone.context().close();
 });
 
-await test("segments: revenue by segment, region and product line from the latest 10-K's XBRL; a second cut of the same revenue is left out and said so; a phone at 320 px picks the cut", async () => {
-  const p = await page({ lang: "en", secSample: true });
-  // Every sample company's 10-K gives at least two cuts, each with the total it is a share of.
-  for (const s of ["MSFT", "NVDA", "KO", "JPM", "ORCL"]) {
-    const r = await p.request.get(base + "/api/sec/segments/" + s).then((x) => x.json());
-    assert(r.ok && r.data.report, `${s} segments: ${JSON.stringify(r).slice(0, 200)}`);
-    const cuts = r.data.report.breakdowns;
-    assert(cuts.length >= 2 && cuts.every((b) => b.years.length === 3 && b.total.at(-1) > 0), `${s} cuts: ${cuts.map((b) => b.kind).join(", ")}`);
-  }
-  await p.goto(base + "/stock/MSFT?tab=numbers&view=management");
-  const seg = p.getByTestId("segments");
-  await seg.getByRole("heading", { name: "Segments and regions" }).waitFor();
-  await seg.getByRole("region", { name: "Segments of MSFT: revenue by year from the 10-K" }).waitFor();
-  await seg.getByRole("group", { name: "Break revenue down by" }).getByRole("button", { name: "Product lines" }).click();
-  const table = seg.getByRole("region", { name: "Product lines of MSFT: revenue by year from the 10-K" });
-  await table.getByRole("row", { name: /^Total revenue \$/ }).waitFor();
-  await seg.getByTestId("segments-says").getByText(/^Server Products and Cloud Services is the largest: \d+% of revenue in FY\d{4}\.$/).waitFor();
-  await seg.getByTestId("segments-note").getByText(/^Left out, because other lines add up to the same revenue: /).waitFor();
-  assert((await seg.getByRole("link", { name: "Open the filing" }).getAttribute("href")).startsWith("https://www.sec.gov/Archives/edgar/data/"), "filing link");
+// ---- Metrics: every line a chart (lib/metricSeries.ts) ---------------------------------------------
+
+/** A line's yearly figures as the app prints them, from the financials payload the page itself reads. */
+async function figures(p, symbol, line) {
+  const { annual } = (await p.request.get(base + "/api/sec/financials/" + symbol).then((r) => r.json())).data;
+  return annual.periods.map(({ label }, i) => ({ label, text: `$${(annual.lines[line][i].value / 1e9).toFixed(2)}B` }));
+}
+
+await test("metrics: a line's name charts it and a company beside it is one more click; the keys read each period; a figure opens its filing; Back closes the chart", async () => {
+  const p = await page({ lang: "en", width: 1440, height: 1000, watchlist: ["MSFT", "NVDA", "KO"], secSample: true });
+  const chart = p.getByTestId("chart-above");
+  const line = (s) => chart.locator(`li[data-symbol=${s}]`);
+  const table = p.getByRole("region", { name: "Income statement" });
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=income");
+  await table.waitFor();
+  // Two clicks: the line, the company.
+  await table.locator("[data-chart=revenue]").click();
+  await chart.getByTestId("chart-companies").getByRole("button", { name: "NVDA" }).click();
+  await p.waitForURL((u) => u.searchParams.get("m") === "revenue" && u.searchParams.get("vs") === "NVDA");
+  const newest = await figures(p, "MSFT", "revenue");
+  await until(async () => (await line("NVDA").innerText()).includes("$"), "NVDA's line has no figure");
+  assert((await line("MSFT").innerText()).includes(newest.at(-1).text), `the chart says ${await line("MSFT").innerText()}, the filing ${newest.at(-1).text}`);
+  // The left arrow reads the period before, on the company's own fiscal year.
+  const plot = chart.getByTestId("line-plot");
+  await plot.focus();
+  await plot.press("Home");
+  await until(async () => (await line("MSFT").innerText()).includes(newest.at(-10).label), async () => `Home reads ${await line("MSFT").innerText()}, not ${newest.at(-10).label}`);
+  assert(new URL(p.url()).pathname === "/stock/MSFT", "the arrows moved to another company");
   await axe(p);
+  // The same figures as a table.
+  await chart.getByText("See the figures").click();
+  await chart.getByRole("row", { name: new RegExp(`${newest.at(-1).label}.*${newest.at(-1).text.replace(/[$.]/g, "\\$&")}`) }).waitFor();
+  // Its figure opens beside the page, where the filing is one click away.
+  await plot.press("End");
+  await line("MSFT").getByRole("button", { name: /See the filing it comes from/ }).click();
+  await p.getByTestId("figure-card").getByTestId("figure-value").getByText(newest.at(-1).text).waitFor();
+  // The next company keeps the chart; the one now on the page isn't beside itself.
+  await p.keyboard.press("Escape");
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=income&m=revenue&vs=NVDA");
+  await line("NVDA").waitFor();
+  await p.getByTestId("company-list").getByRole("link", { name: /NVDA/ }).first().click();
+  await p.waitForURL((u) => u.pathname === "/stock/NVDA" && u.searchParams.get("m") === "revenue" && !u.searchParams.has("vs"));
+  await line("NVDA").waitFor();
+  // The close button, and Back.
+  await chart.getByRole("button", { name: "Close the chart" }).click();
+  await chart.waitFor({ state: "detached" });
+  await p.goBack();
+  await chart.waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("metrics: one figure, one value: the table, its card, the chart, the ratios, the score and the screener agree; a line in another unit says so instead of a second axis", async () => {
+  const p = await page({ lang: "en", width: 1440, height: 1000, watchlist: ["MSFT", "KO"], secSample: true });
+  await p.goto(base + "/stock/KO?tab=numbers&view=ratios&m=roic&line=roic");
+  const row = p.locator("[data-row=roic]");
+  const newest = row.getByRole("button", { name: /^ROIC.*, FY/ }).last();
+  const said = (await newest.innerText()).trim();
+  assert(/^\d+\.\d%$/.test(said), `return on capital reads ${said}`);
+  await p.getByTestId("figure-value").getByText(said, { exact: true }).waitFor();
+  await until(async () => (await p.getByTestId("chart-above").locator("li[data-symbol=KO]").innerText()).includes(said), "the chart shows another value");
+  // The card says how it's worked out, from lines that open their own filing.
+  const inputs = p.getByTestId("figure-inputs").getByRole("button");
+  assert((await inputs.count()) >= 3, `${await inputs.count()} lines behind it`);
+  await axe(p);
+  await inputs.first().click();
+  await p.waitForURL((u) => u.searchParams.get("line") === "operatingIncome" && u.searchParams.get("view") === "ratios");
+  await p.getByTestId("figure-excerpt").waitFor();
+  // The score and the screener read the same figure (the score states it in points).
+  const score = await p.evaluate(() => fetch("/api/sec/condition/KO").then((r) => r.json()));
+  const inScore = JSON.stringify(score.data).match(/"key":"roic"[^{}]*?"value":(-?[\d.]+)/);
+  const screener = (await p.evaluate(() => fetch("/api/sec/ratios/KO").then((r) => r.json()))).data;
+  assert(inScore && `${(inScore[1] * 100).toFixed(1)}%` === said, `the score reads ${inScore?.[1]}, the table ${said}`);
+  assert(screener.industry.roic && screener.group.size >= 10, "no industry to compare with");
+  // Dollars beside a percentage: named, not drawn, with a way to read them together.
+  await p.goto(base + "/stock/KO?tab=numbers&view=income&m=revenue&vs=~epsDiluted");
+  const other = p.getByTestId("chart-above").locator("li[data-line=epsDiluted]");
+  await other.getByText(/is in another unit than the first line, so it isn't drawn/).waitFor();
+  await other.getByRole("button", { name: "Read them as change" }).click();
+  await p.waitForURL((u) => u.searchParams.get("as") === "growth");
+  await until(async () => /%/.test(await other.innerText()), "the change isn't drawn");
+  // By quarter, what needs twelve months of income says so.
+  await p.goto(base + "/stock/KO?tab=numbers&view=ratios&per=quarterly");
+  await p.getByTestId("ratios-view").getByText(/^Not shown by quarter, because they need twelve months of income: .*ROIC/).waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("segments: ten years and by quarter from each past filing; where a company measures a line another way the table marks it, the chart breaks and both say why; a phone at 320 px", async () => {
+  const p = await page({ lang: "en", width: 1440, height: 1000, watchlist: ["MSFT"], secSample: true });
+  // Every sample company's past reports give at least ten years of its present breakdown, each with its filing.
+  for (const s of ["MSFT", "NVDA", "KO", "JPM", "ORCL"]) {
+    const r = await p.request.get(base + `/api/sec/segments/${s}/history`).then((x) => x.json());
+    assert(r.ok && r.data.pending === 0 && r.data.failed === 0, `${s} segments: ${JSON.stringify(r).slice(0, 200)}`);
+    const lines = r.data.lines.filter((l) => l.annual.points.at(-1));
+    assert(lines.length >= 3 && lines.some((l) => l.annual.points.filter(Boolean).length >= 8), `${s}: ${lines.length} lines today`);
+    assert(lines.every((l) => l.annual.points.every((x) => !x || r.data.reports[x.accn])), `${s}: a figure without its filing`);
+  }
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=segments");
+  const view = p.getByTestId("segments-view");
+  const table = view.getByRole("region", { name: "Segments of MSFT" });
+  await table.waitFor();
+  await view.getByTestId("segments-says").getByText(/^Productivity and Business Processes is the largest: \d+% of revenue in FY\d{4}\.$/).waitFor();
+  // The year Microsoft moved products between segments: said with both figures, and marked in the table.
+  await view.getByTestId("segments-notes").getByText(/^Segments: measured another way from FY2023 on\. The 10-Q filed Oct 30, 2024 gives FY2024 again: .*Intelligent Cloud, \$[\d.]+B instead of \$[\d.]+B/).first().waitFor();
+  assert((await table.locator("td[data-break]").count()) >= 3, "the table doesn't mark the break");
+  await table.locator("[data-chart='segments:IntelligentCloudMember']").click();
+  const chart = p.getByTestId("chart-above");
+  await chart.getByTestId("chart-breaks").getByText(/^Intelligent Cloud is measured another way from FY2023\. For FY2024 the earlier filing gave \$[\d.]+B/).waitFor();
+  const runs = await chart.locator("[data-testid=line-plot] svg path").count();
+  assert(runs >= 2, `the line is joined across the break (${runs} run)`);
+  await axe(p);
+  // Growth is never worked out across it.
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=segments&as=growth");
+  const grown = p.locator("[data-row='segments:IntelligentCloudMember']");
+  await grown.getByRole("button", { name: /FY2026: \+/ }).waitFor();
+  assert((await p.request.get(base + "/api/sec/segments/MSFT/history").then((x) => x.json())).data.lines.find((l) => l.id === "segments:IntelligentCloudMember").annual.points.every((x) => !x || x.base === null || x.base > 0), "a base below zero");
+  // By quarter, a figure opens the filing that gives it.
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=segments&per=quarterly&by=products");
+  const linkedin = p.locator("[data-row='products:LinkedInCorporationMember']").getByRole("button", { name: /^LinkedIn, Q\d/ }).last();
+  await linkedin.click();
+  await p.getByTestId("figure-card").getByRole("button", { name: /^Open it in the 10-[KQ]$/ }).click();
+  await p.getByTestId("reader").waitFor();
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 
-  // A phone: the cuts fill the row, the reconciling lines say what they are, the table scrolls inside itself.
+  // The address the management view used to hold them at still answers; a phone picks the cut and scrolls inside the table.
   const phone = await page({ lang: "es", width: 320, height: 760, touch: true, secSample: true });
-  await phone.goto(base + "/stock/KO?tab=numbers&view=management");
-  const ko = phone.getByTestId("segments");
-  await ko.getByRole("region", { name: "Segmentos de KO: ingresos por año según el 10-K" }).getByRole("row", { name: /^Eliminaciones / }).waitFor();
-  await ko.getByTestId("segments-says").getByText(/^Bottling Investments se redujo un \d+% al año/).waitFor();
-  const picker = ko.getByRole("group", { name: "Desglosar los ingresos por" });
-  for (const b of await picker.getByRole("button").all()) {
+  await phone.goto(base + "/stock/KO?tab=numbers&view=segments");
+  const ko = phone.getByTestId("segments-view");
+  await ko.getByRole("region", { name: "Segmentos de KO" }).getByRole("row", { name: /^Eliminaciones entre segmentos/ }).waitFor();
+  const cuts = await ko.getByRole("group", { name: "Repartir los ingresos por" }).getByRole("button").all();
+  assert(cuts.length === 3, `${cuts.length} ways to break revenue down`);
+  for (const b of cuts) {
     const box = await b.boundingBox();
     assert(box.height >= 44 && box.x >= 0 && box.x + box.width <= 320, `picker button ${JSON.stringify(box)}`);
   }
-  await picker.getByRole("button", { name: "Regiones" }).tap();
-  await ko.getByRole("region", { name: "Regiones de KO: ingresos por año según el 10-K" }).waitFor();
+  await ko.getByRole("button", { name: "Regiones" }).tap();
+  await ko.getByRole("region", { name: "Regiones de KO" }).getByRole("row", { name: /^Estados Unidos/ }).waitFor();
   const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert(over <= 0, `page overflows by ${over}px`);
+  await axe(phone);
+  await phone.context().close();
+});
+
+await test("company figures: “msft azure growth” in the command box charts it; the figure shows its sentence and the report opens there; a name nothing matches says so", async () => {
+  const p = await page({ lang: "en", width: 1440, height: 1000, watchlist: ["MSFT", "KO"], user: newUser(), secSample: true });
+  await p.goto(base + "/");
+  await p.getByTestId("company-MSFT").waitFor();
+  await p.keyboard.press("Control+k");
+  await p.getByRole("combobox", { name: /command/i }).fill("msft azure growth");
+  await p.getByRole("option", { name: /MSFT · .*azure growth/i }).first().waitFor();
+  await p.keyboard.press("Enter");
+  await p.waitForURL((u) => u.pathname === "/stock/MSFT" && u.searchParams.get("m") === "kpi:azure-revenue" && !u.searchParams.has("find"));
+  const chart = p.getByTestId("chart-above");
+  await chart.locator("li").getByText("+41%").waitFor();
+  // The figure, in Microsoft's words, in its 10-K.
+  await p.locator("[data-row='kpi:azure-revenue']").getByRole("button", { name: /FY2026: \+41%/ }).click();
+  const card = p.getByTestId("figure-card");
+  await card.getByTestId("figure-quote").getByText("Azure and other cloud services revenue increased 41%.").waitFor();
+  await card.getByText(/^SEC EDGAR \(the text of the report\)/).waitFor();
+  await axe(p);
+  await card.getByRole("button", { name: /^Open it in the 10-K$/ }).click();
+  const place = p.getByTestId("reader").getByText("Azure and other cloud services revenue increased 41%.").first();
+  await place.waitFor();
+  await until(async () => place.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const b = el.closest("[data-scroller]").getBoundingClientRect();
+    return r.top >= b.top && r.bottom <= b.bottom;
+  }), "the sentence is out of view");
+  // Nothing by that name: said, with what the company does report still there.
+  await p.goto(base + "/stock/KO?tab=numbers&view=segments&find=azure+growth");
+  await p.getByTestId("find-missing").getByText("No line of KO matches “azure growth”.").waitFor();
+  await p.getByRole("region", { name: "Segments of KO" }).waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("boards: a chart saved in two clicks is on the board with its newest figure; a new filing's figure says so once; taking one off can be undone; a board is renamed and deleted; a phone at 320 px", async () => {
+  const p = await page({ lang: "en", width: 1440, height: 1000, watchlist: ["MSFT", "NVDA"], secSample: true });
+  await p.goto(base + "/boards");
+  await p.getByTestId("boards-empty").getByRole("link", { name: "Open MSFT's numbers" }).click();
+  await p.waitForURL((u) => u.pathname === "/stock/MSFT" && u.searchParams.get("m") === "revenue");
+  await until(() => p.getByTestId("save-chart").isEnabled(), "the chart can't be saved");
+  await p.getByTestId("save-chart").click();
+  await p.getByRole("button", { name: "Create and save" }).click();
+  await p.getByTestId("save-chart").getByText("Saved on My charts").waitFor();
+  await p.keyboard.press("Escape");
+  // A second one, of two companies, by last 12 months.
+  await p.goto(base + "/stock/NVDA?tab=numbers&view=ratios&per=ttm&m=roic&vs=MSFT");
+  await until(() => p.getByTestId("save-chart").isEnabled(), "the second chart can't be saved");
+  await p.getByTestId("save-chart").click();
+  await p.getByRole("button", { name: /^My charts/ }).click();
+  await p.getByTestId("save-chart").getByText("Saved on My charts").waitFor();
+  await p.goto(base + "/boards");
+  const charts = p.getByTestId("saved-chart");
+  await until(async () => (await charts.count()) === 2, "the board doesn't hold both");
+  const revenue = (await figures(p, "MSFT", "revenue")).at(-1);
+  const first = p.locator("[data-testid=saved-chart][data-line=revenue]");
+  await first.getByText(revenue.text).first().waitFor();
+  await first.getByText(new RegExp(`^${revenue.label} · 10-K filed `)).waitFor();
+  assert((await p.getByTestId("chart-new").count()) === 0, "a chart just saved says it's new");
+  await axe(p);
+  // The last visit was before this year's 10-K: it says so, and not the next time.
+  await until(async () => p.evaluate(() => JSON.parse(localStorage.getItem("iep.boards.v1"))[0].charts.every((c) => c.seen)), "what was seen isn't kept");
+  await p.evaluate(() => {
+    const b = JSON.parse(localStorage.getItem("iep.boards.v1"));
+    b[0].charts[0].seen = "2025-06-30";
+    localStorage.setItem("iep.boards.v1", JSON.stringify(b));
+  });
+  await p.reload();
+  await first.getByText("New since your last visit").waitFor();
+  await p.reload();
+  await first.getByText(revenue.text).first().waitFor();
+  assert((await p.getByTestId("chart-new").count()) === 0, "it says new twice");
+  // Off the board and back, in its place.
+  await first.getByRole("button", { name: /^Options for / }).click();
+  await p.getByRole("menuitem", { name: "Take off the board" }).click();
+  await until(async () => (await charts.count()) === 1, "it stays on the board");
+  await p.getByRole("button", { name: "Undo" }).click();
+  await until(async () => (await charts.first().getAttribute("data-line")) === "revenue", "it isn't back in its place");
+  // It opens with its table, read the same way.
+  await p.locator("[data-testid=saved-chart][data-line=roic]").getByRole("heading").getByRole("link").click();
+  await p.waitForURL((u) => u.pathname === "/stock/NVDA" && u.searchParams.get("per") === "ttm" && u.searchParams.get("m") === "roic" && u.searchParams.get("vs") === "MSFT");
+  await p.goto(base + "/boards");
+  await p.getByRole("button", { name: "Rename" }).click();
+  await p.getByRole("textbox", { name: "Board name" }).fill("Software");
+  await p.getByRole("button", { name: "Done" }).click();
+  await p.getByRole("region", { name: "Software" }).waitFor();
+  await p.getByRole("button", { name: "Delete board" }).click();
+  await p.getByText("Delete “Software” and its 2 charts?").waitFor();
+  await p.getByRole("button", { name: "Delete", exact: true }).click();
+  await p.getByTestId("boards-empty").waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+
+  const phone = await page({ lang: "es", width: 320, height: 760, touch: true, watchlist: ["KO"], secSample: true });
+  await phone.goto(base + "/stock/KO?tab=numbers&view=income&m=revenue&vs=MSFT,NVDA,JPM,ORCL");
+  const c = phone.getByTestId("chart-above");
+  await until(async () => (await c.locator("li").allInnerTexts()).filter((x) => x.includes("$")).length === 5, "the phone doesn't draw five lines");
+  await c.getByText("En un gráfico caben cinco líneas. Quita una para añadir otra.").waitFor();
+  await phone.getByTestId("save-chart").tap();
+  await phone.getByRole("button", { name: "Crear y guardar" }).tap();
+  await phone.goto(base + "/boards");
+  await phone.getByTestId("saved-chart").locator("li").first().getByText(/\$/).waitFor();
+  const over = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `the board overflows by ${over}px`);
   await axe(phone);
   await phone.context().close();
 });
@@ -2027,12 +2212,12 @@ await test("methodology: the condition score's track record is drawn from past y
 await test("data tabs: an expired beta session asks to sign in again and comes back to the same tab", async () => {
   const p = await page();
   // The gate answers 401 without our envelope; before, most tabs showed an empty message.
-  await p.route(/\/api\/sec\/(quality|ratios)\//, (r) => r.fulfill(json({ error: "beta_required" }, 401)));
-  await p.goto(base + "/stock/ORCL?tab=numbers&view=highlights");
+  await p.route(/\/api\/sec\/(financials|ratios)\//, (r) => r.fulfill(json({ error: "beta_required" }, 401)));
+  await p.goto(base + "/stock/ORCL?tab=numbers&view=ratios");
   await p.getByText("Tu acceso a la beta caducó. Vuelve a entrar para ver esta sección.").first().waitFor();
   const link = p.getByRole("link", { name: "Volver a entrar a la beta" }).first();
   const href = await link.getAttribute("href");
-  assert(href === "/beta?next=%2Fstock%2FORCL%3Ftab%3Dnumbers%26view%3Dhighlights", `href ${href}`);
+  assert(href === "/beta?next=%2Fstock%2FORCL%3Ftab%3Dnumbers%26view%3Dratios", `href ${href}`);
   assert(!(await p.getByText("rechazó nuestra credencial").count()), "blamed the data provider");
   await axe(p);
   await p.context().close();

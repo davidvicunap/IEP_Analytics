@@ -1,12 +1,18 @@
 // Server-side: SEC financial statements for a ticker, cached for a day.
 import { unstable_cache } from "next/cache";
+import { businessType, type BusinessType } from "./metrics";
 import { secFetch } from "./sec";
 import { liveCached, sampleIssue, sampleJson, secDb, secFetchedAt, secMissing, usingSample } from "./secSample";
 import { companyFactsUrl, parseCompanyFacts, type Financials } from "./secFinancials";
 import { getSecurity } from "./securities";
 import type { DataIssue, Result } from "./types";
 
-export type FinancialsPayload = Financials & { symbol: string; fetchedAt: string };
+export type FinancialsPayload = Financials & {
+  symbol: string;
+  /** What kind of business it is, from its SEC industry: which metrics say something about it. */
+  type: BusinessType;
+  fetchedAt: string;
+};
 
 class SecError extends Error {
   constructor(readonly kind: DataIssue, readonly status?: number) {
@@ -32,7 +38,7 @@ async function fetchFinancials(cik: number): Promise<Financials & { fetchedAt: s
 // Only successful, parsed results are cached (a few KB, not the multi-MB raw payload).
 const cachedFinancials = liveCached(
   fetchFinancials,
-  unstable_cache((cik: number) => fetchFinancials(cik), ["sec-financials-v6"], {
+  unstable_cache((cik: number) => fetchFinancials(cik), ["sec-financials-v7"], {
     revalidate: 86_400,
     tags: ["sec"],
   }),
@@ -46,7 +52,7 @@ export async function getFinancials(symbol: string): Promise<Result<FinancialsPa
     if (!security) return { ok: false, error: secMissing() };
     const data = await cachedFinancials(security.cik);
     if (data.annual.periods.length === 0 && data.quarterly.periods.length === 0) return { ok: false, error: "not_found" };
-    return { ok: true, data: { ...data, symbol: security.symbol }, fetchedAt: data.fetchedAt };
+    return { ok: true, data: { ...data, symbol: security.symbol, type: businessType(security.sic) }, fetchedAt: data.fetchedAt };
   } catch (e) {
     const kind: DataIssue = e instanceof SecError ? e.kind : (sampleIssue(e) ?? "upstream");
     console.error(

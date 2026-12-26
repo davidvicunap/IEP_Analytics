@@ -4,7 +4,7 @@
 // screenerData.ts; the page keeps the filters in the URL.
 import { composite, DEFAULT_WEIGHTS, factorScores, FACTORS, WEIGHT_STEPS, type Factor, type Measure, type PeerGroup, type Weights } from "./factors";
 import { frameScores } from "./forensic";
-import { applies, businessType, computeRatios, REVENUE_BASED, type BusinessType, type RatioInputs, type RatioKey } from "./ratios";
+import { businessType, frameMetric, type BusinessType, type RatioInputs, type RatioKey } from "./ratios";
 
 /** Ratios offered as filters and columns. */
 export const SCREEN_RATIOS = ["revenueGrowth", "grossMargin", "operatingMargin", "netMargin", "fcfMargin", "roic", "roe", "debtToEquity", "epsGrowth"] as const;
@@ -78,15 +78,6 @@ export function divisionOf(sic: number | null): Division | null {
   return "public";
 }
 
-const num = (v: number | undefined): v is number => typeof v === "number" && Number.isFinite(v);
-
-/** Free cash flow growth on last year's: empty when last year's was zero or negative (no base). */
-export function fcfGrowth(cur: RatioInputs, prior: RatioInputs | null): number | null {
-  if (!prior || !num(cur.ocf) || !num(cur.capex) || !num(prior.ocf) || !num(prior.capex)) return null;
-  const before = prior.ocf - prior.capex;
-  return before > 0 ? (cur.ocf - cur.capex) / before - 1 : null;
-}
-
 /**
  * One row per company, before scoring (`scoreRows`). Ratios that don't apply to its business type
  * (e.g. margins for a bank) or rest on an ambiguous revenue figure are left empty, so they never
@@ -98,13 +89,7 @@ export function screenRow(
   prior: RatioInputs | null = null,
 ): ScreenRow {
   const type = businessType(s.sic);
-  const all = computeRatios(inputs);
-  const ratios = {} as Record<ScreenRatio, number | null>;
-  for (const k of SCREEN_RATIOS) {
-    const usable = applies(k as RatioKey, type) && !(REVENUE_BASED.has(k as RatioKey) && inputs.revenueAmbiguous);
-    const equityBased = (k === "roe" || k === "roic" || k === "debtToEquity") && !(typeof inputs.equity === "number" && inputs.equity > 0);
-    ratios[k] = usable && !equityBased ? all[k as RatioKey] : null;
-  }
+  const ratios = Object.fromEntries(SCREEN_RATIOS.map((k) => [k, frameMetric(k as RatioKey, type, inputs, prior)])) as Record<ScreenRatio, number | null>;
   const { piotroski, altmanZ } = frameScores(inputs, prior, type);
   const values: Record<Measure, number | null> = {
     roic: ratios.roic,
@@ -113,8 +98,7 @@ export function screenRow(
     piotroski,
     revenueGrowth: ratios.revenueGrowth,
     epsGrowth: ratios.epsGrowth,
-    // Cash flow growth follows the cash flow ratios: not for banks and insurers.
-    fcfGrowth: type === "general" || type === "reit" ? fcfGrowth(inputs, prior) : null,
+    fcfGrowth: frameMetric("fcfGrowth", type, inputs, prior),
     debtToEquity: ratios.debtToEquity,
     altmanZ,
   };

@@ -58,6 +58,12 @@ describe("a report's outline", () => {
     expect(d.outline.filter((o) => o.l === 0).map((o) => o.k)).toEqual(["release", "cover"]);
     expect(d.blocks[0]).toMatchObject({ t: "Acme reports second quarter results" });
   });
+
+  it("names an 8-K's section without the paragraph some forms print before its title", () => {
+    const form = `<p>Item 9.01(d). Financial Statements and Exhibits.</p><p>See the exhibit list.</p><p>Item 5.02 Departure of Directors</p><p>None.</p>`;
+    const d = buildDoc([{ name: "8k.htm", type: "8-K", html: form }], "8-K");
+    expect(d.outline.filter((o) => o.k.startsWith("item-")).map((o) => o.t)).toEqual(["Financial Statements and Exhibits.", "Departure of Directors"]);
+  });
 });
 
 describe("tagged figures", () => {

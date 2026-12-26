@@ -99,6 +99,22 @@ describe("shared loader", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it("asks again for an answer that wasn't complete, once for every view, and keeps it for the next one", async () => {
+    const more = { ...ok, data: { n: 2 } };
+    const fetcher = vi.fn().mockResolvedValueOnce(json(200, ok)).mockResolvedValueOnce(json(200, more)).mockResolvedValueOnce(json(502, null));
+    const l = createSharedLoader(fetcher);
+    await l.load("/a");
+    const [a, b] = await Promise.all([l.refresh("/a"), l.refresh("/a")]);
+    expect(a).toEqual(more);
+    expect(b).toBe(a);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(await l.load("/a")).toEqual(more);
+    // A pass that fails says so to who asked; the answer there was stays for the rest.
+    expect(await l.refresh("/a")).toEqual({ ok: false, error: "upstream" });
+    expect(await l.load("/a")).toEqual(more);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
   it("forgets a URL on request (retry)", async () => {
     const fetcher = vi.fn(async () => json(200, ok));
     const l = createSharedLoader(fetcher);

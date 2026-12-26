@@ -15,6 +15,9 @@ export const EVENT_NAMES = [
   "alert_sent", // server side, per delivery
   "alert_opened", // a page opened from a notification or a Telegram button
   "company_switched", // moved to another company on the desk (props: by, "keys", "list" or "swipe")
+  "line_charted", // charted a line above its table
+  "line_compared", // put another company or line beside it
+  "chart_saved", // kept a chart on a board
   "figure_opened", // opened a figure's filing beside the statements
   "filing_read", // opened a report beside the page
   "figure_in_filing", // opened a figure, or what management said about it, at its place in the filing
@@ -51,7 +54,7 @@ export const PATH_STEPS = ["followed", "fairValue", "plan"] as const;
 export type PathStep = (typeof PATH_STEPS)[number];
 
 /** What the desk is for: moving between companies without losing the view, and reading the filing behind a figure. */
-export const DESK_TASKS = ["company_switched", "figure_opened", "figure_in_filing", "filing_read", "filing_found", "filing_searched"] as const satisfies readonly EventName[];
+export const DESK_TASKS = ["line_charted", "line_compared", "chart_saved", "company_switched", "figure_opened", "figure_in_filing", "filing_read", "filing_found", "filing_searched"] as const satisfies readonly EventName[];
 export type DeskTask = (typeof DESK_TASKS)[number];
 
 export interface Funnel {

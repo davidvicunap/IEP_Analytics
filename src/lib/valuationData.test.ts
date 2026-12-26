@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db/client";
-import type { Financials, StatementSet } from "./secFinancials";
+import type { StatementSet } from "./secFinancials";
 
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
 let db: Db;
@@ -15,7 +15,7 @@ vi.mock("./financials", () => ({ getFinancials: vi.fn() }));
 vi.mock("./fmp", () => ({ fmpTreasury10y: vi.fn(), fmpEquityRiskPremium: vi.fn() }));
 
 import { getDailyHistory, getQuote } from "./data";
-import { getFinancials } from "./financials";
+import { getFinancials, type FinancialsPayload } from "./financials";
 import { fmpEquityRiskPremium, fmpTreasury10y } from "./fmp";
 import { getValuation, revenueCagr5 } from "./valuationData";
 
@@ -39,7 +39,8 @@ const annual: StatementSet = {
   periods: [2020, 2021, 2022, 2023, 2024, 2025].map((y) => ({ end: `${y}-12-31`, label: `FY${y}` })),
   lines: { revenue: [200, 220, 242, 266.2, 292.82, 322.102].map(cell) }, // +10 %/yr
 };
-const financials = (cik: number, symbol: string): Financials & { symbol: string; fetchedAt: string } => ({
+const financials = (cik: number, symbol: string): FinancialsPayload => ({
+  type: "general",
   cik,
   symbol,
   entityName: symbol,

@@ -10,11 +10,13 @@ import {
   changed,
   explainChange,
   groupMedian,
+  median,
   MEASURE_INPUTS,
   METHOD,
   newestFiling,
   PARTS,
   partMeasures,
+  rowMetric,
   scoreUniverse,
   snapshotParts,
   trackRecord,
@@ -28,8 +30,10 @@ import {
   type Snapshot,
   type TrackBucket,
 } from "./condition";
+import { MIN_VALUES, rankIn, type PeerGroup } from "./factors";
 import { getFilings } from "./filings";
 import { filingIndexUrl } from "./filingsShared";
+import { METRICS, type DerivedKey } from "./metrics";
 import { fiscalYear, latestMetricsYear, newestYears, type CompanyYear } from "./peers";
 import { businessType, type BusinessType, type RatioInputs } from "./ratios";
 import { cleanInputs, cleanSources, quartersUpTo, TO_READ, yearBefore, type InputSources } from "./secFrames";
@@ -157,7 +161,7 @@ export async function loadPastUniverses(db: Db, latest: number): Promise<{ year:
 let memo: { at: number; p: Promise<LoadedUniverse | null> } | null = null;
 let pastMemo: { at: number; year: number; p: Promise<Awaited<ReturnType<typeof loadPastUniverses>>> } | null = null;
 
-async function universe(db: Db, now = Date.now()): Promise<LoadedUniverse | null> {
+export async function conditionUniverse(db: Db, now = Date.now()): Promise<LoadedUniverse | null> {
   if (!memo || now - memo.at > TTL_MS) {
     const p = loadConditionUniverse(db);
     memo = { at: now, p };
@@ -179,6 +183,35 @@ async function pastUniverses(db: Db, latest: number, now = Date.now()) {
 export function resetConditionMemo() {
   memo = null;
   pastMemo = null;
+}
+
+/** Where a company stands on a metric among the companies its score compares it with. */
+export interface IndustryFigure {
+  /** 0–100: how many of them are below it, ties counting half. */
+  percentile: number;
+  median: number;
+  n: number;
+}
+
+/**
+ * Each metric of the catalogue against the company's industry: the group its condition score uses,
+ * the company among them, each on its newest fiscal year. A metric too few of them have
+ * (MIN_VALUES) is left out.
+ */
+export function industryFigures(lu: LoadedUniverse, cik: number, keys: readonly DerivedKey[]): { group: PeerGroup | null; figures: Partial<Record<DerivedKey, IndustryFigure>> } {
+  const i = lu.byCik.get(cik);
+  const group = i === undefined ? null : lu.u.results[i].group;
+  if (!group) return { group: null, figures: {} };
+  const width = 10 ** (4 - group.level);
+  const rows = lu.inputs.filter((r) => r.sic && Math.floor(r.sic / width) === group.code);
+  const figures: Partial<Record<DerivedKey, IndustryFigure>> = {};
+  for (const k of keys) {
+    const mine = rowMetric(k, lu.inputs[i!]);
+    if (mine === null || METRICS[k].better === null) continue;
+    const values = rows.map((r) => rowMetric(k, r)).filter((v): v is number => v !== null).sort((a, b) => a - b);
+    if (values.length >= MIN_VALUES) figures[k] = { percentile: rankIn(values, mine), median: median(values)!, n: values.length };
+  }
+  return { group, figures };
 }
 
 // ---- Payloads ---------------------------------------------------------------------------------
@@ -338,7 +371,7 @@ export async function getCondition(symbol: string): Promise<Result<ConditionPayl
   }
   if (!db) return { ok: false, error: "not_configured" };
   try {
-    const lu = await universe(db);
+    const lu = await conditionUniverse(db);
     if (!lu) return { ok: false, error: "not_found" };
     const i = lu.bySymbol.get(symbol.toUpperCase());
     if (i === undefined) return { ok: false, error: secMissing() };
@@ -443,7 +476,7 @@ export async function getConditionSummaries(symbols: string[]): Promise<Result<{
   }
   if (!db) return { ok: false, error: "not_configured" };
   try {
-    const lu = await universe(db);
+    const lu = await conditionUniverse(db);
     if (!lu) return { ok: false, error: "not_found" };
     const items: Record<string, (ConditionSummary & { group: ConditionGroup | null; name: string }) | null> = {};
     for (const s of symbols) {
@@ -458,7 +491,7 @@ export async function getConditionSummaries(symbols: string[]): Promise<Result<{
 
 /** One company's headline score, for the hub's row summary (null when it has none). */
 export async function conditionForCik(db: Db, cik: number): Promise<{ score: number | null; scored: number } | null> {
-  const lu = await universe(db);
+  const lu = await conditionUniverse(db);
   const i = lu?.byCik.get(cik);
   if (!lu || i === undefined) return null;
   return { score: lu.u.results[i].score, scored: lu.u.results[i].scored };
@@ -466,7 +499,7 @@ export async function conditionForCik(db: Db, cik: number): Promise<{ score: num
 
 /** Condition scores by CIK, for the screener's universe (null when the figures aren't loaded). */
 export async function conditionScores(db: Db): Promise<Map<number, number | null> | null> {
-  const lu = await universe(db);
+  const lu = await conditionUniverse(db);
   if (!lu) return null;
   return new Map(lu.meta.map((m, i) => [m.cik, lu.u.results[i].score]));
 }

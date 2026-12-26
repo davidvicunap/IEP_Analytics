@@ -53,6 +53,15 @@ export async function readReport(cik: number, f: Filing, text: (url: string, tim
   return exhibit ? buildDoc([main, await read(exhibit)], f.form) : doc;
 }
 
+/** A report already stored for the reader, or null. */
+export async function storedDoc(db: Db, cik: number, accn: string): Promise<FilingDoc | null> {
+  const [row] = await db
+    .select()
+    .from(filingDocs)
+    .where(and(eq(filingDocs.cik, cik), eq(filingDocs.accn, accn)));
+  return row?.status === "ok" && row.body && row.version === DOC_VERSION ? unpack(row.body) : null;
+}
+
 /** Whether anyone follows, studies or has traded the company: its reports are kept. */
 export async function inUse(db: Db, cik: number): Promise<boolean> {
   const listed = await db.select({ symbol: securities.symbol }).from(securities).where(eq(securities.cik, cik));

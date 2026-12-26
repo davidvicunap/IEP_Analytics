@@ -456,9 +456,9 @@ export function parseCompanyFacts(json: unknown, opts: { years?: number; quarter
   const closed = annualPeriods(gaap, 100); // quarter derivation needs the fiscal-year bounds
   const open = openYear(closed);
   const allYears = open ? [...closed, open] : closed;
-  // 24 quarters: the table shows them all, and valuation needs trailing-12-month figures
-  // going back 5 years (each one sums the 4 quarters before it).
-  const quarters = quarterPeriods(gaap, allYears, opts.quarters ?? 24);
+  // 44 quarters: ten years of them, or of trailing-12-month figures (each one sums the 4 quarters
+  // before it), with the year before for their growth.
+  const quarters = quarterPeriods(gaap, allYears, opts.quarters ?? 44);
 
   const annual: StatementSet = { periods: years, lines: {} };
   const quarterly: StatementSet = { periods: quarters, lines: {} };

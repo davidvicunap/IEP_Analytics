@@ -21,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ symbol:
     const status = issueStatus(fin.error);
     return NextResponse.json(fin, { status, headers: { "Cache-Control": "no-store" } });
   }
-  const data: QuarterPayload = { symbol, cik: fin.data.cik, review: quarterReview(fin.data.quarterly, fin.data.shares.splits) };
+  const data: QuarterPayload = { symbol, cik: fin.data.cik, review: quarterReview(fin.data.quarterly) };
   return NextResponse.json(
     { ok: true, data, fetchedAt: fin.fetchedAt },
     { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } },

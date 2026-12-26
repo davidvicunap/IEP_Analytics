@@ -2,8 +2,10 @@
 // user adds or removes a peer or types a market cap the data plan doesn't provide.
 //
 // Everyone is measured on the same basis: the same fiscal year of SEC data (frames) and a
-// current market cap. Enterprise value = market cap + debt (long and short term) − cash.
-import { median } from "./ratios";
+// current market cap. Enterprise value = market cap + net debt (long and short-term debt − cash −
+// short-term investments, lib/metrics.ts).
+import { ebitda as ebitdaOf, freeCashFlow, growth, netDebt, over } from "./metrics";
+import { figuresOf, median } from "./ratios";
 import type { RatioInputs } from "./ratios";
 
 export type CompsMultiple = "evSales" | "evEbitda" | "pe" | "pb" | "fcfYield";
@@ -29,12 +31,9 @@ export interface CompsRow extends CompsCompany {
 }
 
 const pos = (v: number | undefined | null) => (v !== undefined && v !== null && v > 0 ? v : null);
-const has = (v: number | undefined | null): v is number => v !== undefined && v !== null && Number.isFinite(v);
 
-export function netDebtOf(i: RatioInputs): number | null {
-  if (!has(i.cash)) return null; // without cash the bridge would overstate EV
-  return (i.longTermDebt ?? 0) + (i.currentDebt ?? 0) - i.cash;
-}
+/** Without cash the bridge would overstate EV: no value. A company with no debt line has none. */
+export const netDebtOf = (i: RatioInputs): number | null => netDebt(figuresOf(i).at, true);
 
 export function compsRow(c: CompsCompany): CompsRow {
   const i = c.inputs ?? {};
@@ -42,8 +41,9 @@ export function compsRow(c: CompsCompany): CompsRow {
   const nd = c.inputs ? netDebtOf(i) : null;
   const ev = mc !== null && nd !== null ? mc + nd : null;
   const revenue = i.revenueAmbiguous ? null : pos(i.revenue);
-  const ebitda = has(i.operatingIncome) && has(i.depreciation) ? i.operatingIncome + i.depreciation : null;
-  const fcf = has(i.ocf) && has(i.capex) ? i.ocf - i.capex : null;
+  const { at } = figuresOf(i);
+  const ebitda = ebitdaOf(at);
+  const fcf = freeCashFlow(at);
   return {
     ...c,
     ev,
@@ -57,9 +57,9 @@ export function compsRow(c: CompsCompany): CompsRow {
       pb: mc !== null && pos(i.equity) ? mc / i.equity! : null,
       fcfYield: mc !== null && fcf !== null ? fcf / mc : null,
     },
-    growth: revenue && pos(i.revenuePrev) ? revenue / i.revenuePrev! - 1 : null,
-    operatingMargin: revenue && has(i.operatingIncome) ? i.operatingIncome / revenue : null,
-    netMargin: revenue && has(i.netIncome) ? i.netIncome / revenue : null,
+    growth: growth(i.revenuePrev, revenue),
+    operatingMargin: over(i.operatingIncome, revenue),
+    netMargin: over(i.netIncome, revenue),
   };
 }
 

@@ -41,7 +41,7 @@ export interface Ttm {
   incomeTax?: number;
   pretaxIncome?: number;
   interestExpense?: number;
-  cash?: number;
+  cash?: number; // cash and short-term investments at the last quarter end
   debt?: number; // long + short term at the last quarter end
 }
 
@@ -78,7 +78,7 @@ export function ttmSeries(q: StatementSet): Ttm[] {
       incomeTax: sum("incomeTax"),
       pretaxIncome: sum("pretaxIncome"),
       interestExpense: sum("interestExpense"),
-      cash: value("cash", i) ?? undefined,
+      cash: value("cash", i) !== null ? value("cash", i)! + (value("shortTermInvestments", i) ?? 0) : undefined,
       debt: value("longTermDebt", i) !== null || value("currentDebt", i) !== null ? (value("longTermDebt", i) ?? 0) + (value("currentDebt", i) ?? 0) : undefined,
     };
     for (const k of Object.keys(t) as (keyof Ttm)[]) if (t[k] === undefined) delete t[k];
@@ -115,7 +115,7 @@ export function multiplesFor(marketCap: number, t: Ttm | undefined): Record<Mult
   const ni = pos(t?.netIncome);
   const rev = pos(t?.revenue);
   const eq = pos(t?.equity);
-  // EV = market cap + debt − cash at the same quarter end; EBITDA = TTM operating income + D&A.
+  // EV = market cap + debt − cash and short-term investments at the same quarter end; EBITDA = TTM operating income + D&A.
   const ebitda = t?.ebit !== undefined && t?.da !== undefined ? pos(t.ebit + t.da) : null;
   const ev = t?.cash !== undefined ? marketCap + (t.debt ?? 0) - t.cash : null;
   return {

@@ -22,7 +22,7 @@ const SAME: Partial<Record<keyof RatioInputs, LineKey>> = {
   eps: "epsDiluted", ocf: "operatingCashFlow", capex: "capex", equity: "equity", assets: "totalAssets", longTermDebt: "longTermDebt",
   currentDebt: "currentDebt", cash: "cash", depreciation: "depreciation", currentAssets: "currentAssets", currentLiabilities: "currentLiabilities",
   retainedEarnings: "retainedEarnings", totalLiabilities: "totalLiabilities", dilutedShares: "dilutedShares", stockComp: "stockComp",
-  dividendsPaid: "dividendsPaid", buybacks: "buybacks", interestExpense: "interestExpense",
+  dividendsPaid: "dividendsPaid", buybacks: "buybacks", interestExpense: "interestExpense", shortTermInvestments: "shortTermInvestments",
 };
 
 const years = new Map<string, CompanyYear>();

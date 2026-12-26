@@ -1,9 +1,10 @@
 // Business figures a thesis can watch: the last 12 months from the company's latest 10-Q or
-// 10-K, compared with the 12 months a year earlier. Same definitions as the ratios on the
-// Financials tab (ROIC on operating income after a 21 % tax, over equity plus long-term debt).
+// 10-K, compared with the 12 months a year earlier. The figures are the catalogue's
+// (lib/metrics.ts), the same as on every other screen; here each missing one says why.
 // A figure that can't be computed says why; a gap is never read as zero. Pure: thesesData and
 // the /api/sec/kpis route load the statements.
-import { TAX_RATE } from "./ratios";
+import { metricValue, type DerivedKey, type Figures } from "./metrics";
+import { ttmAt } from "./statements";
 import type { Financials, LineKey, Period, StatementSet } from "./secFinancials";
 
 export const KPI_KEYS = ["revenueGrowth", "grossMargin", "operatingMargin", "fcfMargin", "roic", "shareChange", "netDebtToEbitda"] as const;
@@ -59,16 +60,11 @@ export interface KpiSnapshot {
 
 const DAY = 86_400_000;
 const daysApart = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / DAY;
-const quarterApart = (a: string, b: string) => {
-  const d = daysApart(a, b);
-  return d >= 80 && d <= 100;
-};
 const yearApart = (a: string, b: string) => Math.abs(daysApart(a, b) - 365) <= 20;
 
 /** One 12-month column: flows over the period, balances and share count at its end. */
 interface Col {
   period: Period;
-  flow: (k: LineKey) => number | null;
   at: (k: LineKey) => number | null;
 }
 
@@ -76,26 +72,17 @@ const cell = (set: StatementSet, k: LineKey, i: number) => set.lines[k]?.[i]?.va
 
 function annualCol(a: StatementSet, i: number): Col | null {
   if (i < 0 || i >= a.periods.length) return null;
-  return { period: a.periods[i], flow: (k) => cell(a, k, i), at: (k) => cell(a, k, i) };
+  return { period: a.periods[i], at: (k) => cell(a, k, i) };
 }
 
-/** The four quarters to quarter `i`, when they follow each other; flows add up, balances are the last quarter's. */
+/** The four quarters to quarter `i`, when they follow each other (lib/statements.ts: the statements' last-12-months column). */
 function ttmCol(q: StatementSet, i: number): Col | null {
-  if (i < 3 || i >= q.periods.length) return null;
-  const idx = [i - 3, i - 2, i - 1, i];
-  if (!idx.slice(1).every((j, n) => quarterApart(q.periods[idx[n]].end, q.periods[j].end))) return null;
-  return {
-    period: q.periods[i],
-    flow: (k) => {
-      const v = idx.map((j) => cell(q, k, j));
-      return v.every((x) => x !== null) ? v.reduce((s, x) => s + x!, 0) : null;
-    },
-    at: (k) => cell(q, k, i),
-  };
+  const c = ttmAt(q, i);
+  return c ? { period: q.periods[i], at: (k) => c.cells[k]?.value ?? null } : null;
 }
 
 /** The latest 12 months and the 12 months a year before, from quarters when they're newer than the last fiscal year. */
-function columns(fin: Pick<Financials, "annual" | "quarterly">): { basis: "ttm" | "fy"; now: Col; prior: Col | null; shares: [number | null, number | null] } | null {
+function columns(fin: Pick<Financials, "annual" | "quarterly">): { basis: "ttm" | "fy"; now: Col; prior: Col | null } | null {
   const a = fin.annual;
   const q = fin.quarterly;
   const qi = q.periods.length - 1;
@@ -106,13 +93,14 @@ function columns(fin: Pick<Financials, "annual" | "quarterly">): { basis: "ttm" 
   if (ttm && (!fy || ttm.period.end > fy.period.end)) {
     const back = ttmCol(q, qi - 4);
     const prior = back && yearApart(back.period.end, ttm.period.end) ? back : (annualCol(a, a.periods.findIndex((p) => yearApart(p.end, ttm.period.end))) ?? null);
-    // Diluted shares: the latest quarter's weighted average against the same quarter a year before.
+    // Diluted shares: the latest quarter's weighted average against the same quarter a year before,
+    // also when that quarter has no full year behind it.
     const yearAgo = qi >= 4 && yearApart(q.periods[qi - 4].end, q.periods[qi].end) ? cell(q, "dilutedShares", qi - 4) : null;
-    return { basis: "ttm", now: ttm, prior, shares: [cell(q, "dilutedShares", qi), yearAgo] };
+    return { basis: "ttm", now: ttm, prior: prior && { period: prior.period, at: (k) => (k === "dilutedShares" ? yearAgo : prior.at(k)) } };
   }
   if (!fy) return null;
   const back = ai >= 1 && yearApart(a.periods[ai - 1].end, a.periods[ai].end) ? annualCol(a, ai - 1) : null;
-  return { basis: "fy", now: fy, prior: back, shares: [cell(a, "dilutedShares", ai), back ? cell(a, "dilutedShares", ai - 1) : null] };
+  return { basis: "fy", now: fy, prior: back };
 }
 
 const gap = (g: KpiGap): KpiReading => ({ value: null, gap: g });
@@ -120,66 +108,37 @@ const round = (v: number, unit: "pct" | "x") => {
   const f = 10 ** KPI_DIGITS[unit];
   return Math.round(v * f) / f;
 };
-const pct = (v: number): KpiReading => ({ value: round(v * 100, "pct") });
+
+/** What keeps a metric from having a value, read in the order its formula needs its lines. */
+function gapOf(k: KpiKey, { at, before }: Figures): KpiGap {
+  const none = (line: LineKey) => at(line) === null;
+  switch (k) {
+    case "revenueGrowth":
+      return none("revenue") ? "revenue" : (before?.("revenue") ?? null) === null ? "priorYear" : "negativeBase";
+    case "shareChange":
+      return none("dilutedShares") ? "shares" : (before?.("dilutedShares") ?? null) === null ? "priorYear" : "negativeBase";
+    case "roic":
+      return none("operatingIncome") ? "operatingIncome" : none("equity") ? "equity" : none("longTermDebt") ? "debt" : "negativeBase";
+    case "netDebtToEbitda":
+      return none("longTermDebt") ? "debt" : none("cash") ? "cash" : none("operatingIncome") || none("depreciation") ? "ebitda" : "negativeEbitda";
+    default:
+      if (none("revenue")) return "revenue";
+      if (at("revenue")! <= 0) return "negativeBase";
+      return k === "grossMargin" ? "grossProfit" : k === "operatingMargin" ? "operatingIncome" : "cashFlow";
+  }
+}
 
 /** Every figure a thesis can watch, for the company's latest 12 months. Null when there is no period at all. */
 export function kpiSnapshot(fin: Pick<Financials, "annual" | "quarterly"> & { cik?: number }): KpiSnapshot | null {
   const c = columns(fin);
   if (!c) return null;
   const { now, prior } = c;
-  const revenue = now.flow("revenue");
-  const opInc = now.flow("operatingIncome");
-
-  const revenueGrowth = ((): KpiReading => {
-    if (revenue === null) return gap("revenue");
-    const before = prior?.flow("revenue") ?? null;
-    if (before === null) return gap("priorYear");
-    if (before <= 0) return gap("negativeBase");
-    return pct(revenue / before - 1);
-  })();
-
-  // Margins need a positive revenue to mean anything.
-  const margin = (num: number | null, missing: KpiGap): KpiReading => {
-    if (revenue === null) return gap("revenue");
-    if (revenue <= 0) return gap("negativeBase");
-    return num === null ? gap(missing) : pct(num / revenue);
+  const figures: Figures = { at: now.at, before: prior?.at ?? null };
+  const read = (k: KpiKey): KpiReading => {
+    const v = metricValue(k satisfies DerivedKey, figures);
+    const unit = KPI_UNIT[k];
+    return v === null ? gap(gapOf(k, figures)) : { value: round(unit === "pct" ? v * 100 : v, unit) };
   };
-  const cogs = now.flow("costOfRevenue");
-  const gross = now.flow("grossProfit") ?? (revenue !== null && cogs !== null ? revenue - cogs : null);
-  const ocf = now.flow("operatingCashFlow");
-  const capex = now.flow("capex");
-
-  const roic = ((): KpiReading => {
-    if (opInc === null) return gap("operatingIncome");
-    const equity = now.at("equity");
-    const debt = now.at("longTermDebt");
-    if (equity === null) return gap("equity");
-    if (debt === null) return gap("debt");
-    const base = equity + debt;
-    return base > 0 ? pct((opInc * (1 - TAX_RATE)) / base) : gap("negativeBase");
-  })();
-
-  const shareChange = ((): KpiReading => {
-    const [s, before] = c.shares;
-    if (s === null) return gap("shares");
-    if (before === null) return gap("priorYear");
-    return before > 0 ? pct(s / before - 1) : gap("negativeBase");
-  })();
-
-  // Net debt = long-term debt + debt due within a year − cash − short-term investments. The last
-  // three are added when the filing reports them; long-term debt and cash are required.
-  const netDebtToEbitda = ((): KpiReading => {
-    const debt = now.at("longTermDebt");
-    const cash = now.at("cash");
-    if (debt === null) return gap("debt");
-    if (cash === null) return gap("cash");
-    const dep = now.flow("depreciation");
-    if (opInc === null || dep === null) return gap("ebitda");
-    const ebitda = opInc + dep;
-    if (ebitda <= 0) return gap("negativeEbitda");
-    const net = debt + (now.at("currentDebt") ?? 0) - cash - (now.at("shortTermInvestments") ?? 0);
-    return { value: round(net / ebitda, "x") };
-  })();
 
   const p = now.period;
   return {
@@ -189,15 +148,7 @@ export function kpiSnapshot(fin: Pick<Financials, "annual" | "quarterly"> & { ci
     end: p.end,
     prior: prior ? { label: prior.period.label, end: prior.period.end } : null,
     filing: p.accn ? { accn: p.accn, form: p.form ?? null, filed: p.filed ?? null } : null,
-    values: {
-      revenueGrowth,
-      grossMargin: margin(gross, "grossProfit"),
-      operatingMargin: margin(opInc, "operatingIncome"),
-      fcfMargin: margin(ocf !== null && capex !== null ? ocf - capex : null, "cashFlow"),
-      roic,
-      shareChange,
-      netDebtToEbitda,
-    },
+    values: Object.fromEntries(KPI_KEYS.map((k) => [k, read(k)])) as Record<KpiKey, KpiReading>,
   };
 }
 

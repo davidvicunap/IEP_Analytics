@@ -1,6 +1,7 @@
 import {
   Activity,
   Calendar,
+  ChartLine,
   Check,
   ChevronDown,
   ChevronUp,
@@ -13,6 +14,7 @@ import {
   History,
   Info,
   Keyboard,
+  LayoutDashboard,
   LayoutGrid,
   Maximize2,
   Minimize2,
@@ -57,6 +59,8 @@ function icon(Glyph: LucideIcon) {
 }
 
 export const SearchIcon = icon(Search);
+export const ChartIcon = icon(ChartLine);
+export const BoardIcon = icon(LayoutDashboard);
 export const SunIcon = icon(Sun);
 export const MoonIcon = icon(Moon);
 export const CloseIcon = icon(X);

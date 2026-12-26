@@ -5,18 +5,19 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { BacktestIcon, ChevronDownIcon, CloseIcon, FileTextIcon, KeyboardIcon, RiskIcon, SearchIcon } from "./icons";
+import { BacktestIcon, BoardIcon, ChevronDownIcon, CloseIcon, FileTextIcon, KeyboardIcon, RiskIcon, SearchIcon } from "./icons";
 import { openShortcuts } from "./Shortcuts";
 import { Kbd } from "./ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
 
 /**
- * "More": what sits beside the research: your portfolio's risk, the backtester and how numbers
+ * "More": what sits beside the research: your boards of charts, your portfolio's risk, the backtester and how numbers
  * are calculated.
  * The research itself, the list and the screener are in the main navigation.
  */
 export const EXPLORE = [
+  { key: "boards", href: "/boards", Icon: BoardIcon },
   { key: "portfolio", href: "/portfolio", Icon: RiskIcon },
   { key: "backtest", href: "/backtest", Icon: BacktestIcon },
   { key: "methodology", href: "/methodology", Icon: FileTextIcon },

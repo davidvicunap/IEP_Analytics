@@ -3,7 +3,7 @@
 // David Clark, "Warren Buffett and the Interpretation of Financial Statements" (2008), and are
 // shown next to every result. Descriptive, never a recommendation. Pure functions: the server
 // route loads the statements and the same code runs in tests.
-import { TAX_RATE, type BusinessType } from "./ratios";
+import { metricValue, over, type BusinessType, type DerivedKey, type Figures } from "./metrics";
 import type { LineKey, SharesHistory, StatementSet } from "./secFinancials";
 
 export const QUALITY_YEARS = 10;
@@ -122,7 +122,6 @@ export function yearRows(set: StatementSet, splits: SharesHistory["splits"]): Ye
   });
 }
 
-const ratio = (a: number | null, b: number | null) => (a !== null && b !== null && b > 0 ? a / b : null);
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
@@ -136,18 +135,21 @@ export function cagr(first: number | null, last: number | null, years: number): 
   return (last / first) ** (1 / years) - 1;
 }
 
-// Per-year series used by the checks and the trend charts.
-export const roicOf = (r: YearRow) =>
-  r.operatingIncome !== null && r.equity !== null && r.longTermDebt !== null
-    ? ratio(r.operatingIncome * (1 - TAX_RATE), r.equity + r.longTermDebt)
-    : null;
-export const roeOf = (r: YearRow) => ratio(r.netIncome, r.equity);
-export const roaOf = (r: YearRow) => ratio(r.netIncome, r.assets);
-export const grossMarginOf = (r: YearRow) => ratio(r.grossProfit, r.revenue);
-export const operatingMarginOf = (r: YearRow) => ratio(r.operatingIncome, r.revenue);
-export const netMarginOf = (r: YearRow) => ratio(r.netIncome, r.revenue);
-export const fcfMarginOf = (r: YearRow) => ratio(r.fcf, r.revenue);
-export const bookValuePerShareOf = (r: YearRow) => ratio(r.equity, r.shares);
+// Per-year series used by the checks and the trend charts, with the catalogue's formulas (lib/metrics.ts).
+const LINE_OF: Partial<Record<LineKey, keyof YearRow>> = {
+  revenue: "revenue", grossProfit: "grossProfit", operatingIncome: "operatingIncome", netIncome: "netIncome", dilutedShares: "shares",
+  equity: "equity", totalAssets: "assets", longTermDebt: "longTermDebt",
+};
+const figures = (r: YearRow): Figures => ({ at: (k) => (LINE_OF[k] ? (r[LINE_OF[k]] as number | null) : null), before: null });
+const metric = (k: DerivedKey) => (r: YearRow) => metricValue(k, figures(r));
+export const roicOf = metric("roic");
+export const roeOf = metric("roe");
+export const roaOf = metric("roa");
+export const grossMarginOf = metric("grossMargin");
+export const operatingMarginOf = metric("operatingMargin");
+export const netMarginOf = metric("netMargin");
+export const fcfMarginOf = (r: YearRow) => over(r.fcf, r.revenue);
+export const bookValuePerShareOf = metric("bookValuePerShare");
 
 /** A return that must clear a bar in most years. */
 function persistent(key: CheckKey, rows: YearRow[], of: (r: YearRow) => number | null, bar: number): QualityCheck {

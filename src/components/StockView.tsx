@@ -24,7 +24,8 @@ import { Skeleton, StatusMessage } from "./ui";
 // Views other than the chart load their code on first visit (then stay mounted).
 const loading = () => <Skeleton className="h-96" />;
 const About = dynamic(() => import("./desk/About"), { loading });
-const RatiosPanel = dynamic(() => import("./RatiosPanel"), { loading });
+const RatiosView = dynamic(() => import("./metrics/RatiosView"), { loading });
+const SegmentsView = dynamic(() => import("./metrics/SegmentsView"), { loading });
 const ValuationPanel = dynamic(() => import("./ValuationPanel"), { loading });
 const FinancialStatements = dynamic(() => import("./FinancialStatements"), { loading });
 const FinancialHighlights = dynamic(() => import("./FinancialHighlights"), { loading });
@@ -59,6 +60,16 @@ function Deep({ children }: { children: React.ReactNode }) {
         <DeepI18n>{children}</DeepI18n>
       </Suspense>
     </SectionBoundary>
+  );
+}
+
+/** The ratios used to close this page; they have their own view now. */
+function RatiosLink({ onOpen }: { onOpen: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button type="button" onClick={onOpen} className="link mt-6 inline-flex min-h-11 items-center text-ui">
+      {t.ratios.open}
+    </button>
   );
 }
 
@@ -121,6 +132,14 @@ export default function StockView({
               <Deep>
                 <FinancialStatements symbol={symbol} statement={n} title={picker} state={state} go={go} />
               </Deep>
+            ) : n === "ratios" ? (
+              <Deep>
+                <RatiosView symbol={symbol} title={picker} state={state} go={go} />
+              </Deep>
+            ) : n === "segments" ? (
+              <Deep>
+                <SegmentsView symbol={symbol} title={picker} state={state} go={go} />
+              </Deep>
             ) : (
               <>
                 {picker}
@@ -132,14 +151,12 @@ export default function StockView({
                       </Deep>
                       <Deep>
                         <FinancialHighlights symbol={symbol} />
-                      </Deep>
-                      <Deep>
-                        <RatiosPanel symbol={symbol} />
+                        <RatiosLink onOpen={() => go.view("ratios")} />
                       </Deep>
                     </div>
                   ) : n === "management" ? (
                     <Deep>
-                      <ManagementCard symbol={symbol} />
+                      <ManagementCard symbol={symbol} onSegments={() => go.view("segments")} />
                     </Deep>
                   ) : n === "compare" ? (
                     <Deep>

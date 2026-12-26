@@ -1,6 +1,9 @@
 // Financial ratios with context: the same formulas run on a company's own history (from its
 // SEC statements) and on its peers (SEC frames), so percentiles compare like with like.
-import type { StatementSet } from "./secFinancials";
+import { METRICS, businessType, metricValue, type BusinessType, type DerivedKey, type Figures } from "./metrics";
+import type { LineKey, StatementSet } from "./secFinancials";
+
+export { TAX_RATE, businessType, type BusinessType } from "./metrics";
 
 export type RatioKey =
   | "grossMargin" | "operatingMargin" | "netMargin" | "fcfMargin"
@@ -9,7 +12,6 @@ export type RatioKey =
   | "revenueGrowth" | "epsGrowth";
 
 export type RatioGroup = "profitability" | "returns" | "health" | "growth";
-export type BusinessType = "general" | "bank" | "insurance" | "reit";
 export type RatioNote = "negativeEquity" | "smallEquity" | "negativeBase" | "revenueAmbiguous";
 
 /** Raw annual figures a ratio needs. Balance-sheet values are at the period end. */
@@ -29,6 +31,7 @@ export interface RatioInputs {
   longTermDebt?: number;
   currentDebt?: number;
   cash?: number;
+  shortTermInvestments?: number;
   depreciation?: number;
   // For the screener's Piotroski F and Altman Z″ (lib/factors.ts).
   currentAssets?: number;
@@ -46,64 +49,71 @@ export interface RatioInputs {
 }
 export const INPUT_KEYS: (keyof RatioInputs)[] = [
   "revenue", "revenuePrev", "grossProfit", "costOfRevenue", "operatingIncome", "netIncome",
-  "eps", "epsPrev", "ocf", "capex", "equity", "assets", "longTermDebt", "currentDebt", "cash", "depreciation",
+  "eps", "epsPrev", "ocf", "capex", "equity", "assets", "longTermDebt", "currentDebt", "cash", "shortTermInvestments", "depreciation",
   "currentAssets", "currentLiabilities", "retainedEarnings", "totalLiabilities", "dilutedShares", "assetsPrev", "revenueAmbiguous",
   "stockComp", "dividendsPaid", "buybacks", "interestExpense",
 ];
 
-/** Ratios divided by (or growing from) revenue. */
-export const REVENUE_BASED = new Set<RatioKey>(["grossMargin", "operatingMargin", "netMargin", "fcfMargin", "revenueGrowth"]);
 
-/** US federal statutory rate, used to put operating income on an after-tax basis for ROIC. */
-export const TAX_RATE = 0.21;
+/** The statement line behind each input: the SEC's frames and the statements name the same figures differently. */
+const INPUT_OF: Partial<Record<LineKey, keyof RatioInputs>> = {
+  revenue: "revenue", grossProfit: "grossProfit", costOfRevenue: "costOfRevenue", operatingIncome: "operatingIncome", netIncome: "netIncome", epsDiluted: "eps",
+  operatingCashFlow: "ocf", capex: "capex", equity: "equity", totalAssets: "assets", longTermDebt: "longTermDebt", currentDebt: "currentDebt", cash: "cash",
+  shortTermInvestments: "shortTermInvestments", depreciation: "depreciation", currentAssets: "currentAssets", currentLiabilities: "currentLiabilities",
+  retainedEarnings: "retainedEarnings", totalLiabilities: "totalLiabilities", dilutedShares: "dilutedShares", stockComp: "stockComp", dividendsPaid: "dividendsPaid",
+  buybacks: "buybacks", interestExpense: "interestExpense",
+};
+/** The year-before figures a row carries itself. */
+const PREV_OF: Partial<Record<LineKey, keyof RatioInputs>> = { revenue: "revenuePrev", epsDiluted: "epsPrev", totalAssets: "assetsPrev" };
+
+const num = (v: number | undefined): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+/** A row of inputs as the catalogue reads a period: its lines, and the year before's from the row or from `prior`. */
+export function figuresOf(i: RatioInputs, prior: RatioInputs | null = null): Figures {
+  const from = (r: RatioInputs, map: typeof INPUT_OF) => (line: LineKey) => {
+    const k = map[line];
+    return k ? num(r[k]) : null;
+  };
+  const own = from(i, PREV_OF);
+  const older = prior ? from(prior, INPUT_OF) : null;
+  return { at: from(i, INPUT_OF), before: (line) => (PREV_OF[line] ? own(line) : (older?.(line) ?? null)) };
+}
+
+/**
+ * A metric for one company's year in the SEC's frames, as the score, the screener and the ratios'
+ * industry comparison read it: null when it doesn't fit the business, or when it rests on revenue
+ * and the SEC data has two totals for it.
+ */
+export function frameMetric(key: DerivedKey, type: BusinessType, cur: RatioInputs, prior: RatioInputs | null = null): number | null {
+  if (!METRICS[key].appliesTo.includes(type) || (METRICS[key].onRevenue && cur.revenueAmbiguous)) return null;
+  return metricValue(key, figuresOf(cur, prior));
+}
 
 interface RatioDef {
   key: RatioKey;
   group: RatioGroup;
   better: "higher" | "lower";
-  appliesTo: BusinessType[];
+  appliesTo: readonly BusinessType[];
   compute: (i: RatioInputs) => number | null;
 }
 
-const ALL: BusinessType[] = ["general", "bank", "insurance", "reit"];
-const NON_FIN: BusinessType[] = ["general", "reit"];
-const ok = (...v: (number | undefined)[]) => v.every((x) => typeof x === "number" && Number.isFinite(x));
-const div = (a: number | undefined, b: number | undefined, positiveBase = true) =>
-  ok(a, b) && (positiveBase ? b! > 0 : b !== 0) ? a! / b! : null;
-
-export const RATIOS: RatioDef[] = [
-  {
-    key: "grossMargin", group: "profitability", better: "higher", appliesTo: ["general"],
-    compute: (i) => div(i.grossProfit ?? (ok(i.revenue, i.costOfRevenue) ? i.revenue! - i.costOfRevenue! : undefined), i.revenue),
-  },
-  { key: "operatingMargin", group: "profitability", better: "higher", appliesTo: NON_FIN, compute: (i) => div(i.operatingIncome, i.revenue) },
-  // Banks and insurers have no comparable "revenue" (filers tag fees only, gross interest
-  // income or net revenue), so revenue-based ratios are left out for them.
-  { key: "netMargin", group: "profitability", better: "higher", appliesTo: NON_FIN, compute: (i) => div(i.netIncome, i.revenue) },
-  {
-    key: "fcfMargin", group: "profitability", better: "higher", appliesTo: NON_FIN,
-    compute: (i) => (ok(i.ocf, i.capex) ? div(i.ocf! - i.capex!, i.revenue) : null),
-  },
-  { key: "roe", group: "returns", better: "higher", appliesTo: ALL, compute: (i) => div(i.netIncome, i.equity) },
-  { key: "roa", group: "returns", better: "higher", appliesTo: ALL, compute: (i) => div(i.netIncome, i.assets) },
-  {
-    key: "roic", group: "returns", better: "higher", appliesTo: ["general"],
-    compute: (i) => (ok(i.operatingIncome, i.equity, i.longTermDebt) ? div(i.operatingIncome! * (1 - TAX_RATE), i.equity! + i.longTermDebt!) : null),
-  },
-  { key: "debtToEquity", group: "health", better: "lower", appliesTo: NON_FIN, compute: (i) => div(i.longTermDebt, i.equity) },
-  { key: "equityToAssets", group: "health", better: "higher", appliesTo: ["bank", "insurance"], compute: (i) => div(i.equity, i.assets) },
-  { key: "revenueGrowth", group: "growth", better: "higher", appliesTo: NON_FIN, compute: (i) => (ok(i.revenue) ? (div(i.revenue, i.revenuePrev) ?? NaN) - 1 : null) },
-  { key: "epsGrowth", group: "growth", better: "higher", appliesTo: ALL, compute: (i) => (ok(i.eps) ? (div(i.eps, i.epsPrev) ?? NaN) - 1 : null) },
+const KEYS: [RatioKey, RatioGroup][] = [
+  ["grossMargin", "profitability"], ["operatingMargin", "profitability"], ["netMargin", "profitability"], ["fcfMargin", "profitability"],
+  ["roe", "returns"], ["roa", "returns"], ["roic", "returns"],
+  ["debtToEquity", "health"], ["equityToAssets", "health"],
+  ["revenueGrowth", "growth"], ["epsGrowth", "growth"],
 ];
+/** The ratios compared with an industry, with the catalogue's formulas (lib/metrics.ts). */
+export const RATIOS: RatioDef[] = KEYS.map(([key, group]) => ({ key, group, better: METRICS[key].better!, appliesTo: METRICS[key].appliesTo, compute: (i) => metricValue(key, figuresOf(i)) }));
+
+/** Ratios divided by (or growing from) revenue. */
+export const REVENUE_BASED = new Set<RatioKey>(KEYS.map(([k]) => k).filter((k) => METRICS[k].onRevenue));
+
+const ok = (...v: (number | undefined)[]) => v.every((x) => typeof x === "number" && Number.isFinite(x));
 
 /** Every ratio for one period; null when an input is missing or the base is zero/negative. */
 export function computeRatios(i: RatioInputs): Record<RatioKey, number | null> {
-  const out = {} as Record<RatioKey, number | null>;
-  for (const r of RATIOS) {
-    const v = r.compute(i);
-    out[r.key] = v !== null && Number.isFinite(v) ? v : null;
-  }
-  return out;
+  return Object.fromEntries(RATIOS.map((r) => [r.key, r.compute(i)])) as Record<RatioKey, number | null>;
 }
 
 /** Why a ratio is missing or needs care, so the UI can say it instead of showing a bare dash. */
@@ -117,15 +127,6 @@ export function ratioNote(key: RatioKey, i: RatioInputs, type: BusinessType): Ra
   if (REVENUE_BASED.has(key) && i.revenueAmbiguous) return "revenueAmbiguous";
   if (key === "epsGrowth" && ok(i.epsPrev) && i.epsPrev! <= 0) return "negativeBase";
   return null;
-}
-
-/** SIC ranges with their own metric sets (CFA review: banks, insurers and REITs differ). */
-export function businessType(sic: number | null | undefined): BusinessType {
-  if (!sic) return "general";
-  if ((sic >= 6000 && sic <= 6199) || sic === 6211) return "bank";
-  if (sic >= 6300 && sic <= 6411) return "insurance";
-  if (sic === 6798) return "reit";
-  return "general";
 }
 
 export const applies = (key: RatioKey, type: BusinessType) => RATIOS.find((r) => r.key === key)!.appliesTo.includes(type);
@@ -175,6 +176,7 @@ export function inputsFromStatements(set: StatementSet): RatioInputs[] {
       longTermDebt: v("longTermDebt", i),
       currentDebt: v("currentDebt", i),
       cash: v("cash", i),
+      shortTermInvestments: v("shortTermInvestments", i),
       depreciation: v("depreciation", i),
       currentAssets: v("currentAssets", i),
       currentLiabilities: v("currentLiabilities", i),

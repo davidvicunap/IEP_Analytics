@@ -14,6 +14,7 @@ import { useFinancials } from "../financialsHooks";
 import { ExternalIcon } from "../icons";
 import { IssueNote, Skeleton } from "../ui";
 import InFiling from "./InFiling";
+import Periods from "./Periods";
 import type { DeskActions } from "./useDeskState";
 
 /** "+31.6%" / "−4.0%": a change always carries its sign (statements keep parentheses for negatives). */
@@ -119,44 +120,20 @@ function Origin({ cell, ttm, balance, form, filed }: { cell: Cell; ttm: boolean;
   );
 }
 
-/** The line in every period it was reported: a bar's length is the figure, and a row picks that period. */
+/** The line in every period it was reported. */
 function History({ columns, line, statement, picked, per, onPick }: { columns: ReturnType<typeof statementColumns>; line: LineKey; statement: StatementKey; picked: Figure; per: Per; onPick: (back: number | "ttm") => void }) {
   const { t, lang } = useI18n();
   const F = t.fin.figure;
   const rows = lineHistory(columns, line, statement, per === "annual" ? 10 : 12);
-  if (rows.length < 2) return null;
   const kind = STATEMENT_ROWS[statement].find((r) => r.key === line)?.kind;
-  const max = Math.max(...rows.map((r) => Math.abs(r.cell.value!))) || 1;
-  const scale = pickScale(max);
+  const scale = pickScale(Math.max(...rows.map((r) => Math.abs(r.cell.value!))) || 1);
   const fmt = (v: number) => (kind === "perShare" ? fmtPerShare(v, lang) : fmtScaled(v, scale, lang));
   return (
-    <section className="mt-7" aria-label={F.history}>
-      <h3 className="flex items-baseline justify-between gap-3 text-ui font-semibold">
-        {per === "annual" ? F.everyYear : F.everyQuarter}
-        <span className="text-xs font-normal text-muted-foreground">{kind === "perShare" ? t.fin.perShareUnit : kind === "shares" ? fill(t.fin.sharesUnit, { unit: t.fin.units[scale.unit] }) : fill(F.unit, { u: t.fin.units[scale.unit] })}</span>
-      </h3>
-      <ul className="mt-1.5">
-        {rows.map((r) => {
-          const on = r.column === picked.column;
-          const v = r.cell.value!;
-          return (
-            <li key={r.column.period.end}>
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => onPick(backOf(columns, r.column))}
-                className={`-mx-2 grid min-h-11 w-[calc(100%+1rem)] grid-cols-[4.75rem_1fr_4.5rem] items-center gap-2 rounded-md px-2 text-left text-ui tabular-nums sm:min-h-8 ${on ? "bg-info-bg font-semibold" : "hover:bg-muted"}`}
-              >
-                <span className={on ? "" : "text-muted-foreground"}>{r.column.period.label}</span>
-                <span aria-hidden="true" className="h-2">
-                  <span className="block h-full rounded-[2px]" style={{ width: `${Math.max(1, (Math.abs(v) / max) * 100)}%`, background: v < 0 ? "var(--chart-negative)" : "var(--chart-1)", opacity: on ? 1 : 0.45 }} />
-                </span>
-                <span className="text-right">{fmt(v)}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <Periods
+      title={per === "annual" ? F.everyYear : per === "quarterly" ? F.everyQuarter : t.metrics.card.each}
+      name={F.history}
+      unit={kind === "perShare" ? t.fin.perShareUnit : kind === "shares" ? fill(t.fin.sharesUnit, { unit: t.fin.units[scale.unit] }) : fill(F.unit, { u: t.fin.units[scale.unit] })}
+      rows={rows.map((r) => ({ key: r.column.period.end, label: r.column.period.label, value: r.cell.value!, text: fmt(r.cell.value!), on: r.column === picked.column, onPick: () => onPick(backOf(columns, r.column)) }))}
+    />
   );
 }

@@ -7,7 +7,7 @@ const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOStr
 describe("what is recorded", () => {
   it("only known event names and small, non-identifying properties", () => {
     expect(isEventName("visit")).toBe(true);
-    for (const n of ["company_switched", "figure_opened", "figure_in_filing", "filing_read", "filing_found", "filing_searched"]) expect(isEventName(n), n).toBe(true);
+    for (const n of ["company_switched", "line_charted", "line_compared", "chart_saved", "figure_opened", "figure_in_filing", "filing_read", "filing_found", "filing_searched"]) expect(isEventName(n), n).toBe(true);
     expect(isEventName("bought_ORCL")).toBe(false);
     expect(cleanProps({ by: "keys", symbol: "ORCL" })).toEqual({ by: "keys" });
     expect(cleanProps({ channel: "telegram", n: 3, ok: true, symbol: "ORCL", note: "free text here", "bad key": 1 })).toEqual({ channel: "telegram", n: 3, ok: true });

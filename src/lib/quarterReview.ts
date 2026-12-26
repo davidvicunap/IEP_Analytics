@@ -1,8 +1,8 @@
 // The latest quarter at a glance: each key figure against the same quarter a year earlier
-// (the fair comparison for seasonal businesses) and against the quarter before. Built on the
-// same split-adjusted quarterly series as the chart generator. Pure.
-import { fundamentalSeries } from "./periodSeries";
-import type { SharesHistory, StatementSet } from "./secFinancials";
+// (the fair comparison for seasonal businesses) and against the quarter before. The figures are
+// the statements' own quarters and the catalogue's margins (lib/metrics.ts). Pure.
+import { growth, metricValue, type MetricKey } from "./metrics";
+import type { LineKey, StatementSet } from "./secFinancials";
 
 export const QUARTER_METRICS = ["revenue", "grossMargin", "operatingMargin", "netIncome", "eps", "freeCashFlow"] as const;
 export type QuarterMetric = (typeof QUARTER_METRICS)[number];
@@ -30,11 +30,19 @@ export interface QuarterReview {
   rows: QuarterRow[];
 }
 
+const METRIC: Record<QuarterMetric, MetricKey> = { revenue: "revenue", grossMargin: "grossMargin", operatingMargin: "operatingMargin", netIncome: "netIncome", eps: "epsDiluted", freeCashFlow: "freeCashFlow" };
+
 function change(key: QuarterMetric, now: number | null, base: number | null): number | null {
   if (now === null || base === null) return null;
   if (IS_MARGIN.has(key)) return now - base;
-  // A percentage only means something between two positive figures: from or into a loss it's shown as "—".
-  return base > 0 && now >= 0 ? now / base - 1 : null;
+  // From a loss there is no percentage, and one from a profit into a loss says less than the two figures beside it.
+  return now >= 0 ? growth(base, now) : null;
+}
+
+/** Calendar quarter of a period end ("2024-Q3"). Ends a few days into a month count for the month before. */
+export function calendarQuarter(end: string): string {
+  const d = new Date(Date.parse(end) - 10 * 86_400_000);
+  return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`;
 }
 
 function shiftQuarter(key: string, by: number): string {
@@ -43,18 +51,19 @@ function shiftQuarter(key: string, by: number): string {
   return `${Math.floor(i / 4)}-Q${(i % 4) + 1}`;
 }
 
-export function quarterReview(quarterly: StatementSet, splits: SharesHistory["splits"]): QuarterReview | null {
-  const s = fundamentalSeries(quarterly, splits, "quarterly");
-  const last = s.keys.length - 1;
+export function quarterReview(quarterly: StatementSet): QuarterReview | null {
+  const { periods, lines } = quarterly;
+  const last = periods.length - 1;
   if (last < 0) return null;
-  const key = s.keys[last];
-  const at = (k: string) => {
-    const i = s.keys.indexOf(k);
+  const quarters = periods.map((p) => calendarQuarter(p.end));
+  const at = (q: string) => {
+    const i = quarters.indexOf(q);
     return i < 0 ? null : i;
   };
-  const iYear = at(shiftQuarter(key, -4));
-  const iPrior = at(shiftQuarter(key, -1));
-  const value = (m: QuarterMetric, i: number | null) => (i === null ? null : (s.values[m]?.[i] ?? null));
+  const iYear = at(shiftQuarter(quarters[last], -4));
+  const iPrior = at(shiftQuarter(quarters[last], -1));
+  const cell = (k: LineKey, i: number) => lines[k]?.[i]?.value ?? null;
+  const value = (m: QuarterMetric, i: number | null) => (i === null ? null : metricValue(METRIC[m], { at: (k) => cell(k, i), before: null }));
   const rows = QUARTER_METRICS.map((m): QuarterRow => {
     const now = value(m, last);
     const yearAgo = value(m, iYear);
@@ -62,15 +71,14 @@ export function quarterReview(quarterly: StatementSet, splits: SharesHistory["sp
     return { key: m, now, yearAgo, prior, vsYearAgo: change(m, now, yearAgo), vsPrior: change(m, now, prior) };
   });
   if (rows.every((r) => r.now === null)) return null;
-  const period = (i: number | null) => (i === null ? undefined : quarterly.periods.find((p) => p.end === s.ends[i]));
-  const p = period(last);
+  const p = periods[last];
   return {
-    quarter: key,
-    label: p?.label ?? key,
-    end: s.ends[last],
-    yearAgoLabel: period(iYear)?.label ?? null,
-    priorLabel: period(iPrior)?.label ?? null,
-    filing: p?.accn ? { accn: p.accn, form: p.form ?? null, filed: p.filed ?? null } : null,
+    quarter: quarters[last],
+    label: p.label,
+    end: p.end,
+    yearAgoLabel: iYear === null ? null : periods[iYear].label,
+    priorLabel: iPrior === null ? null : periods[iPrior].label,
+    filing: p.accn ? { accn: p.accn, form: p.form ?? null, filed: p.filed ?? null } : null,
     rows,
   };
 }

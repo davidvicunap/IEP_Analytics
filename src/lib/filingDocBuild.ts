@@ -26,7 +26,8 @@ const QUARTERLY: Record<string, KnownSection>[] = [
 ];
 
 const ITEM = /^(?:part\s+(iv|i{1,3})\s*[,.:\-–—]?\s*)?items?[\s ]*(\d{1,2}[a-d]?)\b\s*[.:\-–—]?\s*(.*)$/i;
-const ITEM_8K = /^item[\s ]*(\d\.\d\d)\b\s*[.:\-–—]?\s*(.*)$/i;
+/** "Item 9.01(d). Financial Statements and Exhibits": some forms name the paragraph too, which isn't part of the title. */
+const ITEM_8K = /^item[\s ]*(\d\.\d\d)\b\s*[.:\-–—]?\s*(?:\([a-z]\)\s*[.:]?\s*)?(.*)$/i;
 
 /** The item a short heading line announces ("1a" for "Item 1A. Risk Factors"), or null for a reference inside a sentence. */
 function itemLine(b: HtmlBlock): { item: string; rest: string } | null {

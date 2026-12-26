@@ -386,6 +386,22 @@ export const segmentReports = pgTable(
 );
 
 /**
+ * Figures a company gives in words (lib/companyKpis.ts: "Azure and other cloud services revenue
+ * increased 41%"), read once from each 10-K, 10-Q and year-end press release of the last five years.
+ */
+export const kpiReports = pgTable(
+  "kpi_reports",
+  {
+    cik: integer("cik").notNull(),
+    accn: text("accn").notNull(),
+    status: text("status").notNull(), // "ok" | "failed"
+    result: jsonb("result"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.accn] })],
+);
+
+/**
  * Management report card, promises against results (lib/promises.ts): the outlook sentences in a
  * 10-K's MD&A, read once per filing. A failed read is kept with its time and retried later.
  */

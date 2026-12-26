@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { carried, createStepper, modernSearch, neighbor, readDesk, recentRows, SETTLE_MS, statementOf, swipeStep, switchHref, symbolOf } from "./desk";
+import { carried, createStepper, modernSearch, neighbor, numbersHref, readDesk, recentRows, SETTLE_MS, statementOf, swipeStep, switchHref, symbolOf, viewOf } from "./desk";
 
 describe("what an address opens", () => {
   it("opens on the chart, and Numbers on the income statement", () => {
@@ -17,6 +17,21 @@ describe("what an address opens", () => {
     expect(readDesk("?doc=0000950170-26-012345").doc).toEqual({ kind: null, accn: "0000950170-26-012345" });
     expect(readDesk("?doc=10-Q&s=mdna_s253&at=271.4.3")).toMatchObject({ doc: { kind: "10-Q", accn: null }, section: "mdna_s253", at: { block: 271, row: 4, cell: 3 } });
     expect(readDesk("?tab=numbers&view=compare&with=ko")).toMatchObject({ numbers: "compare", other: "KO" });
+  });
+
+  it("reads the chart above a table, the last 12 months and the breakdown asked for", () => {
+    expect(readDesk("?tab=numbers&view=ratios&per=ttm&m=roic&vs=KO,,~roe")).toMatchObject({ numbers: "ratios", per: "ttm", chart: { line: "roic", vs: [{ symbol: "KO", line: null }, null, { symbol: null, line: "roe" }] } });
+    expect(readDesk("?tab=numbers&view=segments&by=regions&line=segments:Cloud&back=3")).toMatchObject({ numbers: "segments", by: "regions", line: "segments:Cloud", back: 3 });
+    expect(readDesk("?tab=numbers&view=segments&find=azure+growth").find).toBe("azure growth");
+    expect(readDesk("?tab=numbers&m=nope&by=planets").chart).toBeNull();
+    expect(readDesk("?tab=numbers&m=nope&by=planets").by).toBeNull();
+  });
+
+  it("writes the address that opens a line where its table is", () => {
+    expect([viewOf("capex"), viewOf("roic"), viewOf("segments:Cloud"), viewOf("kpi:azure-revenue")]).toEqual(["cashflow", "ratios", "segments", "segments"]);
+    const href = numbersHref("BRK-B", { chart: { line: "roic", vs: [{ symbol: "KO", line: null }] }, line: "roic", back: 2, per: "ttm", years: "10", mode: "values" });
+    expect(href).toBe("/stock/BRK-B?tab=numbers&view=ratios&per=ttm&m=roic&vs=KO&line=roic&back=2");
+    expect(readDesk(href.slice(href.indexOf("?")))).toMatchObject({ numbers: "ratios", per: "ttm", chart: { line: "roic" }, line: "roic", back: 2 });
   });
 
   it("ignores what it doesn't know", () => {
@@ -62,6 +77,11 @@ describe("switching company", () => {
     expect(switchHref("KO", "/stock/MSFT", search)).toBe(`/stock/KO${search}`);
     expect(switchHref("KO", "/stock/MSFT", "")).toBe("/stock/KO");
     expect(switchHref("BRK-B", "/stock/KO", "?tab=research")).toBe("/stock/BRK-B?tab=research");
+  });
+
+  it("keeps a metric's chart and who it's compared with; another company's own lines stay behind", () => {
+    expect(switchHref("KO", "/stock/MSFT", "?tab=numbers&view=income&m=revenue&vs=NVDA")).toBe("/stock/KO?tab=numbers&view=income&m=revenue&vs=NVDA");
+    expect(carried("?tab=numbers&view=segments&m=segments%3ACloud&line=segments%3ACloud&back=1&find=azure")).toBe("tab=numbers&view=segments");
   });
 
   it("opens the next company's own latest report, not the last one's filing", () => {

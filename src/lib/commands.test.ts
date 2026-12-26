@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { commandsFor, hrefFor, normalize, parse, type Command, type Context } from "./commands";
+import { commandsFor, hrefFor, lineAsked, normalize, parse, type Command, type Context } from "./commands";
 
 const ctx = (over: Partial<Context> = {}): Context => ({ recent: [], following: [], results: [], ...over });
-const hrefs = (cs: Command[]) => cs.map((c) => (c.type === "stock" || c.type === "doc" || c.type === "figure" ? hrefFor(c) : c.type === "page" ? `page:${c.page}` : c.type === "setting" ? `set:${c.setting}` : c.type === "shortcuts" ? "shortcuts" : `${c.on ? "follow" : "unfollow"}:${c.symbol}`));
+const hrefs = (cs: Command[]) => cs.map((c) => (c.type === "stock" || c.type === "doc" || c.type === "figure" || c.type === "line" ? hrefFor(c) : c.type === "page" ? `page:${c.page}` : c.type === "setting" ? `set:${c.setting}` : c.type === "shortcuts" ? "shortcuts" : `${c.on ? "follow" : "unfollow"}:${c.symbol}`));
 
 describe("reading a line", () => {
   it("ignores case and accents", () => {
@@ -101,14 +101,54 @@ describe("commands for a line", () => {
   });
 
   it("opens a figure by its name, on the statement that has it", () => {
-    expect(hrefs(commandsFor("msft revenue", ctx()))).toEqual(["/stock/MSFT?tab=numbers&view=income&line=revenue"]);
-    expect(hrefs(commandsFor("ko ingresos", ctx()))).toEqual(["/stock/KO?tab=numbers&view=income&line=revenue"]);
-    expect(hrefs(commandsFor("flujo de caja libre nvda", ctx()))).toEqual(["/stock/NVDA?tab=numbers&view=cashflow&line=freeCashFlow"]);
-    expect(hrefs(commandsFor("msft r&d", ctx()))).toEqual(["/stock/MSFT?tab=numbers&view=income&line=researchDevelopment"]);
-    expect(hrefs(commandsFor("msft revenue 10-q", ctx()))).toEqual(["/stock/MSFT?tab=numbers&view=income&per=quarterly&line=revenue"]);
+    expect(hrefs(commandsFor("msft revenue", ctx()))).toEqual(["/stock/MSFT?tab=numbers&view=income&m=revenue&line=revenue"]);
+    expect(hrefs(commandsFor("ko ingresos", ctx()))).toEqual(["/stock/KO?tab=numbers&view=income&m=revenue&line=revenue"]);
+    expect(hrefs(commandsFor("flujo de caja libre nvda", ctx()))).toEqual(["/stock/NVDA?tab=numbers&view=cashflow&m=freeCashFlow&line=freeCashFlow"]);
+    expect(hrefs(commandsFor("msft r&d", ctx()))).toEqual(["/stock/MSFT?tab=numbers&view=income&m=researchDevelopment&line=researchDevelopment"]);
+    expect(hrefs(commandsFor("msft revenue 10-q", ctx()))).toEqual(["/stock/MSFT?tab=numbers&view=income&per=quarterly&m=revenue&line=revenue"]);
     // The words that already named a view still do.
     expect(hrefs(commandsFor("msft cash", ctx()))).toEqual(["/stock/MSFT?tab=numbers&view=cashflow"]);
     expect(hrefs(commandsFor("msft resultados", ctx()))).toEqual(["/stock/MSFT?tab=numbers&view=income"]);
+  });
+
+  it("charts any ratio by its name, on the table that has it", () => {
+    expect(hrefs(commandsFor("ko roic", ctx()))).toEqual(["/stock/KO?tab=numbers&view=ratios&m=roic&line=roic"]);
+    expect(hrefs(commandsFor("margen operativo nvda", ctx()))).toEqual(["/stock/NVDA?tab=numbers&view=ratios&m=operatingMargin&line=operatingMargin"]);
+    // The longest name wins: a net debt multiple isn't net debt, nor debt.
+    expect(commandsFor("ko net debt to ebitda", ctx())[0]).toMatchObject({ type: "figure", line: "netDebtToEbitda" });
+    expect(commandsFor("ko net debt", ctx())[0]).toMatchObject({ type: "figure", line: "netDebt" });
+    expect(commandsFor("ko revenue growth", ctx())[0]).toMatchObject({ type: "figure", line: "revenueGrowth" });
+    expect(hrefs(commandsFor("ratios ko", ctx()))).toEqual(["/stock/KO?tab=numbers&view=ratios"]);
+    expect(hrefs(commandsFor("msft segmentos", ctx()))).toEqual(["/stock/MSFT?tab=numbers&view=segments"]);
+  });
+
+  it("charts one line for several companies", () => {
+    for (const q of ["nvda vs ko revenue", "nvda, ko revenue", "revenue nvda and ko", "ingresos nvda y ko", "nvda versus ko revenue"]) expect(hrefs(commandsFor(q, ctx())), q).toEqual(["/stock/NVDA?tab=numbers&view=income&m=revenue&vs=KO"]);
+    expect(hrefs(commandsFor("msft, nvda, ko, jpm, orcl roe", ctx()))).toEqual(["/stock/MSFT?tab=numbers&view=ratios&m=roe&vs=NVDA%2CKO%2CJPM%2CORCL"]);
+    expect(hrefs(commandsFor("nvda vs ko", ctx()))).toEqual(["/stock/NVDA?tab=numbers&view=compare&with=KO"]);
+    // One company's name of two words isn't two tickers.
+    expect(parse("coca cola revenue")).toMatchObject({ figure: "revenue", rest: "coca cola" });
+  });
+
+  it("looks for a company's own line when the words name nothing of ours", () => {
+    const line = "/stock/MSFT?tab=numbers&view=segments&find=azure+growth";
+    expect(hrefs(commandsFor("msft azure growth", ctx({ recent: ["MSFT"] })))[0]).toBe(line);
+    // Not one of yours: once the search finds nobody by all those words, the first is looked up alone.
+    const results = [{ symbol: "MSFT", name: "Microsoft Corp" }];
+    expect(hrefs(commandsFor("msft azure growth", ctx()))).toEqual([]);
+    expect(hrefs(commandsFor("msft azure growth", ctx({ results, first: true })))).toEqual([line]);
+    expect(hrefs(commandsFor("microsoft azure growth", ctx({ results, first: true })))).toEqual([line]);
+    // The metric's words stay in the line's name, and a company on screen needs no ticker.
+    expect(lineAsked("msft search advertising revenue")).toEqual({ company: "msft", find: "search advertising revenue" });
+    expect(hrefs(commandsFor("azure growth", ctx({ symbol: "MSFT" })))).toEqual([line]);
+    // A company the search finds by all the words is that company.
+    expect(hrefs(commandsFor("coca cola", ctx({ results: [{ symbol: "KO", name: "Coca-Cola" }] })))).toEqual(["/stock/KO"]);
+    for (const q of ["msft dcf", "follow msft", "msft", "msft 10-k"]) expect(lineAsked(q), q).toBeNull();
+  });
+
+  it("finds the boards", () => {
+    expect(hrefs(commandsFor("tableros", ctx()))).toContain("page:boards");
+    expect(hrefs(commandsFor("boards", ctx()))[0]).toBe("page:boards");
   });
 
   it("opens how much to risk in a stock's plan; there's no calculator page of its own", () => {
