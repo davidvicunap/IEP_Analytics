@@ -3,7 +3,7 @@
 // the forensic scores, Form 4 and Form 13F. No I/O here (filingWatchData.ts reads and stores);
 // every rule is tested against small fixtures, and its thresholds are on the methodology page.
 import type { Filing } from "./filingsShared";
-import { similarity, words, REWORDED } from "./filingReader";
+import { compareRisks, similarity, words, REWORDED } from "./riskChanges";
 import { ALTMAN_Z, ALTMAN_Z2, BENEISH, type ForensicScores } from "./forensic";
 import type { InsiderTx } from "./form4";
 import type { Cell, LineKey, StatementSet } from "./secFinancials";
@@ -102,6 +102,16 @@ export interface TextResult {
   lawsuits: string[] | null;
   /** True when the MD&A couldn't be found, so the outlook wasn't compared. */
   noMdna?: boolean;
+  /** 10-Ks: how many risk titles are new, reworded or gone against the year before. Missing in checks stored before it was added. */
+  risks?: { added: number; changed: number; removed: number } | null;
+}
+
+/** What the checks read of a report. */
+export interface ReportText {
+  all: string[];
+  mdna: string[] | null;
+  /** Risk titles (10-Ks); null when the report has none we can compare. */
+  risks?: string[] | null;
 }
 
 export type TextStatus = "checked" | "pending" | "failed" | "not_in_sample" | "not_applicable";
@@ -117,6 +127,8 @@ export interface WatchCard {
   accn: string | null;
   reportDate: string | null;
   url: string;
+  /** Its name in the reader (`docName`), when it opens in the app. */
+  doc: string | null;
   flags: WatchFlag[];
   figures: FigureChange[];
   text: { status: TextStatus; result: TextResult | null };
@@ -363,12 +375,13 @@ export function compareSentences(now: readonly string[], before: readonly string
 }
 
 /** Everything the text says, for one filing against the same form before it. */
-export function readText(doc: { all: string[]; mdna: string[] | null }, prior: { accn: string; filed: string; all: string[]; mdna: string[] | null } | null): TextResult {
+export function readText(doc: ReportText, prior: (ReportText & { accn: string; filed: string }) | null): TextResult {
   const all = doc.all.flatMap(sentences);
   const going = all.find(isGoingConcern) ?? null;
   const weak = all.find(isMaterialWeakness) ?? null;
   const outlook = prior && doc.mdna && prior.mdna ? compareSentences(outlookSentences(doc.mdna), outlookSentences(prior.mdna)) : null;
   const lawsuits = prior ? compareSentences(lawsuitSentences(doc.all), lawsuitSentences(prior.all)).added : null;
+  const risks = prior && doc.risks && prior.risks ? compareRisks(doc.risks, prior.risks) : null;
   return {
     goingConcern: going && quote(going),
     materialWeakness: weak && quote(weak),
@@ -376,6 +389,7 @@ export function readText(doc: { all: string[]; mdna: string[] | null }, prior: {
     outlook,
     lawsuits,
     ...(doc.mdna ? {} : { noMdna: true }),
+    ...(risks ? { risks: { added: risks.added.length, changed: risks.changed.length, removed: risks.removed.length } } : {}),
   };
 }
 

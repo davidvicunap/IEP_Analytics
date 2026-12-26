@@ -5,8 +5,9 @@
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { filingTexts, insiderChecks, insiderTransactions, researchNotes, securities, trades, userPrefs, watchChecks, watchEvents } from "@/db/schema";
-import { findSection, htmlToBlocks, itemOf, type Block } from "./filingReader";
-import { filingDocUrl, filingIndexUrl, getFilings, type Filing } from "./filings";
+import { nameOf, paragraphs, readable, sectionBlocks, sectionText } from "./filingDoc";
+import { loadDoc, recorded } from "./filingDocData";
+import { filingIndexUrl, getFilings, type Filing } from "./filings";
 import { getFinancials } from "./financials";
 import * as W from "./filingWatch";
 import type { Lang } from "./format";
@@ -15,8 +16,8 @@ import { LISTING_13F, readHolderExits } from "./institutionsData";
 import { institutionsDb } from "./institutionsSample";
 import { deliver } from "./notify";
 import { watchMessages, type PushMessage, type WatchNews } from "./push";
+import { riskTitles } from "./riskChanges";
 import { getScores } from "./scoresData";
-import { secText } from "./sec";
 import { secDb, secMissing, usingSample } from "./secSample";
 import { getSecurity } from "./securities";
 import type { DataIssue, Result } from "./types";
@@ -27,7 +28,6 @@ const DAY = 86_400_000;
 export const TEXT_RETRY_MS = 6 * 60 * 60 * 1000;
 /** Cards older than this are recorded without telling anyone (text read late for an old filing). */
 export const ANNOUNCE_DAYS = 14;
-const DOC_TIMEOUT_MS = 40_000;
 
 export type SourceState = { ok: true; at: string | null } | { ok: false; issue: DataIssue | "not_loaded" | "no_previous" };
 
@@ -46,26 +46,41 @@ export interface WatchPayload {
 
 // ---- Reading a filing's text ------------------------------------------------------------------
 
-const paragraphs = (blocks: Block[]) => blocks.flatMap((b) => (b.k === "p" ? [b.t] : []));
-
-/** The MD&A: Item 7 of a 10-K, Item 2 of a 10-Q's Part I (the longest "Item 2"). */
-export function mdnaOf(blocks: Block[], form: string): string[] | null {
-  const items = blocks.map(itemOf);
-  const mapped = form === "10-Q" ? items.map((i) => (i === "2" ? "7" : i === "7" ? null : i)) : items;
-  const s = findSection(blocks, "mdna", mapped);
-  return s ? paragraphs(s.blocks) : null;
+/** What the checks read: the whole text, the management discussion (null when the report has none we can find) and a 10-K's risk titles. */
+async function readDoc(db: Db, cik: number, f: Filing): Promise<W.ReportText> {
+  const doc = await loadDoc(db, cik, f);
+  const risks = f.form === "10-K" ? riskTitles(sectionBlocks(doc, "risks")) : [];
+  return { all: paragraphs(doc.blocks), mdna: sectionText(doc, "mdna"), risks: risks.length < 3 ? null : risks };
 }
 
-async function readDoc(cik: number, f: Filing) {
-  const blocks = htmlToBlocks(await secText(filingDocUrl(cik, f), DOC_TIMEOUT_MS));
-  return { all: paragraphs(blocks), mdna: mdnaOf(blocks, f.form) };
+/** The checks stored for some filings. In the demo, those its sample can make (both reports recorded) are made on first use. */
+export async function textResults(db: Db, cik: number, wanted: readonly Filing[], all: readonly Filing[]): Promise<Map<string, W.TextResult>> {
+  const list = wanted.filter((f) => W.PERIODIC.test(f.form));
+  if (!list.length) return new Map();
+  if (usingSample()) await checkRecorded(db, cik, list, all);
+  const rows = await db
+    .select()
+    .from(filingTexts)
+    .where(and(eq(filingTexts.cik, cik), inArray(filingTexts.accn, list.map((f) => f.accn))));
+  return new Map(rows.flatMap((r) => (r.status === "ok" && r.result ? [[r.accn, r.result as W.TextResult] as const] : [])));
+}
+
+/** The sample's own checks, each made once: only where it holds the report and the one before. */
+const sampleChecks = new Map<string, Promise<boolean>>();
+async function checkRecorded(db: Db, cik: number, list: readonly Filing[], all: readonly Filing[]) {
+  for (const f of list) {
+    const prior = W.priorOf(all, f);
+    if (!recorded(f.accn) || !prior || !recorded(prior.accn)) continue;
+    if (!sampleChecks.has(f.accn)) sampleChecks.set(f.accn, checkText(db, cik, f, all));
+    await sampleChecks.get(f.accn);
+  }
 }
 
 /** Reads a report and the same form before it, and stores what the text says (or that it failed). */
 export async function checkText(db: Db, cik: number, f: Filing, all: readonly Filing[], now = new Date()): Promise<boolean> {
   const prior = W.priorOf(all, f);
   try {
-    const [doc, before] = await Promise.all([readDoc(cik, f), prior ? readDoc(cik, prior) : null]);
+    const [doc, before] = await Promise.all([readDoc(db, cik, f), prior ? readDoc(db, cik, prior) : null]);
     const result = W.readText(doc, prior && before ? { accn: prior.accn, filed: prior.filed, ...before } : null);
     await saveText(db, cik, f, "ok", result, now);
     return true;
@@ -108,7 +123,8 @@ export async function buildWatch(symbol: string, opts: BuildOptions = {}): Promi
   const [fin, scores] = await Promise.all([getFinancials(security.symbol), getScores(security.symbol)]);
   const forensic = scores.ok ? W.forensicFlags(scores.data.scores) : new Map<string, W.WatchFlag[]>();
 
-  let texts = sample ? new Map<string, typeof filingTexts.$inferSelect>() : await textRows(db, cik);
+  if (sample) await checkRecorded(db, cik, list.filter((f) => W.PERIODIC.test(f.form)), filings.data.filings);
+  let texts = await textRows(db, cik);
   if (!sample && opts.readText) {
     let left = opts.readText;
     for (const f of list) {
@@ -133,7 +149,7 @@ export async function buildWatch(symbol: string, opts: BuildOptions = {}): Promi
     flags.push(...(forensic.get(f.accn) ?? []));
     let text: W.WatchCard["text"];
     if (!periodic) text = { status: "not_applicable", result: null };
-    else if (sample) text = { status: "not_in_sample", result: null };
+    else if (sample && !texts.has(f.accn)) text = { status: "not_in_sample", result: null };
     else {
       const row = texts.get(f.accn);
       if (row?.status === "ok" && row.result) {
@@ -142,7 +158,7 @@ export async function buildWatch(symbol: string, opts: BuildOptions = {}): Promi
         flags.push(...W.textFlags(result));
       } else text = { status: row ? "failed" : "pending", result: null };
     }
-    return { id: f.accn, kind, date: f.filed, form: f.form, accn: f.accn, reportDate: f.reportDate, url: filingIndexUrl(cik, f.accn), flags: W.sortFlags(flags), figures, text };
+    return { id: f.accn, kind, date: f.filed, form: f.form, accn: f.accn, reportDate: f.reportDate, url: filingIndexUrl(cik, f.accn), doc: readable(f) ? nameOf(f) : null, flags: W.sortFlags(flags), figures, text };
   });
 
   // Insiders selling together (Form 4s stored by the insiders job or a visit to the page).
@@ -156,7 +172,7 @@ export async function buildWatch(symbol: string, opts: BuildOptions = {}): Promi
       const txs = await db.select().from(insiderTransactions).where(and(eq(insiderTransactions.issuerCik, cik), gte(insiderTransactions.date, since)));
       for (const c of W.insiderClusters(txs)) {
         const last = [...c.sellers].sort((a, b) => (a.last < b.last ? 1 : -1))[0];
-        cards.push({ id: `insiders:${c.from}`, kind: "insiders", date: c.to, form: "4", accn: last.accn, reportDate: null, url: filingIndexUrl(cik, last.accn), flags: [{ kind: "insiderSelling", ...c }], figures: [], text: { status: "not_applicable", result: null } });
+        cards.push({ id: `insiders:${c.from}`, kind: "insiders", date: c.to, form: "4", accn: last.accn, reportDate: null, url: filingIndexUrl(cik, last.accn), doc: null, flags: [{ kind: "insiderSelling", ...c }], figures: [], text: { status: "not_applicable", result: null } });
       }
     }
   }
@@ -171,7 +187,7 @@ export async function buildWatch(symbol: string, opts: BuildOptions = {}): Promi
     else {
       institutions = { ok: true, at: ex.loadedAt };
       if (ex.exits.length)
-        cards.push({ id: `13f:${ex.period}`, kind: "institutions", date: ex.due, form: "13F-HR", accn: null, reportDate: ex.period, url: LISTING_13F, flags: [{ kind: "holderExits", period: ex.period, previous: ex.previous, holders: ex.exits }], figures: [], text: { status: "not_applicable", result: null } });
+        cards.push({ id: `13f:${ex.period}`, kind: "institutions", date: ex.due, form: "13F-HR", accn: null, reportDate: ex.period, url: LISTING_13F, doc: null, flags: [{ kind: "holderExits", period: ex.period, previous: ex.previous, holders: ex.exits }], figures: [], text: { status: "not_applicable", result: null } });
     }
   } catch {
     institutions = { ok: false, issue: "upstream" };
@@ -192,7 +208,7 @@ export async function buildWatch(symbol: string, opts: BuildOptions = {}): Promi
         scores: scores.ok ? { ok: true, at: scores.fetchedAt } : { ok: false, issue: scores.error },
         insiders,
         institutions,
-        text: sample ? { ok: false, issue: "not_in_sample" } : { ok: true, at: null },
+        text: sample && !texts.size ? { ok: false, issue: "not_in_sample" } : { ok: true, at: null },
       },
       checkedAt: checked?.checkedAt.toISOString() ?? null,
     },

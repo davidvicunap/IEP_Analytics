@@ -176,6 +176,13 @@
       "when": 1798225174760,
       "tag": "0024_period_end",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798240354448,
+      "tag": "0025_filing_docs",
+      "breakpoints": true
     }
   ]
 }

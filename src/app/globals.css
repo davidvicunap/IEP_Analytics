@@ -518,6 +518,12 @@
   outline-offset: 2px;
 }
 
+/* The reader's text takes the focus when it opens or you jump to a place in it, so the keys scroll it: not a control. */
+[data-scroller]:focus-visible,
+[data-b]:focus-visible {
+  outline: none;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--sky-300) 40%, transparent);
 }

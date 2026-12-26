@@ -3,7 +3,7 @@
 // string), so the page, the search, the command palette and the browser checks agree.
 import { STATEMENT_ROWS, type Mode } from "./financialsView";
 import type { LineKey, StatementKey } from "./secFinancials";
-import { SECTION_KEYS } from "./filingReader";
+import { docName, readDocName, readPlace, sharedSection, type DocName, type Place } from "./filingDoc";
 
 export const TABS = ["chart", "numbers", "filings", "research"] as const;
 export type Tab = (typeof TABS)[number];
@@ -35,16 +35,20 @@ export interface DeskState {
   /** The figure whose filing is beside it: a statement line, and how many periods back from the newest ("ttm": the last 12 months). */
   line: LineKey | null;
   back: number | "ttm";
-  /** The report open in the filing panel: one filing, or whichever 10-K is the latest. */
-  doc: string | null;
+  /** The report open in the filing panel: one filing, or the newest of its kind. */
+  doc: DocName | null;
+  /** Where it is open: a section or a heading, or an exact place (a figure's cell, a paragraph). */
+  section: string | null;
+  at: Place | null;
   /** The company beside this one in Compare. */
   other: string | null;
 }
 
-export const LATEST_10K = "10-K";
-const ACCN = /^\d{10}-\d{2}-\d{6}$/;
 const TICKER = /^[A-Z][A-Z.\-]{0,9}$/;
 const LINE_KEYS = new Set<string>(Object.values(STATEMENT_ROWS).flatMap((rows) => rows.map((r) => r.key)));
+/** The page itself is the full list of filings. */
+export const listsFilings = (s: Pick<DeskState, "tab" | "filings">): boolean => s.tab === "filings" && s.filings === "filings";
+
 /** The statement a line belongs to. */
 export const statementOf = (line: LineKey): StatementKey => STATEMENTS.find((s) => STATEMENT_ROWS[s].some((r) => r.key === line)) ?? "income";
 
@@ -92,6 +96,7 @@ export function readDesk(search: string): DeskState {
   const line = p.get("line");
   const back = p.get("back");
   const doc = p.get("doc");
+  const section = p.get("s");
   const other = p.get("with")?.trim().toUpperCase() ?? null;
   return {
     tab: has(TABS, tab) ? tab : "chart",
@@ -102,17 +107,19 @@ export function readDesk(search: string): DeskState {
     mode: mode === "common" || mode === "growth" ? mode : "values",
     line: line && LINE_KEYS.has(line) ? (line as LineKey) : null,
     back: back === "ttm" ? "ttm" : back && /^\d{1,3}$/.test(back) ? Number(back) : 0,
-    doc: doc && (doc === LATEST_10K || ACCN.test(doc)) ? doc : null,
+    doc: readDocName(doc),
+    section: section && /^[\w.-]{1,40}$/.test(section) ? section : null,
+    at: readPlace(p.get("at")),
     other: other && TICKER.test(other) ? other : null,
   };
 }
 
-const KEPT = ["tab", "view", "per", "yrs", "as", "line", "back", "with", "s"] as const;
+const KEPT = ["tab", "view", "per", "yrs", "as", "line", "back", "with"] as const;
 
 /**
  * What stays when the company changes: the view, how it reads, the figure picked (the same line,
- * the same number of periods back). A report open in the panel becomes the next company's latest
- * 10-K; anything else that belongs to one company is dropped.
+ * the same number of periods back). A report open in the panel becomes the next company's newest
+ * of the same kind, at the same section; anything else that belongs to one company is dropped.
  */
 export function carried(search: string): string {
   const from = new URLSearchParams(modernSearch(search) ?? search);
@@ -121,7 +128,11 @@ export function carried(search: string): string {
     const v = from.get(k);
     if (v) to.set(k, v);
   }
-  if (from.get("doc")) to.set("doc", LATEST_10K);
+  // An address without a kind is from when only 10-Ks opened here.
+  const doc = readDocName(from.get("doc"));
+  if (doc) to.set("doc", docName({ kind: doc.kind ?? "10-K", accn: null }));
+  const section = sharedSection(from.get("s"));
+  if (section) to.set("s", section);
   return to.toString();
 }
 
@@ -202,6 +213,3 @@ export function swipeStep(dx: number, dy: number, ms: number): 1 | -1 | null {
   if (ms > 700 || Math.abs(dx) < 64 || Math.abs(dx) < 2 * Math.abs(dy)) return null;
   return dx < 0 ? 1 : -1;
 }
-
-/** The report sections the reader can open, for `s=`. */
-export const isReaderSection = (s: string | null): boolean => has(SECTION_KEYS, s);

@@ -2,7 +2,9 @@
 
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtBig, fmtDate, fmtNum, fmtPrice } from "@/lib/format";
-import { filingDocUrl, filingIndexUrl } from "@/lib/filingsShared";
+import { nameOf } from "@/lib/filingDoc";
+import type { DocKind } from "@/lib/filingDoc";
+import { filingIndexUrl } from "@/lib/filingsShared";
 import { IS_MARGIN, earningsRelease, type QuarterMetric, type QuarterRow } from "@/lib/quarterReview";
 import { useResource } from "@/lib/useResource";
 import type { QuarterPayload } from "@/app/api/sec/quarter/[symbol]/route";
@@ -28,8 +30,8 @@ function Delta({ k, v, lang }: { k: QuarterMetric; v: number | null; lang: Lang 
   return <span className={v > 0 ? "text-up" : v < 0 ? "text-down" : ""}>{IS_MARGIN.has(k) ? fill(t.quarter.pts, { v: `${sign}${n}` }) : `${sign}${n}%`}</span>;
 }
 
-/** The latest quarter against the same quarter a year ago and the one before. `onRead` opens its 10-K beside the page. */
-export default function QuarterCard({ symbol, onRead }: { symbol: string; onRead: (accn: string) => void }) {
+/** The latest quarter against the same quarter a year ago and the one before. `onRead` opens its report or press release beside the page. */
+export default function QuarterCard({ symbol, onRead }: { symbol: string; onRead: (name: string) => void }) {
   const { t, lang } = useI18n();
   const Q = t.quarter;
   const { state, retry } = useResource<QuarterPayload>(`/api/sec/quarter/${encodeURIComponent(symbol)}`, { shared: true });
@@ -47,6 +49,7 @@ export default function QuarterCard({ symbol, onRead }: { symbol: string; onRead
   const { review: r, cik } = state.data;
   if (!r) return null;
   const release = filings.status === "ok" ? earningsRelease(filings.data.filings, r.end) : null;
+  const report = r.filing && (r.filing.form === "10-K" || r.filing.form === "10-Q") ? { form: r.filing.form satisfies DocKind, accn: r.filing.accn } : null;
   const revenue = r.rows.find((x) => x.key === "revenue");
   // A figure the report doesn't give for this quarter would be a row of dashes: left out.
   const rows = r.rows.filter((x) => x.now !== null);
@@ -87,21 +90,21 @@ export default function QuarterCard({ symbol, onRead }: { symbol: string; onRead
         </tbody>
       </DataTable>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-ui">
-        {r.filing && (
-          <a href={filingIndexUrl(cik, r.filing.accn)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8">
-            {fill(Q.report, { f: r.filing.form ?? "SEC" })}
-            <ExternalIcon size={13} />
-          </a>
-        )}
-        {r.filing?.form === "10-K" && (
-          <button type="button" onClick={() => onRead(r.filing!.accn)} className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8" title={t.filings.readTitle}>
+        {report && (
+          <button type="button" onClick={() => onRead(`${report.form}_${report.accn}`)} className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8">
             <FileTextIcon size={13} />
-            {fill(Q.readReport, { f: r.filing.form })}
+            {fill(Q.readReport, { f: report.form })}
           </button>
         )}
         {release && (
-          <a href={filingDocUrl(cik, release)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8">
+          <button type="button" onClick={() => onRead(nameOf(release))} className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8">
+            <FileTextIcon size={13} />
             {Q.release} ({fmtDate(release.filed, lang)})
+          </button>
+        )}
+        {r.filing && (
+          <a href={filingIndexUrl(cik, r.filing.accn)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8">
+            {fill(Q.report, { f: r.filing.form ?? "SEC" })}
             <ExternalIcon size={13} />
           </a>
         )}

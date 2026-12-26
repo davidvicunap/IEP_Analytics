@@ -4,9 +4,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db/client";
-import { htmlToBlocks } from "./filingReader";
 import type { WatchCard } from "./filingWatch";
-import { coveredFrom, mdnaOf, runWatch, trackersBySymbol, type WatchPayload } from "./filingWatchData";
+import { coveredFrom, runWatch, trackersBySymbol, type WatchPayload } from "./filingWatchData";
 import en from "./i18n/en";
 import { watchMessages, type PushMessage } from "./push";
 import type { Result } from "./types";
@@ -36,6 +35,7 @@ const card = (id: string, date: string, o: Partial<WatchCard> = {}): WatchCard =
   accn: id,
   reportDate: null,
   url: `https://www.sec.gov/${id}`,
+  doc: null,
   flags: [],
   figures: [],
   text: { status: "checked", result: null },
@@ -122,11 +122,4 @@ it("says where the timeline starts when the SEC's recent list was cut short, not
   expect(coveredFrom([f("2026-02-01")], true, "2024-12-08")).toBe("2026-02-01");
   expect(coveredFrom([f("2026-02-01")], false, "2024-12-08")).toBeNull(); // listed a year ago
   expect(coveredFrom([f("2024-01-01")], true, "2024-12-08")).toBeNull();
-});
-
-it("finds a 10-Q's MD&A under Part I, Item 2, not Part II's short Item 2", () => {
-  const filler = "Sales grew on volume and price in every segment we report. ".repeat(20);
-  const html = `<p>Item 1. Financial Statements</p><p>${filler}</p><p>Item 2. Management's Discussion and Analysis</p><p>We expect margins to improve next year as costs ease.</p><p>${filler}</p><p>Item 3. Quantitative and Qualitative Disclosures</p><p>${filler}</p><p>Item 2. Unregistered Sales of Equity Securities</p><p>None.</p>`;
-  const mdna = mdnaOf(htmlToBlocks(html), "10-Q");
-  expect(mdna?.[0]).toBe("We expect margins to improve next year as costs ease.");
 });

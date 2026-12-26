@@ -16,7 +16,7 @@ import { Change, Provenance } from "../ui";
 const StockChart = dynamic(() => import("../StockChart"), { loading: () => <ChartSkeleton /> });
 
 /** The price across the page, then what to know about the company now: its condition, your thesis, the latest quarter. */
-export default function ChartView({ identity, quote, quoteFetchedAt, priceIssue, source, onResearch, onRead }: { identity: StockIdentity; quote: Quote | null; quoteFetchedAt: string | null; priceIssue: DataIssue | null; source: DataSource; onResearch: () => void; onRead: (accn: string) => void }) {
+export default function ChartView({ identity, quote, quoteFetchedAt, priceIssue, source, onResearch, onRead }: { identity: StockIdentity; quote: Quote | null; quoteFetchedAt: string | null; priceIssue: DataIssue | null; source: DataSource; onResearch: () => void; onRead: (name: string) => void }) {
   const symbol = identity.symbol;
   return (
     <div className="space-y-6">

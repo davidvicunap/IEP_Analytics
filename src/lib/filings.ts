@@ -13,12 +13,15 @@ type Recent = {
   accessionNumber?: string[];
   form?: string[];
   filingDate?: string[];
+  acceptanceDateTime?: string[];
   reportDate?: string[];
   primaryDocument?: string[];
   primaryDocDescription?: string[];
   items?: string[];
   isInlineXBRL?: number[];
 };
+
+const newestFirst = (a: Filing, b: Filing) => (a.filed < b.filed ? 1 : a.filed > b.filed ? -1 : (b.accepted ?? "").localeCompare(a.accepted ?? ""));
 
 /** Filings from a submissions "recent" block (or an older page, which has the same shape). */
 export function parseFilings(recent: Recent): Filing[] {
@@ -33,6 +36,7 @@ export function parseFilings(recent: Recent): Filing[] {
       accn,
       form,
       filed,
+      ...(recent.acceptanceDateTime?.[i] ? { accepted: recent.acceptanceDateTime[i] } : {}),
       reportDate: recent.reportDate?.[i] || null,
       primaryDocument: recent.primaryDocument?.[i] ?? "",
       description: (recent.primaryDocDescription?.[i] ?? "").trim(),
@@ -40,7 +44,7 @@ export function parseFilings(recent: Recent): Filing[] {
       inlineXbrl: recent.isInlineXBRL?.[i] === 1,
     });
   }
-  return out.sort((a, b) => (a.filed < b.filed ? 1 : a.filed > b.filed ? -1 : 0));
+  return out.sort(newestFirst);
 }
 
 interface SubmissionsDoc {
@@ -54,7 +58,7 @@ async function fetchFilings(cik: number, older: boolean): Promise<Omit<FilingsPa
   const files = sub.filings?.files ?? [];
   if (older) {
     for (const f of files) filings.push(...parseFilings((await secJson(`https://data.sec.gov/submissions/${f.name}`)) as Recent));
-    filings.sort((a, b) => (a.filed < b.filed ? 1 : -1));
+    filings.sort(newestFirst);
   }
   return {
     cik,
@@ -64,7 +68,7 @@ async function fetchFilings(cik: number, older: boolean): Promise<Omit<FilingsPa
   };
 }
 
-const cachedFilings = liveCached(fetchFilings, unstable_cache(fetchFilings, ["sec-filings-v1"], { revalidate: 3600, tags: ["sec"] }));
+const cachedFilings = liveCached(fetchFilings, unstable_cache(fetchFilings, ["sec-filings-v2"], { revalidate: 3600, tags: ["sec"] }));
 
 export async function getFilings(symbol: string, older = false): Promise<Result<FilingsPayload>> {
   const db = await secDb();

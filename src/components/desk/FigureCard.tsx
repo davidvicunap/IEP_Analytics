@@ -4,14 +4,16 @@ import { useMemo } from "react";
 import { fill, useI18n } from "@/lib/i18n";
 import type { Per } from "@/lib/desk";
 import { filingUrl, type Cell, type LineKey, type StatementKey } from "@/lib/secFinancials";
-import { filingDocUrl, xbrlViewerUrl, type Filing } from "@/lib/filingsShared";
+import { filingDocUrl } from "@/lib/filingsShared";
+import type { Asked } from "@/lib/figurePlace";
 import { STATEMENT_ROWS, fmtPct, fmtPerShare, fmtScaled, pickScale } from "@/lib/financialsView";
 import { fmtAsOf, fmtBig, fmtDate } from "@/lib/format";
 import { backOf, lineHistory, pickFigure, statementColumns, type Figure } from "@/lib/statementColumns";
 import { useFilings } from "../filingsHooks";
 import { useFinancials } from "../financialsHooks";
 import { ExternalIcon } from "../icons";
-import { IssueNote, Skeleton, buttonClass } from "../ui";
+import { IssueNote, Skeleton } from "../ui";
+import InFiling from "./InFiling";
 import type { DeskActions } from "./useDeskState";
 
 /** "+31.6%" / "−4.0%": a change always carries its sign (statements keep parentheses for negatives). */
@@ -48,6 +50,14 @@ export default function FigureCard({ symbol, line, back, per, statement, go }: {
   const filed = filing?.filed ?? f.cell.filed ?? f.column.period.filed ?? null;
   const money = (v: number) => (row?.kind === "perShare" ? `${v < 0 ? "−" : ""}$${fmtPerShare(Math.abs(v), lang)}` : row?.kind === "shares" ? fmtBig(v, lang) : `${v < 0 ? "−" : ""}$${fmtBig(Math.abs(v), lang)}`);
   const end = fmtDate(f.column.period.end, lang);
+  // Free cash flow is ours: the filing prints the two lines it comes from.
+  const parts: LineKey[] = line === "freeCashFlow" ? ["operatingCashFlow", "capex"] : [line];
+  const asked = parts.flatMap((k): Asked[] => {
+    const cell = f.column.cells[k];
+    return cell ? [{ line: k, cell, start: f.column.period.start, end: f.column.period.end }] : [];
+  });
+  // The period's own report first: its discussion is about that period.
+  const places = [...new Set([f.column.period.accn, accn].filter((x): x is string => !!x))];
   const span = f.column.kind === "ttm" ? F.ttm : statement === "balance" ? F.at : per === "quarterly" ? F.quarter : F.year;
 
   return (
@@ -66,42 +76,27 @@ export default function FigureCard({ symbol, line, back, per, statement, go }: {
         {f.share !== null && <span className="block">{fill(statement === "balance" ? F.ofAssets : F.ofRevenue, { p: fmtPct(f.share, lang) })}</span>}
       </p>
 
-      <h3 className="mt-6 text-ui font-semibold">{F.source}</h3>
+      <h3 className="mt-6 flex items-baseline justify-between gap-3 text-ui font-semibold">
+        {F.source}
+        {accn && (
+          <a href={filing ? filingDocUrl(cik, filing) : filingUrl(cik, accn)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-11 items-center gap-1 text-xs font-normal sm:min-h-0">
+            {F.original}
+            <ExternalIcon size={12} />
+          </a>
+        )}
+      </h3>
       <div className="mt-1.5 space-y-1.5 text-ui leading-relaxed text-muted-foreground">
         <Origin cell={f.cell} ttm={f.column.kind === "ttm"} balance={statement === "balance"} form={form} filed={filed ? fmtDate(filed, lang) : null} />
         {f.cell.splitAdjusted && <p>{fill(t.fin.splitTitle, { k: String(+f.cell.splitAdjusted.toFixed(4)) })}</p>}
         {f.cell.alt && <p>{fill(t.fin.altTitle, { v: money(f.cell.alt.value), concept: f.cell.alt.concept })}</p>}
       </div>
-      {accn && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-ui">
-          {form === "10-K" && filing && (
-            <button type="button" onClick={() => go.doc(accn, "mdna")} className={buttonClass("secondary", true)}>
-              {F.read}
-            </button>
-          )}
-          <a href={filing ? filingDocUrl(cik, filing) : filingUrl(cik, accn)} target="_blank" rel="noopener noreferrer" className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8">
-            {F.original}
-            <ExternalIcon size={13} />
-          </a>
-          {filing?.inlineXbrl && <XbrlLink cik={cik} filing={filing} />}
-        </div>
-      )}
+      {accn && f.column.kind !== "ttm" && <InFiling key={`${accn}-${line}-${f.column.period.end}`} symbol={symbol} line={line} accns={places} asked={asked} money={money} go={go} />}
 
       <History columns={columns!} line={line} statement={statement} picked={f} per={per} onPick={(b) => go.figure(line, b)} />
       <p className="mt-3 text-xs text-muted-foreground">
         {F.data} · {t.data.updated} <time dateTime={state.fetchedAt}>{fmtAsOf(state.fetchedAt, lang)}</time>
       </p>
     </div>
-  );
-}
-
-function XbrlLink({ cik, filing }: { cik: number; filing: Filing }) {
-  const { t } = useI18n();
-  return (
-    <a href={xbrlViewerUrl(cik, filing)} target="_blank" rel="noopener noreferrer" title={t.fin.xbrlTitle} className="link inline-flex min-h-11 items-center gap-1 sm:min-h-8">
-      {t.fin.figure.xbrl}
-      <ExternalIcon size={13} />
-    </a>
   );
 }
 

@@ -14,7 +14,8 @@ describe("what an address opens", () => {
       numbers: "cashflow", per: "quarterly", years: "5", mode: "growth", line: "capex", back: 2,
     });
     expect(readDesk("?line=revenue&back=ttm")).toMatchObject({ line: "revenue", back: "ttm" });
-    expect(readDesk("?doc=0000950170-26-012345").doc).toBe("0000950170-26-012345");
+    expect(readDesk("?doc=0000950170-26-012345").doc).toEqual({ kind: null, accn: "0000950170-26-012345" });
+    expect(readDesk("?doc=10-Q&s=mdna_s253&at=271.4.3")).toMatchObject({ doc: { kind: "10-Q", accn: null }, section: "mdna_s253", at: { block: 271, row: 4, cell: 3 } });
     expect(readDesk("?tab=numbers&view=compare&with=ko")).toMatchObject({ numbers: "compare", other: "KO" });
   });
 
@@ -64,7 +65,10 @@ describe("switching company", () => {
   });
 
   it("opens the next company's own latest report, not the last one's filing", () => {
-    expect(carried("?tab=filings&doc=0000950170-26-012345&s=risks")).toBe("tab=filings&s=risks&doc=10-K");
+    expect(carried("?tab=filings&doc=10-Q_0000950170-26-012345&s=mdna_s253&at=271.4.3")).toBe("tab=filings&doc=10-Q&s=mdna");
+    expect(carried("?doc=release&s=s12")).toBe("doc=release"); // a heading only that report has
+    // From when only 10-Ks opened here.
+    expect(carried("?tab=filings&doc=0000950170-26-012345&s=risks")).toBe("tab=filings&doc=10-K&s=risks");
     expect(switchHref("KO", "/stock/MSFT/report", "?s=mdna&accn=0000950170-26-012345")).toBe("/stock/KO/report?s=mdna");
   });
 

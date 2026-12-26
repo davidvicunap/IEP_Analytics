@@ -420,6 +420,26 @@ export const filingTexts = pgTable(
   (t) => [primaryKey({ columns: [t.cik, t.accn] })],
 );
 
+/**
+ * Filing reader (lib/filingDoc.ts): a report's text, outline and tagged figures, read once from
+ * sec.gov and kept for the companies in use (followed, in a notebook or with trades). The body is
+ * the report as JSON, gzipped, in base64: 60 to 360 kB each. A failed read is kept and retried.
+ */
+export const filingDocs = pgTable(
+  "filing_docs",
+  {
+    cik: integer("cik").notNull(),
+    accn: text("accn").notNull(),
+    form: text("form").notNull(),
+    filed: text("filed").notNull(), // YYYY-MM-DD
+    version: integer("version").notNull(), // the parser's: an older one is read again
+    status: text("status").notNull(), // "ok" | "failed"
+    body: text("body"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.cik, t.accn] })],
+);
+
 /** Every card and flag the watch has seen for a company, so each is announced once. */
 export const watchEvents = pgTable(
   "watch_events",

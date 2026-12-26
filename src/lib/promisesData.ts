@@ -14,14 +14,13 @@ import { explanations, outlookTexts } from "@/db/schema";
 import { isDemo } from "./data";
 import type { Fact, Lang } from "./explain";
 import { EXPLAIN_MODEL } from "./explainData";
-import { htmlToBlocks } from "./filingReader";
+import { sectionText, type FilingDoc } from "./filingDoc";
+import { loadDoc } from "./filingDocData";
 import { filingDocUrl, filingIndexUrl, getFilings, type Filing } from "./filings";
 import { outlookSentences } from "./filingWatch";
-import { mdnaOf } from "./filingWatchData";
 import { getFinancials } from "./financials";
 import { PromisesSchema, acceptPromises, pickStatements, promisesHash, resultFacts, resultYears, systemPrompt, userPrompt, type FilingRef, type PromiseClaim, type Statement } from "./promises";
 import { providerCallsToday, providerDailyLimit, recordProviderCall } from "./quota";
-import { secText } from "./sec";
 import { SampleMiss, sampleBytes, sampleIssue, secDb, secMissing, usingSample } from "./secSample";
 import { getSecurity } from "./securities";
 import { getSegments } from "./segmentsData";
@@ -29,7 +28,6 @@ import type { DataIssue, Result } from "./types";
 
 /** A failed read of a 10-K's text is tried again after this long. */
 export const RETRY_MS = 6 * 3_600_000;
-const DOC_TIMEOUT_MS = 40_000;
 
 /** Why there is nothing to compare: one 10-K so far, no MD&A found, no outlook in it, no figures for the year. */
 export type Missing = "one_10k" | "no_mdna" | "no_outlook" | "no_results";
@@ -61,9 +59,8 @@ export interface OutlookRead {
 /** Where the sample keeps a 10-K's outlook sentences. */
 export const sampleName = (accn: string) => `outlook/${accn}.json`;
 
-export async function readOutlookDoc(cik: number, f: Filing): Promise<OutlookRead> {
-  const blocks = htmlToBlocks(await secText(filingDocUrl(cik, f), DOC_TIMEOUT_MS));
-  const mdna = mdnaOf(blocks, f.form);
+export function outlookIn(doc: FilingDoc): OutlookRead {
+  const mdna = sectionText(doc, "mdna");
   return { sentences: mdna ? outlookSentences(mdna) : [], noMdna: !mdna };
 }
 
@@ -81,7 +78,7 @@ async function outlookOf(db: Db, cik: number, f: Filing, now: Date): Promise<Out
   if (row && now.getTime() - row.checkedAt.getTime() < RETRY_MS) throw Object.assign(new Error("outlook: the last read failed"), { status: 503 });
   let read: OutlookRead | null = null;
   try {
-    read = await readOutlookDoc(cik, f);
+    read = outlookIn(await loadDoc(db, cik, f));
     return read;
   } finally {
     // Kept either way: a good read for good, a failed one until it's worth trying again.

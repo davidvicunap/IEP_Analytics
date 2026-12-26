@@ -1,166 +1,127 @@
 "use client";
 
+// Everything a company filed, by what happened: a quarter's results are one row with the press
+// release and the 10-Q, and a month of insider forms is another.
+// Primary action: open a report beside the page. Hierarchy: what happened and when; its
+// documents; the filters. Left out: form codes as the main label, a column of SEC links per row.
 import { useMemo, useState } from "react";
-import { fill, useI18n } from "@/lib/i18n";
+import { EVENT_KINDS, filingEvents, type EventKind } from "@/lib/filingEvents";
 import { fmtDate } from "@/lib/format";
-import { filingDocUrl, filingIndexUrl, formGroup, xbrlViewerUrl, type FormGroup } from "@/lib/filingsShared";
+import { fill, useI18n } from "@/lib/i18n";
 import { shown as shownData } from "@/lib/resource";
-import { IssueNote, Panel } from "./ui";
-
-const PAGE = 100;
-const GROUPS: ("all" | FormGroup)[] = ["all", "annual", "quarterly", "current", "proxy", "insiders", "ownership", "registration", "other"];
-
-export { useFilings, useFormLabel } from "./filingsHooks";
+import EventRow from "./filings/EventRow";
+import { docLabel } from "./filings/labels";
 import { useFilings, useFormLabel } from "./filingsHooks";
-import { DataTable, Td, Th } from "./ui/table";
+import { IssueNote, Skeleton, buttonClass } from "./ui";
 
-/** `onRead` opens a 10-K beside the list. */
-export default function FilingsPanel({ symbol, onRead }: { symbol: string; onRead: (accn: string) => void }) {
+const PAGE = 60;
+
+/** `onRead` opens a report beside the list; `onTrades` shows what the insiders bought and sold. */
+export default function FilingsPanel({ symbol, onRead, onTrades }: { symbol: string; onRead: (name: string) => void; onTrades: () => void }) {
   const { t, lang } = useI18n();
+  const T = t.filings;
   const [older, setOlder] = useState(false);
   const { state, retry } = useFilings(symbol, older);
   const current = shownData(state); // stays on screen while older filings load
-  const [group, setGroup] = useState<"all" | FormGroup>("all");
+  const [kind, setKind] = useState<"all" | EventKind>("all");
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
   const label = useFormLabel();
+  const filings = current?.data.filings;
 
+  const events = useMemo(() => (filings ? filingEvents(filings) : []), [filings]);
+  const kinds = useMemo(() => EVENT_KINDS.filter((k) => events.some((e) => e.kind === k)), [events]);
   const filtered = useMemo(() => {
-    if (!current) return [];
     const q = query.trim().toLowerCase();
-    return current.data.filings.filter((f) => {
-      if (group !== "all" && formGroup(f.form) !== group) return false;
+    return events.filter((e) => {
+      if (kind !== "all" && e.kind !== kind) return false;
       if (!q) return true;
-      const text = `${f.form} ${label(f)} ${f.items.map((i) => t.filings.items[i] ?? i).join(" ")}`.toLowerCase();
-      return text.includes(q);
+      return `${T.events[e.kind]} ${e.filings.slice(0, 40).map((f) => `${f.form} ${label(f)} ${docLabel(t, f)} ${f.items.map((i) => T.items[i] ?? i).join(" ")}`).join(" ")}`.toLowerCase().includes(q);
     });
-  }, [current, group, query, label, t]);
+  }, [events, kind, query, label, t, T]);
 
-  if (state.status === "error") {
+  const head = (
+    <div className="space-y-1">
+      <h2 className="section-title">{T.title}</h2>
+      <p className="max-w-[68ch] text-ui leading-relaxed text-muted-foreground">{T.intro}</p>
+    </div>
+  );
+  if (state.status === "error")
     return (
-      <Panel title={t.filings.title}>
+      <div className="space-y-4">
+        {head}
         <IssueNote issue={state.issue} onRetry={retry} />
-      </Panel>
+      </div>
     );
-  }
-  if (!current) {
+  if (!current)
     return (
-      <Panel title={t.filings.title}>
-        <p role="status" className="text-sm text-muted-foreground">{t.filings.loading}</p>
-        <div className="mt-3 h-64 rounded-lg bg-panel-2 animate-pulse" aria-hidden="true" />
-      </Panel>
+      <div className="space-y-4" aria-busy="true">
+        {head}
+        <p role="status" className="sr-only">
+          {T.loading}
+        </p>
+        {Array.from({ length: 8 }, (_, i) => (
+          <Skeleton key={i} className="h-11 w-full" />
+        ))}
+      </div>
     );
-  }
+
   const { cik, older: olderInfo } = current.data;
   const loadingOlder = state.status === "loading";
-  const visible = filtered.slice(0, shown);
-  const chip = (on: boolean) =>
-    `h-11 sm:h-8 px-3 rounded-full text-ui font-medium border ${on ? "bg-panel-2 text-fg border-line-strong" : "border-transparent text-muted-foreground hover:text-fg hover:bg-panel-2"}`;
+  const chip = (on: boolean) => `h-11 rounded-full border px-3 text-ui font-medium sm:h-8 ${on ? "border-border-strong bg-muted text-foreground" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"}`;
+  const pick = (k: "all" | EventKind) => {
+    setKind(k);
+    setShown(PAGE);
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <h2 className="section-title">{t.filings.title}</h2>
-        <p className="text-sm">{t.filings.intro}</p>
+    <div className="space-y-4" data-testid="filings-list">
+      {head}
+      <div role="group" aria-label={T.filterLabel} className="-ml-3 flex flex-wrap gap-1">
+        {(["all", ...kinds] as const).map((k) => (
+          <button key={k} type="button" aria-pressed={kind === k} className={chip(kind === k)} onClick={() => pick(k)}>
+            {T.events[k]}
+          </button>
+        ))}
       </div>
-
-      <Panel>
-        <div role="group" aria-label={t.filings.filterLabel} className="flex flex-wrap gap-2">
-          {GROUPS.map((g) => (
-            <button key={g} type="button" aria-pressed={group === g} className={chip(group === g)} onClick={() => { setGroup(g); setShown(PAGE); }}>
-              {t.filings.groups[g]}
-            </button>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <input
+          type="search"
+          value={query}
+          aria-label={T.search}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setShown(PAGE);
+          }}
+          placeholder={T.searchPlaceholder}
+          className="h-11 w-72 max-w-full rounded-lg border border-input bg-card px-3 text-base sm:h-9 sm:text-ui"
+        />
+        <p className="text-xs text-muted-foreground tabular-nums" role="status">
+          {fill(T.count, { e: filtered.length, n: filtered.reduce((n, e) => n + e.filings.length, 0) })}
+        </p>
+      </div>
+      {filtered.length === 0 ? (
+        <p className="text-ui text-muted-foreground">{T.none}</p>
+      ) : (
+        <ol className="border-y border-border">
+          {filtered.slice(0, shown).map((e) => (
+            <EventRow key={e.id} event={e} cik={cik} onRead={onRead} onTrades={onTrades} />
           ))}
-        </div>
-        <div className="mt-3 flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="filings-search" className="text-2xs text-muted-foreground">{t.filings.search}</label>
-            <input
-              id="filings-search"
-              value={query}
-              onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }}
-              placeholder={t.filings.searchPlaceholder}
-              className="h-11 w-64 max-w-full rounded-lg border border-input bg-card px-2 text-sm sm:h-9"
-            />
-          </div>
-          <p className="text-xs text-muted-foreground" role="status">{fill(t.filings.count, { n: filtered.length })}</p>
-        </div>
-      </Panel>
-
-      <Panel>
-        {visible.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t.filings.none}</p>
-        ) : (
-          <DataTable label={t.filings.title} minWidth="44rem">
-            <thead>
-              <tr>
-                <Th>{t.filings.cols.date}</Th>
-                <Th>{t.filings.cols.form}</Th>
-                <Th>{t.filings.cols.what}</Th>
-                <Th>{t.filings.cols.period}</Th>
-                <Th num>{t.filings.cols.links}</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((f) => (
-                <tr key={f.accn}>
-                  <Td className="whitespace-nowrap">{fmtDate(f.filed, lang)}</Td>
-                  <Td>
-                    <span className="inline-block rounded bg-panel-2 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap">{f.form}</span>
-                  </Td>
-                  <Td>
-                    {label(f)}
-                    {f.items.length > 0 && (
-                      <span className="block text-2xs text-muted-foreground">{f.items.map((i) => t.filings.items[i] ?? i).join(" · ")}</span>
-                    )}
-                  </Td>
-                  <Td className="whitespace-nowrap text-muted-foreground">{f.reportDate ? fmtDate(f.reportDate, lang) : "—"}</Td>
-                  <Td num>
-                    {f.form === "10-K" && (
-                      <>
-                        <button type="button" className="link font-medium" onClick={() => onRead(f.accn)} title={t.filings.readTitle}>
-                          {t.filings.read}
-                        </button>
-                        <span className="text-muted-foreground"> · </span>
-                      </>
-                    )}
-                    <a className="link" href={filingDocUrl(cik, f)} target="_blank" rel="noopener noreferrer">{t.filings.doc}</a>
-                    <span className="text-muted-foreground"> · </span>
-                    <a className="link" href={filingIndexUrl(cik, f.accn)} target="_blank" rel="noopener noreferrer">{t.filings.index}</a>
-                    {f.inlineXbrl && (
-                      <>
-                        <span className="text-muted-foreground"> · </span>
-                        <a className="link" href={xbrlViewerUrl(cik, f)} target="_blank" rel="noopener noreferrer" title={t.filings.xbrlTitle}>
-                          {t.filings.xbrl}
-                        </a>
-                      </>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
+        </ol>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {filtered.length > shown && (
+          <button type="button" onClick={() => setShown((n) => n + PAGE)} className={buttonClass("secondary", true)}>
+            {fill(T.more, { n: filtered.length - shown })}
+          </button>
         )}
-        <div className="mt-3 flex flex-wrap gap-2">
-          {filtered.length > shown && (
-            <button type="button" onClick={() => setShown((n) => n + PAGE)} className="h-11 sm:h-9 px-3.5 rounded-lg text-ui font-medium border border-line bg-panel hover:bg-panel-2">
-              {fill(t.filings.more, { n: filtered.length - shown })}
-            </button>
-          )}
-          {olderInfo.available && !olderInfo.loaded && (
-            <button
-              type="button"
-              onClick={() => setOlder(true)}
-              disabled={loadingOlder}
-              aria-busy={loadingOlder}
-              className="h-11 sm:h-9 px-3.5 rounded-lg text-ui font-medium border border-line bg-panel hover:bg-panel-2 disabled:opacity-60"
-            >
-              {loadingOlder ? t.filings.loading : fill(t.filings.older, { date: olderInfo.from ? fmtDate(olderInfo.from, lang) : "—" })}
-            </button>
-          )}
-        </div>
-      </Panel>
-      <p className="text-2xs text-muted-foreground">{t.filings.source}</p>
+        {olderInfo.available && !olderInfo.loaded && (
+          <button type="button" onClick={() => setOlder(true)} disabled={loadingOlder} aria-busy={loadingOlder} className={buttonClass("secondary", true)}>
+            {loadingOlder ? T.loading : fill(T.older, { date: filings!.at(-1) ? fmtDate(filings!.at(-1)!.filed, lang) : "—" })}
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">{T.source}</p>
     </div>
   );
 }

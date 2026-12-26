@@ -1,27 +1,31 @@
 "use client";
 
-// The filing beside the page: the figure you picked (where it comes from and every other year of
-// it), a 10-K to read, or, with nothing picked, the latest reports. Beside the page from 1280 px,
+// The filing beside the page: the figure you picked (where it is printed and every other year of
+// it), a report to read, or, with nothing picked, the latest reports. Beside the page from 1280 px,
 // a sheet from the right below that, and from the bottom on phones. What it shows is in the
-// address (`line=`, `back=`, `doc=`), so a link opens it and the next company keeps it.
+// address (`line=`, `back=`, `doc=`, `s=`, `at=`), so a link opens it and the next company keeps it.
 //
 // Primary action: check a figure in its filing. Hierarchy: the figure; its other years; the
 // filing it came from. Left out: a second copy of the statement, tabs inside the panel.
 import { DeepI18n, fill, useI18n } from "@/lib/i18n";
-import { Suspense } from "react";
-import { LATEST_10K, statementOf, type DeskState } from "@/lib/desk";
-import { fmtDate } from "@/lib/format";
-import { filingDocUrl, formGroup, type FilingsPayload } from "@/lib/filingsShared";
+import { Suspense, useEffect, useMemo } from "react";
+import { listsFilings, statementOf, type DeskState } from "@/lib/desk";
+import type { DocName } from "@/lib/filingDoc";
+import { filingEvents } from "@/lib/filingEvents";
 import { useMedia } from "@/lib/useMedia";
-import { useSearchParams } from "next/navigation";
-import { useFilings, useFormLabel } from "../filingsHooks";
-import { ChevronRightIcon, CloseIcon, ExternalIcon } from "../icons";
-import { Report, sectionOf } from "../reader/ReportReader";
+import dynamic from "next/dynamic";
+import EventRow from "../filings/EventRow";
+import { useFilings } from "../filingsHooks";
+import { ChevronRightIcon, CloseIcon } from "../icons";
+import { useDoc } from "../reader/useDoc";
 import { Sheet, SheetContent, SheetTitle } from "../ui/sheet";
 import { IssueNote, Skeleton } from "../ui";
 import { useDesk } from "./DeskContext";
-import FigureCard from "./FigureCard";
 import type { DeskActions } from "./useDeskState";
+
+const wait = () => <Skeleton className="h-64 w-full" />;
+const DocReader = dynamic(() => import("../reader/DocReader"), { loading: wait });
+const FigureCard = dynamic(() => import("./FigureCard"), { loading: wait });
 
 /** Wide enough for the panel to sit beside the page. */
 export const PANEL_BESIDE = "(min-width: 1280px)";
@@ -34,8 +38,16 @@ export default function FilingPanel({ symbol, state, go, listOpen, onList }: Pro
   const { panel, setPanel } = useDesk();
   const beside = useMedia(PANEL_BESIDE);
   const phone = useMedia("(max-width: 639px)");
+  // The reader and the figure card come once the page has settled, so the first click doesn't wait for them.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void import("../reader/DocReader");
+      void import("./FigureCard");
+    }, 1500);
+    return () => clearTimeout(id);
+  }, []);
   const something = state.line !== null || state.doc !== null;
-  const shown = panel || something;
+  const shown = something || (panel && !listsFilings(state));
   const body = <PanelBody symbol={symbol} state={state} go={go} />;
 
   if (beside === false)
@@ -52,7 +64,13 @@ export default function FilingPanel({ symbol, state, go, listOpen, onList }: Pro
           side={phone ? "bottom" : "right"}
           aria-describedby={undefined}
           data-testid="filing-panel"
-          className={phone ? "max-h-[85dvh] gap-0 rounded-t-xl pb-[env(safe-area-inset-bottom)]" : "w-[26rem] max-w-[90vw] gap-0 sm:max-w-none"}
+          // The keys scroll the text from the start; Tab goes to the buttons.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-scroller]")?.focus();
+          }}
+          style={{ "--reader-bar": "var(--popover)" } as React.CSSProperties}
+          className={phone ? `gap-0 rounded-t-xl pb-[env(safe-area-inset-bottom)] ${state.doc ? "data-[side=bottom]:h-[92dvh]" : "max-h-[85dvh]"}` : `gap-0 data-[side=right]:max-w-[92vw] data-[side=right]:sm:max-w-[92vw] ${state.doc ? "data-[side=right]:w-[36rem]" : "data-[side=right]:w-[26rem]"}`}
         >
           <SheetTitle className="sr-only">{D.title}</SheetTitle>
           {body}
@@ -66,7 +84,7 @@ export default function FilingPanel({ symbol, state, go, listOpen, onList }: Pro
       aria-label={D.title}
       data-testid="filing-panel"
       hidden={!shown}
-      className="sticky top-[calc(var(--app-header,57px)+3.25rem)] h-[calc(100dvh-var(--app-header,57px)-3.25rem)] w-[21rem] shrink-0 border-l border-border max-xl:hidden 2xl:w-[25rem] [&:not([hidden])]:xl:flex [&:not([hidden])]:xl:flex-col"
+      className={`sticky top-[calc(var(--app-header,57px)+3.25rem)] h-[calc(100dvh-var(--app-header,57px)-3.25rem)] shrink-0 border-l border-border max-xl:hidden [&:not([hidden])]:xl:flex [&:not([hidden])]:xl:flex-col ${state.doc ? "w-[29rem] 2xl:w-[36rem]" : "w-[21rem] 2xl:w-[25rem]"}`}
     >
       {beside === null ? (
         <div className="space-y-3 p-5" aria-hidden="true">
@@ -83,7 +101,6 @@ export default function FilingPanel({ symbol, state, go, listOpen, onList }: Pro
 function PanelBody({ symbol, state, go, onHide }: Props & { onHide?: () => void }) {
   const { t } = useI18n();
   const D = t.desk.panel;
-  const s = useSearchParams().get("s");
   const mode = state.doc ? "doc" : state.line ? "figure" : "list";
   const close = onHide ?? go.close;
   return (
@@ -92,10 +109,13 @@ function PanelBody({ symbol, state, go, onHide }: Props & { onHide?: () => void 
         {mode === "list" ? (
           <h2 className="section-title">{D.title}</h2>
         ) : (
-          <button type="button" onClick={go.up} className="link -ml-1 inline-flex min-h-11 items-center gap-1 px-1 text-ui sm:min-h-9">
-            <ChevronRightIcon size={14} className="rotate-180" />
-            {mode === "doc" && state.line ? D.toFigure : D.toList}
-          </button>
+          <div className="flex min-w-0 items-center gap-3">
+            <button type="button" onClick={go.up} className="link -ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 px-1 text-ui sm:min-h-9">
+              <ChevronRightIcon size={14} className="rotate-180" />
+              {mode === "doc" && state.line ? D.toFigure : D.toList}
+            </button>
+            {mode === "doc" && <DocTitle symbol={symbol} name={state.doc!} />}
+          </div>
         )}
         {(onHide || mode !== "list") && (
           <button type="button" onClick={close} aria-label={D.hide} title={D.hide} className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground sm:h-9 sm:w-9">
@@ -103,11 +123,11 @@ function PanelBody({ symbol, state, go, onHide }: Props & { onHide?: () => void 
           </button>
         )}
       </div>
-      <div key={`${mode}-${symbol}-${state.doc ?? ""}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-8">
+      <div key={`${mode}-${symbol}`} data-scroller tabIndex={-1} className="min-h-0 outline-none flex-1 overflow-y-auto overscroll-contain px-5 pb-8">
         <Suspense fallback={<Skeleton className="h-64 w-full" />}>
           {mode === "doc" ? (
             <DeepI18n>
-              <Report compact symbol={symbol} section={sectionOf(s)} accn={state.doc === LATEST_10K ? null : state.doc} onSection={go.section} onReport={(a) => go.doc(a)} />
+              <DocReader compact symbol={symbol} name={state.doc!} section={state.section} at={state.at} onSection={go.section} onOpen={go.doc} />
             </DeepI18n>
           ) : mode === "figure" ? (
             <DeepI18n>
@@ -122,16 +142,25 @@ function PanelBody({ symbol, state, go, onHide }: Props & { onHide?: () => void 
   );
 }
 
-/** Reports, news and the yearly proxy; other parties' letters to shareholders are in the full list. */
-const listed = (form: string) => ["annual", "quarterly", "current"].includes(formGroup(form)) || form === "DEF 14A";
-const MAX_LISTED = 14;
+/** Which report is open: it stays in sight while you read on. */
+function DocTitle({ symbol, name }: { symbol: string; name: DocName }) {
+  const { t } = useI18n();
+  const { state } = useDoc(symbol, name);
+  const kind = state.status === "ok" ? state.data.kind : name.kind;
+  const form = state.status === "ok" ? state.data.filing.form : null;
+  return <h2 className="section-title min-w-0 truncate">{kind ? t.filings.kindsLong[kind] : form ? (t.filings.forms[form] ?? form) : ""}</h2>;
+}
 
-/** What the company has filed lately: 10-Ks open here, the rest at the SEC. */
+/** What to list beside the page: results, news and the yearly meeting; insider forms and note offerings are in the full list. */
+const LISTED = new Set(["results", "news", "meeting", "late"]);
+const MAX_LISTED = 12;
+
+/** What the company has filed lately, each report a click from the text. */
 function RecentFilings({ symbol, go }: { symbol: string; go: DeskActions }) {
-  const { t, lang } = useI18n();
-  const D = t.desk.panel;
-  const label = useFormLabel();
+  const { t } = useI18n();
   const { state, retry } = useFilings(symbol);
+  const filings = state.status === "ok" ? state.data.filings : null;
+  const events = useMemo(() => (filings ? filingEvents(filings).filter((e) => LISTED.has(e.kind)).slice(0, MAX_LISTED) : []), [filings]);
   if (state.status === "loading")
     return (
       <div aria-busy="true">
@@ -144,44 +173,16 @@ function RecentFilings({ symbol, go }: { symbol: string; go: DeskActions }) {
       </div>
     );
   if (state.status === "error") return <IssueNote issue={state.issue} onRetry={retry} />;
-  const d: FilingsPayload = state.data;
-  const list = d.filings.filter((f) => listed(f.form)).slice(0, MAX_LISTED);
-  if (list.length === 0) return <p className="text-sm text-muted-foreground">{t.filings.none}</p>;
-  const row = "-mx-2 flex w-[calc(100%+1rem)] items-baseline justify-between gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted";
+  if (events.length === 0) return <p className="text-ui text-muted-foreground">{t.filings.none}</p>;
   return (
     <div>
-      <ul>
-        {list.map((f) => {
-          const items = f.items.map((i) => t.filings.items[i]).filter(Boolean);
-          const text = (
-            <>
-              <span className="min-w-0">
-                <span className="block text-ui font-medium">
-                  {f.form}
-                  <span className="font-normal text-muted-foreground"> · {fmtDate(f.filed, lang)}</span>
-                </span>
-                <span className="block truncate text-xs text-muted-foreground">{items.length ? items.join(" · ") : label(f)}</span>
-              </span>
-              {f.form === "10-K" ? <ChevronRightIcon size={14} className="shrink-0 self-center text-muted-foreground" /> : <ExternalIcon size={13} className="shrink-0 self-center text-muted-foreground" />}
-            </>
-          );
-          return (
-            <li key={f.accn} className="border-t border-border first:border-t-0">
-              {f.form === "10-K" ? (
-                <button type="button" onClick={() => go.doc(f.accn)} className={row} title={t.filings.readTitle}>
-                  {text}
-                </button>
-              ) : (
-                <a href={filingDocUrl(d.cik, f)} target="_blank" rel="noopener noreferrer" className={row}>
-                  {text}
-                </a>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" onClick={() => go.tab("filings", "filings")} className="link mt-3 inline-flex min-h-11 items-center text-ui sm:min-h-8">
-        {fill(D.all, { n: d.filings.length })}
+      <ol>
+        {events.map((e) => (
+          <EventRow key={e.id} compact event={e} cik={state.data.cik} onRead={go.doc} />
+        ))}
+      </ol>
+      <button type="button" onClick={() => go.tab("filings", "filings")} className="link mt-2 inline-flex min-h-11 items-center text-ui sm:min-h-8">
+        {fill(t.desk.panel.all, { n: state.data.filings.length })}
       </button>
       <p className="mt-2 text-xs text-muted-foreground">{t.filings.source}</p>
     </div>
