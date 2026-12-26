@@ -4,6 +4,7 @@
 // pages; reading Form 4 filings here made every row wait on the SEC and never cache.)
 import { estimateFromReleases } from "./earnings";
 import { formGroup, type Filing } from "./filingsShared";
+import type { LatelyEvent } from "./lately";
 import type { DataIssue } from "./types";
 
 export type Part<T> = { ok: true; data: T } | { ok: false; error: DataIssue };
@@ -24,6 +25,8 @@ export interface SnapshotPayload {
     recent: FilingRef[];
     /** When results are next expected: 52 weeks after last year's release for that quarter (SEC, no quota). */
     nextResults: { date: string; basedOn: string } | null;
+    /** The last weeks' events, with what changed in the reports' text (lib/lately.ts). Missing in summaries cached before it was added. */
+    lately?: LatelyEvent[];
   }>;
 }
 
@@ -31,19 +34,21 @@ const REPORT = /^(10-K|10-Q|20-F|40-F)$/;
 const RECENT_DAYS = 7;
 const MAX_RECENT = 5;
 const MATERIAL = new Set(["annual", "quarterly", "current", "proxy", "registration"]);
+/** Prospectuses of notes already registered: a bank files several a day. */
+const NOTES = /^(424B2|424B3|FWP)$/;
 
 const ref = (f: Filing): FilingRef => ({ accn: f.accn, form: f.form, filed: f.filed, reportDate: f.reportDate, primaryDocument: f.primaryDocument, items: f.items });
 
 /**
  * The newest periodic report (10-K, 10-Q, 20-F, 40-F; amendments skipped) and the last week's
  * filings that say something about the business (reports, 8-K, proxies, offerings), leaving out
- * insider forms and ownership notices.
+ * insider forms, ownership notices and the prospectuses banks file for each note they sell.
  */
 export function pickFilings(filings: Filing[], today = new Date().toISOString().slice(0, 10)): Extract<SnapshotPayload["filings"], { ok: true }>["data"] {
   const sorted = [...filings].sort((a, b) => (a.filed < b.filed ? 1 : a.filed > b.filed ? -1 : 0));
   const report = sorted.find((f) => REPORT.test(f.form));
   const weekAgo = new Date(Date.parse(today) - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const recent = sorted.filter((f) => MATERIAL.has(formGroup(f.form)) && f.filed >= weekAgo && f.filed <= today).slice(0, MAX_RECENT).map(ref);
+  const recent = sorted.filter((f) => MATERIAL.has(formGroup(f.form)) && !NOTES.test(f.form) && f.filed >= weekAgo && f.filed <= today).slice(0, MAX_RECENT).map(ref);
   const releases = filings.filter((f) => /^8-K/.test(f.form) && f.items.includes("2.02")).map((f) => f.filed);
   const next = estimateFromReleases(releases, today);
   return {

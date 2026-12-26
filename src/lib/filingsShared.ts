@@ -3,6 +3,8 @@ export interface Filing {
   accn: string;
   form: string;
   filed: string; // YYYY-MM-DD
+  /** When the SEC took it in (UTC), when the list says so. */
+  accepted?: string;
   reportDate: string | null; // period the filing covers, when it has one
   primaryDocument: string;
   description: string;

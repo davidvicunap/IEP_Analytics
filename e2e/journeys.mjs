@@ -868,92 +868,294 @@ await test("comps: peers without a price are named in one line, not empty rows; 
 
 // ---- Filing reader ------------------------------------------------------------------------------
 
-const report = (section, accn) => {
-  const reports = [
-    { accn: "0001341439-26-000026", form: "10-K", filed: "2026-11-03", reportDate: "2026-09-26", primaryDocument: "a.htm" },
-    { accn: "0001341439-25-000079", form: "10-K", filed: "2025-10-31", reportDate: "2025-09-27", primaryDocument: "b.htm" },
-  ];
-  const para = (t) => ({ k: "p", t });
-  const content =
-    section === "risks"
-      ? {
-          key: "risks",
-          chars: 900,
-          truncated: false,
-          blocks: [
-            para("The following summarizes factors that could have a material adverse effect."),
-            { k: "p", t: "Global economic conditions could hurt the Company’s results.", e: true },
-            para("Body of an unchanged risk."),
-            { k: "p", t: "Issues related to artificial intelligence may result in reputational harm.", e: true, mark: "new" },
-            para("Body of a new risk."),
-            { k: "p", t: "The Company depends on component suppliers in Asia.", e: true, mark: "changed" },
-            para("Body of a reworded risk."),
-          ],
-        }
-      : section === "mdna"
-        ? null
-        : { key: section, chars: 300, truncated: true, blocks: [para("Oracle sells databases and cloud services."), { k: "table", rows: [["2026", "2025"], ["Total revenues", "$57,399", "$52,961"]] }] };
-  return {
-    symbol: "ORCL",
-    cik: 1341439,
-    name: "Oracle Corporation",
-    filing: reports.find((r) => r.accn === accn) ?? reports[0], // the requested report, like the real endpoint
-    reports,
-    section,
-    content,
-    risks: section === "risks" ? { prior: reports[1], diff: { added: [content.blocks[3].t], changed: [{ now: content.blocks[5].t, before: "The Company depends on suppliers." }], removed: ["Pandemic risks."], same: 1, total: 3, totalBefore: 3 } } : null,
-    risksNote: null,
-  };
-};
-
-await test("filing reader: sections in the URL, risk changes flagged, only-changed filter, honest gaps", async () => {
-  const p = await page({ width: 390, height: 844, touch: true });
-  const asked = [];
-  await p.route(/\/api\/sec\/report\//, (r) => {
-    const u = new URL(r.request().url());
-    asked.push(`${u.searchParams.get("s")}|${u.searchParams.get("accn") ?? ""}`);
-    r.fulfill(json({ ok: true, data: report(u.searchParams.get("s"), u.searchParams.get("accn")), fetchedAt: new Date().toISOString() }));
+/** The report the reader shows and where it is: its accession number and section, and the top of the text on screen. */
+const reading = (p) =>
+  p.getByTestId("reader").evaluate((el) => {
+    const box = el.closest("[data-scroller]");
+    const bar = el.querySelector("[data-testid=reader-here]")?.closest(".sticky") ?? el.querySelector("[type=search]")?.closest(".sticky");
+    const y = bar.getBoundingClientRect().bottom;
+    const first = [...el.querySelectorAll("[data-b]")].find((b) => b.getBoundingClientRect().bottom > y + 8);
+    return { accn: el.dataset.accn, section: el.dataset.section, first: first?.textContent ?? null, top: box ? box.scrollTop : window.scrollY };
   });
-  await p.goto(base + "/stock/ORCL/report");
-  await p.getByRole("heading", { level: 1, name: "Oracle Corporation: informe anual 10-K" }).waitFor();
-  await p.getByText("Oracle sells databases and cloud services.").waitFor();
-  await p.getByText("Esta sección es muy larga", { exact: false }).waitFor();
-  await p.getByRole("button", { name: "Riesgos", exact: true }).tap();
-  await p.waitForURL(/s=risks/);
-  await p.getByText("1 nuevos").waitFor();
-  await p.locator("h3", { hasText: "artificial intelligence" }).getByText("Nuevo").waitFor();
-  await p.getByLabel("Mostrar solo riesgos nuevos y reformulados").check();
-  assert((await p.getByText("Body of an unchanged risk.").count()) === 0, "unchanged risk still shown");
-  await p.getByText("Body of a reworded risk.").waitFor();
+const section = (p, s) => until(async () => (await reading(p)).section.startsWith(s), async () => `the reader is at ${(await reading(p)).section}, not ${s}`);
+
+await test("reader: the 10-Q opens beside the page at management's discussion; contents and search move inside it; the press release filed with it is a click away; Back returns", async () => {
+  const p = await page({ width: 1440, watchlist: ["MSFT", "KO"], lang: "en", user: newUser(), secSample: true });
+  await p.goto(base + "/stock/MSFT");
+  const panel = p.getByTestId("filing-panel");
+  // From the list beside the page: the newest results, both reports a click from their text.
+  const results = panel.locator("[data-event=results]").first();
+  await results.getByRole("button", { name: /^10-Q/ }).click();
+  await p.waitForURL((u) => /^10-Q_\d{10}-\d{2}-\d{6}$/.test(u.searchParams.get("doc")));
+  await panel.getByRole("heading", { name: "Quarterly report (10-Q)" }).waitFor();
+  await section(p, "mdna");
+  const q = (await reading(p)).accn;
+  await panel.getByText(/^Quarter ended .* · Filed /).waitFor(); // which one it is stays in sight as it opens
+  const doc = (await p.evaluate(() => fetch("/api/sec/doc/MSFT?doc=10-Q").then((r) => r.json()))).data;
+  assert(doc.filing.accn === q, `the panel opened ${q}, the newest 10-Q is ${doc.filing.accn}`);
+  // The contents: every section of the report, and picking one goes there.
+  await p.getByTestId("reader-here").click();
+  const contents = p.getByTestId("contents");
+  assert((await contents.getByRole("button").count()) === doc.doc.outline.length, "the contents miss sections");
+  await contents.getByRole("button", { name: "Risk factors", exact: true }).click();
+  await section(p, "risks");
+  assert(/^ITEM 1A\. RISK FACTORS/.test((await reading(p)).first), `the text starts at ${(await reading(p)).first?.slice(0, 60)}`);
+  await p.waitForURL((u) => u.searchParams.get("s") === "risks");
+  // Search: every match with its words around it; Enter walks them in the text; Esc closes only the search.
+  await panel.getByRole("button", { name: "Search", exact: true }).click();
+  await p.keyboard.type("azure");
+  const matches = p.getByTestId("matches");
+  await matches.getByText(/^\d+ matches$/).waitFor();
+  const n = Number((await matches.getByText(/^\d+ matches$/).innerText()).split(" ")[0]);
+  const count = JSON.stringify(doc.doc.blocks).toLowerCase().split("azure").length - 1;
+  assert(n === count, `${n} matches, the report says it ${count} times`);
   await axe(p);
-  await p.getByRole("button", { name: "Análisis de la dirección" }).tap();
-  await p.getByText("No encontramos esta sección en este informe", { exact: false }).waitFor();
-  await p.getByLabel("Informe", { exact: true }).selectOption("0001341439-25-000079");
-  await p.waitForURL(/accn=0001341439-25-000079/);
-  // The older report is read before going back (going back at once could cancel the read).
-  await until(() => asked.includes("mdna|0001341439-25-000079"), () => `requests: ${asked}`);
-  await p.getByText("No encontramos esta sección en este informe", { exact: false }).waitFor();
-  assert((await p.getByLabel("Informe", { exact: true }).inputValue()) === "0001341439-25-000079", "older report not selected");
+  await p.keyboard.press("Enter");
+  await panel.getByRole("button", { name: `1 of ${n}. All matches` }).waitFor();
+  await p.keyboard.press("Enter");
+  await panel.getByRole("button", { name: `2 of ${n}. All matches` }).waitFor();
+  assert(await panel.locator("article mark").first().isVisible(), "the match isn't marked in the text");
+  await p.keyboard.press("Escape");
+  await panel.getByRole("button", { name: "Search", exact: true }).waitFor();
+  assert(new URL(p.url()).searchParams.has("doc"), "Esc closed the report");
+  // What was filed with it, then back.
+  await panel.getByRole("radio", { name: "Press release" }).or(panel.getByRole("button", { name: "Press release" })).first().click();
+  await panel.getByRole("heading", { name: "Results press release" }).waitFor();
+  assert((await reading(p)).accn !== q, "the press release is another filing");
   await p.goBack();
-  await p.waitForURL((u) => !u.search.includes("accn"));
-  // Back reads the latest report again; the picker follows once it's in.
-  const picker = p.getByLabel("Informe", { exact: true });
-  await until(async () => (await picker.inputValue()) === "0001341439-26-000026", async () => `back didn't return to the latest report (shows ${await picker.inputValue()})`);
-  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  assert(over <= 0, `page overflows by ${over}px`);
+  await until(async () => (await reading(p)).accn === q, "Back didn't return to the 10-Q");
   assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
 
-await test("filing reader: a failed read says why and retries in place", async () => {
-  const p = await page();
+await test("reader: the text follows you both ways; the next company opens the same report at the same section; the full page has the contents at its side", async () => {
+  const p = await page({ width: 1440, watchlist: ["MSFT", "KO"], lang: "en", user: newUser(), secSample: true });
+  await p.goto(base + "/stock/MSFT?doc=10-Q&s=mdna");
+  await section(p, "mdna");
+  const panel = p.getByTestId("filing-panel");
+  // Up: what comes before is one click, and the text you were reading stays put.
+  const before = (await reading(p)).first;
+  await panel.getByRole("button", { name: "Earlier in the report" }).click();
+  await until(async () => !(await reading(p)).section.startsWith("mdna"), "nothing before the section");
+  assert((await panel.locator("[data-b]").evaluateAll((b, t) => b.some((x) => x.textContent === t), before)) === true, "the text you were at is gone");
+  // Down, a long way: more text comes, and the address keeps up.
+  await p.getByTestId("reader").evaluate(async (el) => {
+    const box = el.closest("[data-scroller]");
+    for (let i = 0; i < 60; i++) {
+      box.scrollBy(0, 1500);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+  });
+  await panel.getByText(/^Source: SEC EDGAR, original filed/).waitFor(); // the end of the report
+  await p.waitForURL((u) => !u.searchParams.get("s").startsWith("mdna"));
+  // The next company: its own newest 10-Q, at the same section.
+  await p.goto(base + "/stock/MSFT?doc=10-Q&s=risks");
+  await section(p, "risks");
+  await p.locator("#stock-title").click();
+  await p.keyboard.press("ArrowRight");
+  await p.waitForURL((u) => u.pathname === "/stock/KO" && u.searchParams.get("doc") === "10-Q");
+  const ko = (await p.evaluate(() => fetch("/api/sec/doc/KO?doc=10-Q").then((r) => r.json()))).data.filing.accn;
+  await until(async () => (await reading(p).catch(() => ({}))).accn === ko, "KO's 10-Q isn't open");
+  await section(p, "risks");
+  // A page of its own, from where you are.
+  await panel.getByRole("link", { name: "Full page" }).click();
+  await p.waitForURL((u) => u.pathname === "/stock/KO/report" && u.searchParams.get("s").startsWith("risks"));
+  await p.getByRole("heading", { level: 1, name: "KO: Quarterly report (10-Q)" }).waitFor();
+  await p.getByRole("navigation", { name: "Contents of the report" }).getByRole("button", { name: "Management's discussion", exact: true }).click();
+  await section(p, "mdna");
+  await axe(p);
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("reader: a 10-K's risks against the year before, each new one a way to its text; the older report from the picker; a phone's sheet; one not recorded says so", async () => {
+  const p = await page({ width: 390, height: 844, touch: true, watchlist: ["MSFT"], lang: "es", user: newUser(), secSample: true });
+  await p.goto(base + "/stock/MSFT/report?s=risks"); // an address from when only 10-Ks opened here
+  await p.getByRole("heading", { level: 1, name: "MSFT: Informe anual (10-K)" }).waitFor();
+  await section(p, "risks");
+  const diff = (await p.evaluate(() => fetch("/api/sec/doc/MSFT/risks?doc=" + document.querySelector("[data-testid=reader]").dataset.accn).then((r) => r.json()))).data.diff;
+  assert(diff.total > 20 && diff.added.length > 0, `risk titles found: ${diff.total}, new ${diff.added.length}`);
+  const changes = p.getByTestId("risk-changes");
+  await changes.getByText(`${diff.added.length} nuevos`).waitFor();
+  await changes.getByRole("button", { name: diff.added[1] }).tap();
+  await until(async () => (await reading(p)).first?.includes(diff.added[1]), async () => `picked "${diff.added[1]}", reading "${(await reading(p)).first?.slice(0, 80)}"`);
+  await p.locator("[data-b]", { hasText: diff.added[1] }).getByText("Nuevo", { exact: true }).waitFor();
+  await axe(p);
+  let over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `page overflows by ${over}px`);
+  // The year before, from the picker.
+  const picker = p.getByLabel("Informe", { exact: true });
+  const latest = await picker.inputValue();
+  const older = await picker.locator("option").nth(1).getAttribute("value");
+  await picker.selectOption(older);
+  await until(async () => (await reading(p)).accn === older, "the older report isn't open");
+  await p.goBack();
+  await until(async () => (await reading(p)).accn === latest, "back didn't return to the latest report");
+  // One the sample doesn't hold: it says so, never another report's text.
+  await p.goto(base + "/stock/MSFT/report?doc=0000950170-24-087843");
+  await p.getByText("no está en la muestra", { exact: false }).first().waitFor();
+  assert((await p.getByTestId("reader").count()) === 0, "a report was shown for one that isn't recorded");
+  // On the stock page it is a sheet that scrolls inside itself, down to 320 px.
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.goto(base + "/stock/MSFT?doc=10-Q");
+  const sheet = p.getByRole("dialog");
+  await sheet.getByRole("heading", { name: "Informe trimestral (10-Q)" }).waitFor();
+  await section(p, "mdna");
+  assert(/^ITEM 2\. MANAGEMENT/.test((await reading(p)).first), `opened at ${(await reading(p)).first?.slice(0, 60)}`);
+  over = await p.evaluate(() => Math.max(...[...document.querySelectorAll("[role=dialog] [data-b]")].map((b) => b.getBoundingClientRect().right)) - innerWidth);
+  assert(over <= 0, `the sheet's text runs ${over}px off the screen`);
+  await axe(p);
+  await sheet.getByRole("button", { name: "Ocultar informes" }).tap();
+  await sheet.waitFor({ state: "detached" });
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("reader: a failed read says why and retries in place", async () => {
+  const p = await page({ secSample: true });
   let fail = true;
-  await p.route(/\/api\/sec\/report\//, (r) => (fail ? r.fulfill(json({ ok: false, error: "upstream" }, 502)) : r.fulfill(json({ ok: true, data: report("business"), fetchedAt: new Date().toISOString() }))));
-  await p.goto(base + "/stock/ORCL/report");
+  await p.route(/\/api\/sec\/doc\//, (r) => (fail ? r.fulfill(json({ ok: false, error: "upstream" }, 502)) : r.continue()));
+  await p.goto(base + "/stock/ORCL/report?doc=10-Q");
   await p.getByRole("button", { name: "Reintentar" }).waitFor();
   fail = false;
   await p.getByRole("button", { name: "Reintentar" }).click();
-  await p.getByText("Oracle sells databases and cloud services.").waitFor();
+  await section(p, "mdna");
+  await p.context().close();
+});
+
+await test("filings: grouped by event, insider forms folded, filtered and searched; reports open beside the list, the rest at the SEC", async () => {
+  const p = await page({ width: 1440, watchlist: ["MSFT"], lang: "en", user: newUser(), secSample: true });
+  await p.goto(base + "/stock/MSFT?tab=filings&view=filings");
+  const list = p.getByTestId("filings-list");
+  await list.locator("[data-event=results]").first().waitFor();
+  assert(!(await p.getByTestId("filing-panel").isVisible()), "the same list twice: on the page and beside it");
+  const api = (await p.evaluate(() => fetch("/api/sec/filings/MSFT").then((r) => r.json()))).data.filings;
+  await p.getByText(new RegExp(`^\\d+ events, ${api.length} filings$`)).waitFor();
+  // A quarter's results: the press release and the 10-Q in one row.
+  const quarter = list.locator("[data-event=results]").first();
+  assert((await quarter.getByRole("button", { name: /^(Press release|10-Q)/ }).count()) === 2, "the results row misses a report");
+  // A month of insider forms is one line that opens.
+  const insiders = list.locator("[data-event=insiders]").first();
+  const n = Number((await insiders.getByRole("button", { name: /^Show all \d+/ }).innerText()).match(/\d+/)[0]);
+  await insiders.getByRole("button", { name: /^Show all/ }).click();
+  assert((await insiders.getByRole("link", { name: /\((3|4|5|144)(\/A)?\)$/ }).count()) === n, "the month's forms aren't listed");
+  // The filter and the search narrow it.
+  await p.getByRole("button", { name: "Results", exact: true }).click();
+  assert((await list.locator("[data-event]:not([data-event=results])").count()) === 0, "other events in the results");
+  await axe(p);
+  await p.getByRole("button", { name: "All", exact: true }).click();
+  await p.getByPlaceholder("Type or description, e.g. auditor").fill("dividend");
+  await until(async () => (await list.locator("[data-event]").count()) < 60, "the search didn't narrow the list");
+  await p.getByPlaceholder("Type or description, e.g. auditor").fill("");
+  // A report opens beside the list, which stays.
+  await quarter.getByRole("button", { name: /^10-Q/ }).click();
+  await section(p, "mdna");
+  assert(await quarter.isVisible(), "the list went away");
+  // An event from months ago and the 10-K are here too, without leaving for sec.gov.
+  await p.getByTestId("filing-panel").getByRole("button", { name: "Hide filings" }).click();
+  await list.getByRole("button", { name: /^10-K/ }).first().click();
+  await section(p, "business");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("a figure opens at its exact cell in the filing, with what management said about it", async () => {
+  const p = await page({ width: 1440, watchlist: ["MSFT", "KO"], lang: "en", user: newUser(), secSample: true });
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=income&line=revenue");
+  const fin = (await p.evaluate(() => fetch("/api/sec/financials/MSFT").then((r) => r.json()))).data.annual;
+  const revenue = fin.lines.revenue.at(-1).value;
+  const printed = (revenue / 1e6).toLocaleString("en-US");
+  const cut = p.getByTestId("figure-excerpt");
+  await until(async () => (await cut.locator("[data-here]").innerText()).replace("$", "") === printed, async () => `the excerpt marks ${await cut.locator("[data-here]").innerText()}, the figure is ${printed}`);
+  // Its words, quoted as filed: the sentence is in the report.
+  const said = (await p.getByTestId("figure-said").locator("blockquote, p, li").first().innerText()).replace(/[“”]/g, "").trim();
+  const doc = (await p.evaluate(() => fetch("/api/sec/doc/MSFT?doc=10-K").then((r) => r.json()))).data;
+  assert(doc.doc.blocks.some((b) => b.k === "p" && b.t.replace(/[“”]/g, "").includes(said)), `not in the 10-K: ${said}`);
+  await axe(p);
+  await p.getByRole("button", { name: "Open it in the 10-K" }).click();
+  await p.waitForURL((u) => /^\d+\.\d+\.\d+$/.test(u.searchParams.get("at")));
+  const here = p.getByTestId("reader").locator("td[data-here], th[data-here]");
+  await until(async () => (await here.innerText().catch(() => "")).replace("$", "") === printed, "the cell isn't marked in the filing");
+  const seen = await here.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const b = el.closest("[data-scroller]").getBoundingClientRect();
+    return r.top > b.top + 40 && r.bottom < b.bottom;
+  });
+  assert(seen, "the figure is out of view");
+  assert(doc.filing.accn === (await reading(p)).accn, "it opened another filing");
+  // Back to the figure; free cash flow shows the two lines it is made of.
+  await p.getByRole("button", { name: "Back to the figure" }).click();
+  await p.getByTestId("figure-card").waitFor();
+  await p.goto(base + "/stock/KO?tab=numbers&view=cashflow&line=freeCashFlow");
+  await until(async () => (await p.getByTestId("figure-excerpt").locator("[data-here]").count()) === 2, "free cash flow's two lines aren't shown");
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("command box: any report by its name and any figure by its words, in both languages; it opens beside the page you are on", async () => {
+  const p = await page({ width: 1440, watchlist: ["MSFT", "NVDA"], lang: "en", user: newUser(), secSample: true });
+  const run = async (q, name) => {
+    await p.keyboard.press("Control+k");
+    const box = p.getByRole("combobox", { name: /command|comando/i });
+    await box.fill(q);
+    await p.getByRole("option", { name }).first().waitFor();
+    await p.keyboard.press("Enter");
+  };
+  await p.goto(base + "/");
+  await p.getByTestId("company-MSFT").waitFor();
+  await run("nvda 10-q", /^NVDA · Quarterly report \(10-Q\)/);
+  await p.waitForURL((u) => u.pathname === "/stock/NVDA" && u.searchParams.get("doc") === "10-Q");
+  await section(p, "mdna");
+  // On a company's page the ticker is understood, and the view behind stays.
+  await p.goto(base + "/stock/MSFT?tab=numbers&view=cashflow");
+  await p.getByRole("region", { name: /^Cash flow/ }).waitFor();
+  await run("press release", /^MSFT · Results press release/);
+  await p.waitForURL((u) => u.searchParams.get("doc") === "release" && u.searchParams.get("view") === "cashflow");
+  await p.getByTestId("filing-panel").getByRole("heading", { name: "Results press release" }).waitFor();
+  await run("msft revenue", /^MSFT · Revenue/);
+  await p.waitForURL((u) => u.searchParams.get("line") === "revenue" && !u.searchParams.has("doc"));
+  await p.getByTestId("figure-card").waitFor();
+  assert(p.errors.length === 0, p.errors.join(" | "));
+  await p.context().close();
+});
+
+await test("home: what your companies filed since your last visit, and what changed in the text; a first visit sees two weeks; a reload keeps the list", async () => {
+  const p = await hubWithFollowed({ watchlist: ["NVDA", "ORCL", "KO"], lang: "en", secSample: true });
+  const news = p.getByTestId("filed-since");
+  await p.goto(base + "/");
+  await news.getByText("Filed in the last 14 days").waitFor();
+  const first = await news.locator("li").count();
+  // Back after a month away: everything since then. (Set from another page: leaving the home page saves the time.)
+  // Counted from the day the sample was recorded, so it holds however old the sample gets.
+  const snaps = (await p.evaluate(() => fetch("/api/sec/snapshots?s=KO,NVDA,ORCL").then((r) => r.json()))).data.items;
+  const recorded = Date.parse(snaps.ORCL.fetchedAt);
+  const monthBefore = new Date(recorded - 30 * 86_400_000).toISOString();
+  await p.goto(base + "/methodology");
+  await p.evaluate((seen) => localStorage.setItem("iep.home-visit", JSON.stringify({ seen, since: null })), monthBefore);
+  await p.goto(base + "/");
+  await news.getByText(/^Filed since your last visit/).waitFor();
+  const since = monthBefore.slice(0, 10);
+  const want = Object.values(snaps).flatMap((s) => s.data.filings.data.lately.filter((e) => e.docs.some((d) => d.filed > since))).length;
+  const more = news.getByRole("button", { name: /\d+ more/ });
+  if (await more.count()) await more.click();
+  assert((await news.locator("li").count()) === want && want > first, `${await news.locator("li").count()} shown, ${want} filed since ${since}, ${first} in two weeks`);
+  // What changed in ORCL's 10-Q, and the report itself.
+  const orcl = news.locator("li", { hasText: "ORCL" }).filter({ hasText: "Results" });
+  await orcl.getByTestId("filed-changed").waitFor();
+  await axe(p);
+  await p.reload();
+  await news.getByText(/^Filed since your last visit/).waitFor(); // still this visit
+  await orcl.getByRole("link").filter({ hasText: /^10-Q$/ }).click();
+  await p.waitForURL((u) => u.pathname === "/stock/ORCL" && /^10-Q_/.test(u.searchParams.get("doc")));
+  await section(p, "mdna");
+  // Nothing new: it says so, in a line.
+  await p.evaluate((since) => localStorage.setItem("iep.home-visit", JSON.stringify({ seen: new Date().toISOString(), since })), new Date(recorded).toISOString());
+  await p.goto(base + "/");
+  await p.getByTestId("filed-none").waitFor();
+  await p.setViewportSize({ width: 320, height: 760 });
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert(over <= 0, `overflows by ${over}px at 320`);
+  assert(p.errors.length === 0, p.errors.join(" | "));
   await p.context().close();
 });
 
@@ -1623,7 +1825,9 @@ await test("filing watch: the Filings tab opens on a timeline of reports with th
   if (late) {
     const card = view.getByTestId(`watch-card-${late.id}`);
     await card.locator("[data-flag=lateFiling]").getByText(/^Filed late\./).waitFor();
-    assert((await card.getByRole("link", { name: new RegExp(`^${late.form} of .* at the SEC$`) }).getAttribute("href")) === late.url, "links the filing");
+    // A report opens beside the timeline; anything the reader doesn't show, at the SEC.
+    if (late.doc) await card.getByRole("button", { name: new RegExp(`^Read the ${late.form} of `) }).waitFor();
+    else assert((await card.getByRole("link", { name: new RegExp(`^${late.form} of .* at the SEC$`) }).getAttribute("href")) === late.url, "links the filing");
   }
   // The figures fold open into their table.
   const report = w.data.cards.find((c) => c.figures.some((f) => f.before !== null));
@@ -3053,8 +3257,13 @@ await test("quarter in review: the latest quarter against a year ago and the qua
   await card.getByText("+0.7 pts").waitFor(); // margins in points
   assert((await card.getByRole("columnheader").allInnerTexts()).join("|").includes("vs. Q4 FY2025"), "year-ago column");
   assert((await card.getByRole("link", { name: /10-K report/ }).getAttribute("href")).endsWith("/0001341439-26-000026-index.htm"), "10-K link");
-  assert((await card.getByRole("link", { name: /Earnings release/ }).getAttribute("href")).endsWith("/orcl-8k.htm"), "release link");
   await axe(p);
+  // Its reports open beside the page.
+  await card.getByRole("button", { name: "Read the 10-K" }).click();
+  await p.waitForURL((u) => u.searchParams.get("doc") === "10-K_0001341439-26-000026");
+  await p.goBack();
+  await card.getByRole("button", { name: /Earnings release/ }).click();
+  await p.waitForURL((u) => u.searchParams.get("doc") === "release_0001341439-26-000025");
   await p.context().close();
 });
 

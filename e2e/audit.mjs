@@ -27,13 +27,15 @@ const PAGES = [
   { name: "highlights", path: "/stock/ORCL?tab=numbers&view=highlights" },
   { name: "statements", path: "/stock/MSFT?tab=numbers" }, // the widest table
   { name: "figure", path: "/stock/MSFT?tab=numbers&line=netIncome&back=1" }, // the filing beside it (a sheet below 1280 px)
+  { name: "report", path: "/stock/NVDA?doc=10-Q&s=mdna" }, // a report beside the page (a sheet below 1280 px)
+  { name: "filings-list", path: "/stock/MSFT?tab=filings&view=filings" },
   { name: "compare", path: "/stock/MSFT?tab=numbers&view=compare&with=KO" },
   { name: "valuation", path: "/stock/ORCL?tab=numbers&view=comps" },
   { name: "filings", path: "/stock/ORCL?tab=filings" },
   { name: "screener", path: "/screener" },
   { name: "notebook", path: "/stock/ORCL?tab=research" },
   { name: "plan", path: "/stock/ADBE?tab=research" }, // an empty notebook: the guided plan
-  { name: "reader", path: "/stock/ORCL/report" },
+  { name: "reader", path: "/stock/ORCL/report?s=risks" }, // with what changed since the year before
   { name: "methodology", path: "/methodology" },
   { name: "stats", path: "/stats" }, // the demo's local user is the admin
   { name: "home-new", path: "/", empty: true },

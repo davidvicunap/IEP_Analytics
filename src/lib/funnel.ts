@@ -16,7 +16,10 @@ export const EVENT_NAMES = [
   "alert_opened", // a page opened from a notification or a Telegram button
   "company_switched", // moved to another company on the desk (props: by, "keys", "list" or "swipe")
   "figure_opened", // opened a figure's filing beside the statements
-  "filing_read", // opened a 10-K beside the page
+  "filing_read", // opened a report beside the page
+  "figure_in_filing", // opened a figure, or what management said about it, at its place in the filing
+  "filing_searched", // looked for words inside a filing; never which ones
+  "filing_found", // opened a report from the command palette
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 export const isEventName = (v: unknown): v is EventName => typeof v === "string" && (EVENT_NAMES as readonly string[]).includes(v);
@@ -48,7 +51,7 @@ export const PATH_STEPS = ["followed", "fairValue", "plan"] as const;
 export type PathStep = (typeof PATH_STEPS)[number];
 
 /** What the desk is for: moving between companies without losing the view, and reading the filing behind a figure. */
-export const DESK_TASKS = ["company_switched", "figure_opened", "filing_read"] as const satisfies readonly EventName[];
+export const DESK_TASKS = ["company_switched", "figure_opened", "figure_in_filing", "filing_read", "filing_found", "filing_searched"] as const satisfies readonly EventName[];
 export type DeskTask = (typeof DESK_TASKS)[number];
 
 export interface Funnel {

@@ -14,11 +14,14 @@ import type { SourceState, WatchPayload } from "@/lib/filingWatchData";
 import { fmtBig, fmtDate, fmtFixed, fmtSignedPct, type Lang } from "@/lib/format";
 import { fill, useI18n } from "@/lib/i18n";
 import { useResource } from "@/lib/useResource";
-import { AlertIcon, ChevronRightIcon, ExternalIcon } from "../icons";
+import { AlertIcon, ChevronRightIcon, ExternalIcon, FileTextIcon } from "../icons";
 import { IssueNote, Skeleton, SourceNote } from "../ui";
 import { DataTable, RowHeader, Td, Th } from "../ui/table";
 
-export default function FilingWatch({ symbol }: { symbol: string }) {
+type Read = (doc: string, where?: { section: string }) => void;
+
+/** `onRead` opens a report beside the timeline. */
+export default function FilingWatch({ symbol, onRead }: { symbol: string; onRead: Read }) {
   const { t, lang } = useI18n();
   const W = t.filingWatch;
   const { state, retry } = useResource<WatchPayload>(`/api/sec/watch/${encodeURIComponent(symbol)}`);
@@ -54,7 +57,7 @@ export default function FilingWatch({ symbol }: { symbol: string }) {
         ) : (
           <ol className="divide-y divide-line border-y border-line" aria-label={W.title}>
             {shown.map((c) => (
-              <Card key={c.id} card={c} />
+              <Card key={c.id} card={c} onRead={onRead} />
             ))}
           </ol>
         )}
@@ -103,7 +106,7 @@ function Loading({ label }: { label: string }) {
   );
 }
 
-function Card({ card }: { card: WatchCard }) {
+function Card({ card, onRead }: { card: WatchCard; onRead: Read }) {
   const { t, lang } = useI18n();
   const W = t.filingWatch;
   const what = card.form && card.kind !== "insiders" && card.kind !== "institutions" ? `${W.kinds[card.kind]} · ${card.form}` : W.kinds[card.kind];
@@ -117,16 +120,23 @@ function Card({ card }: { card: WatchCard }) {
           {card.kind === "insiders" || card.kind === "institutions" ? fill(W.dated, { d: date }) : fill(W.filed, { d: date })}
           {card.reportDate && periodic && ` · ${fill(W.period, { d: fmtDate(card.reportDate, lang) })}`}
         </p>
-        <a
-          href={card.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="link ml-auto inline-flex min-h-11 items-center gap-1 text-xs sm:min-h-0"
-          aria-label={fill(W.openLabel, { what: card.form ?? W.kinds[card.kind], d: date })}
-        >
-          {W.open}
-          <ExternalIcon size={12} />
-        </a>
+        {card.doc ? (
+          <button type="button" onClick={() => onRead(card.doc!)} className="link ml-auto inline-flex min-h-11 items-center gap-1 text-xs sm:min-h-0" aria-label={fill(W.readLabel, { what: card.form ?? "", d: date })}>
+            <FileTextIcon size={12} />
+            {W.read}
+          </button>
+        ) : (
+          <a
+            href={card.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="link ml-auto inline-flex min-h-11 items-center gap-1 text-xs sm:min-h-0"
+            aria-label={fill(W.openLabel, { what: card.form ?? W.kinds[card.kind], d: date })}
+          >
+            {W.open}
+            <ExternalIcon size={12} />
+          </a>
+        )}
       </div>
       {card.flags.length > 0 && (
         <ul className="space-y-3">
@@ -136,7 +146,7 @@ function Card({ card }: { card: WatchCard }) {
         </ul>
       )}
       {periodic && <Figures card={card} />}
-      {periodic && <TextChecks card={card} />}
+      {periodic && <TextChecks card={card} onRead={onRead} />}
     </li>
   );
 }
@@ -303,7 +313,7 @@ function Figures({ card }: { card: WatchCard }) {
   );
 }
 
-function TextChecks({ card }: { card: WatchCard }) {
+function TextChecks({ card, onRead }: { card: WatchCard; onRead: Read }) {
   const { t, lang } = useI18n();
   const T = t.filingWatch.text;
   const { status, result } = card.text;
@@ -357,6 +367,14 @@ function TextChecks({ card }: { card: WatchCard }) {
             </Fold>
           ) : (
             <p className="text-xs text-muted-foreground">{fill(T.lawsuitsNone, { form, d: at })}</p>
+          )}
+          {result.risks && card.doc && (
+            <p className="flex flex-wrap items-baseline gap-x-2 text-ui">
+              {fill(T.risks, { d: at, a: result.risks.added, c: result.risks.changed, r: result.risks.removed })}
+              <button type="button" className="link inline-flex min-h-11 items-center sm:min-h-0" onClick={() => onRead(card.doc!, { section: "risks" })}>
+                {T.readRisks}
+              </button>
+            </p>
           )}
         </>
       )}

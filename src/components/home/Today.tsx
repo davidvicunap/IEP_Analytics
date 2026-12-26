@@ -12,12 +12,12 @@ import { resultsWithin, worthChecking, type ResultsDate } from "@/lib/today";
 import type { DataSource } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 import { Change, IssueNote, Skeleton, SourceNote, buttonClass } from "../ui";
+import NewFilings from "./NewFilings";
 import { useHubCompanies } from "./useHubCompanies";
 
-
 /**
- * Beside your companies: how the market moved (SPY, QQQ) and whose results are due in the next
- * two weeks (each company's own move is in its row). Read from the same prices and SEC summaries
+ * Beside your companies: how the market moved (SPY, QQQ), what they filed since your last visit
+ * and whose results are due in the next two weeks (each company's own move is in its row). Read from the same prices and SEC summaries
  * as the list (no request of its own, but FMP's earnings date for the few close enough to check).
  * The whole market's movers only when asked for: they cost two calls an hour.
  */
@@ -67,7 +67,9 @@ export default function Today({ initialFollowed = null }: { initialFollowed?: st
         })}
       </p>
 
-      <h3 className="mt-5 text-ui font-medium text-muted-foreground">{T.results}</h3>
+      <NewFilings symbols={symbols} snaps={snaps.state} settled={snapsSettled} live={hub.hydrated} />
+
+      <h3 className="mt-6 text-ui font-medium text-muted-foreground">{T.results}</h3>
       {!snapsSettled ? (
         // One row's height: the usual answer is none or one.
         <div className="mt-1 py-2" aria-hidden="true">

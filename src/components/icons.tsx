@@ -3,6 +3,7 @@ import {
   Calendar,
   Check,
   ChevronDown,
+  ChevronUp,
   ChevronRight,
   Clock,
   Copy,
@@ -26,6 +27,7 @@ import {
   SlidersHorizontal,
   Star,
   Sun,
+  TableOfContents,
   Trash2,
   TriangleAlert,
   X,
@@ -60,6 +62,8 @@ export const MoonIcon = icon(Moon);
 export const CloseIcon = icon(X);
 export const ChevronRightIcon = icon(ChevronRight);
 export const ChevronDownIcon = icon(ChevronDown);
+export const ChevronUpIcon = icon(ChevronUp);
+export const ContentsIcon = icon(TableOfContents);
 export const InfoIcon = icon(Info);
 export const AlertIcon = icon(TriangleAlert);
 export const CheckIcon = icon(Check);

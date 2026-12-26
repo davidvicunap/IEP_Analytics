@@ -20,12 +20,13 @@ export interface ResourceOptions<T> {
  * - A new URL or `retry()` starts over; an older response never overwrites a newer one.
  * - Requests are aborted (or ignored, when shared) on URL change and unmount.
  * - A background pass that fails keeps the data already shown and stops polling.
+ * - A null URL asks for nothing (and stays `loading`) until there is one.
  * - When the server already read this URL for the page (a seed, see seed.tsx), it starts from
  *   that answer and doesn't ask again until `retry()` or a new URL.
  */
-export function useResource<T>(url: string, opts: ResourceOptions<T> = {}): { state: Resource<T>; retry: () => void } {
+export function useResource<T>(url: string | null, opts: ResourceOptions<T> = {}): { state: Resource<T>; retry: () => void } {
   const { keepPrevious = false, shared = false, again, maxPasses = 1, againMs = 1000 } = opts;
-  const seed = useSeed<T>(url);
+  const seed = useSeed<T>(url ?? "");
   const [state, dispatch] = useReducer(reduce as (s: Resource<T>, e: ResourceEvent<T>) => Resource<T>, seed, (s): Resource<T> => (s?.ok ? { status: "ok", data: s.data, fetchedAt: s.fetchedAt } : (INITIAL as Resource<T>)));
   // The URL whose seed is on screen, until something asks again.
   const seededUrl = useRef(seed?.ok ? url : null);
@@ -38,6 +39,7 @@ export function useResource<T>(url: string, opts: ResourceOptions<T> = {}): { st
   });
 
   useEffect(() => {
+    if (url === null) return;
     if (seededUrl.current !== null) {
       const fromServer = seededUrl.current === url && attempt === 0;
       seededUrl.current = null;
@@ -70,7 +72,7 @@ export function useResource<T>(url: string, opts: ResourceOptions<T> = {}): { st
   }, [url, attempt, keepPrevious, shared, maxPasses, againMs]);
 
   const retry = useCallback(() => {
-    if (shared) sharedLoader.forget(url);
+    if (shared && url) sharedLoader.forget(url);
     setAttempt((n) => n + 1);
   }, [shared, url]);
 

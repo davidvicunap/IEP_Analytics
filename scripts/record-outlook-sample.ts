@@ -5,11 +5,9 @@
 // Talks to sec.gov only (no FMP): one request a company.
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { htmlToBlocks } from "../src/lib/filingReader";
+import { buildDoc } from "../src/lib/filingDocBuild";
 import { filingDocUrl } from "../src/lib/filingsShared";
-import { outlookSentences } from "../src/lib/filingWatch";
-import { mdnaOf } from "../src/lib/filingWatchData";
-import { sampleName, type OutlookRead } from "../src/lib/promisesData";
+import { outlookIn, sampleName } from "../src/lib/promisesData";
 import { secUserAgent } from "../src/lib/sec";
 import { SAMPLE_DIR } from "../src/lib/secSampleShared";
 
@@ -33,8 +31,7 @@ async function main() {
     const i = tenKs[1];
     const cik = Number(sub.cik);
     const f = { accn: r.accessionNumber[i], primaryDocument: r.primaryDocument[i], form: "10-K" };
-    const mdna = mdnaOf(htmlToBlocks(await get(filingDocUrl(cik, f))), f.form);
-    const read: OutlookRead = { sentences: mdna ? outlookSentences(mdna) : [], noMdna: !mdna };
+    const read = outlookIn(buildDoc([{ name: f.primaryDocument, type: f.form, html: await get(filingDocUrl(cik, f)) }], f.form));
     await writeFile(path.join(SAMPLE_DIR, sampleName(f.accn)), JSON.stringify(read, null, 1) + "\n");
     log("company", { cik, accn: f.accn, sentences: read.sentences.length, noMdna: read.noMdna });
     await new Promise((res) => setTimeout(res, 300));

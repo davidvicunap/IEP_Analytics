@@ -161,10 +161,10 @@ export default function StockView({
               <div className="mt-3">
                 {state.filings === "watch" ? (
                   <Deep>
-                    <FilingWatch symbol={symbol} />
+                    <FilingWatch symbol={symbol} onRead={go.doc} />
                   </Deep>
                 ) : state.filings === "filings" ? (
-                  <FilingsPanel symbol={symbol} onRead={go.doc} />
+                  <FilingsPanel symbol={symbol} onRead={go.doc} onTrades={() => go.view("insiders")} />
                 ) : state.filings === "insiders" ? (
                   <Deep>
                     <InsidersPanel symbol={symbol} />

@@ -10,7 +10,7 @@ import { shortcutFor } from "@/lib/shortcuts";
 import { track } from "@/lib/track";
 import { SearchController, normalizeTerm, type SearchState } from "@/lib/search";
 import { useRecent, useWatchlist } from "@/lib/watchlist";
-import { ChevronRightIcon, GridIcon, KeyboardIcon, MoonIcon, SearchIcon, StarIcon, SunIcon } from "./icons";
+import { ChevronRightIcon, FileTextIcon, GridIcon, KeyboardIcon, MoonIcon, SearchIcon, StarIcon, SunIcon } from "./icons";
 import { openShortcuts } from "./Shortcuts";
 import { applyTheme } from "./Toggles";
 import { toast } from "./ui";
@@ -90,7 +90,10 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
 
   const run = (c: Command) => {
     onClose();
-    if (c.type === "stock") router.push(hrefFor(c, path, window.location.search));
+    if (c.type === "stock" || c.type === "doc" || c.type === "figure") {
+      if (c.type === "doc") track("filing_found");
+      router.push(hrefFor(c, path, window.location.search));
+    }
     else if (c.type === "page") router.push(PAGES[c.page].href);
     else if (c.type === "setting") {
       if (c.setting === "dark" || c.setting === "light") applyTheme(c.setting);
@@ -117,6 +120,8 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
 
   const label = (c: Command): { main: string; sub?: string } => {
     if (c.type === "stock") return { main: c.keep ? c.symbol : `${c.symbol} · ${P.sections[c.section]}`, sub: c.name };
+    if (c.type === "doc") return { main: `${c.symbol} · ${t.filings.kindsLong[c.doc]}`, sub: c.name };
+    if (c.type === "figure") return { main: `${c.symbol} · ${P.figures[c.line]}`, sub: c.name };
     if (c.type === "follow") return { main: fill(c.on ? P.follow : P.unfollow, { s: c.symbol }), sub: c.name };
     if (c.type === "page") return { main: P.pages[c.page] };
     if (c.type === "shortcuts") return { main: P.shortcuts };
@@ -139,8 +144,8 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
       // the arrows, a command called by a word of its name ("dark"), or a company already in your
       // lists doesn't.
       const c = items[active];
-      const named = !!c && c.type !== "stock" && label(c).main.toLowerCase().split(/\s+/).includes(q.trim().toLowerCase());
-      const sure = active > 0 || !searching || named || (c?.type === "stock" && [...watch.list, ...recent.list].includes(c.symbol) && c.symbol === company.toUpperCase());
+      const named = !!c && !("symbol" in c && rest) && c.type !== "stock" && label(c).main.toLowerCase().split(/\s+/).includes(q.trim().toLowerCase());
+      const sure = active > 0 || !searching || named || (!!c && "symbol" in c && c.type !== "follow" && [...watch.list, ...recent.list].includes(c.symbol) && c.symbol === company.toUpperCase());
       if (!sure) setEntered(true);
       else if (c) run(c);
     } else if (e.key === "Tab") {
@@ -255,5 +260,6 @@ function KindIcon({ c }: { c: Command }) {
   if (c.type === "setting") return c.setting === "dark" ? <MoonIcon size={15} /> : c.setting === "light" ? <SunIcon size={15} /> : <span className="text-2xs font-semibold">{c.setting.toUpperCase()}</span>;
   if (c.type === "page") return <GridIcon size={15} />;
   if (c.type === "shortcuts") return <KeyboardIcon size={15} />;
+  if (c.type === "doc") return <FileTextIcon size={15} />;
   return <span className="text-2xs font-semibold">{c.symbol.slice(0, 4)}</span>;
 }

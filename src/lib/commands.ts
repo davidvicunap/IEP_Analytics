@@ -2,13 +2,15 @@
 // stock sections, actions and settings are matched here in both languages (accents optional);
 // only company names go to the search (the SEC list, no FMP quota). "msft valoración",
 // "dcf msft", "seguir ko", "oscuro" and, on a stock page, just "insiders" all work.
-import { switchHref } from "./desk";
+import { statementOf, switchHref, symbolOf } from "./desk";
+import type { DocKind } from "./filingDoc";
 import { TICKER } from "./search";
+import type { LineKey } from "./secFinancials";
 
 /** How much to risk: the sizing in a stock's plan (My research). */
 const SIZE_WORDS = ["tamano", "size", "sizing", "kelly", "calculadora", "calculator", "dimensionar"] as const;
 
-/** A company's places. An address that isn't a view of its page starts with a slash. */
+/** A company's places. */
 export const SECTIONS = {
   chart: { words: ["grafico", "chart", "precio", "price", "resumen", "overview", "cotizacion"], path: "" },
   highlights: { words: ["negocio", "business", "calidad", "quality", "ratios", "destacados", "highlights"], path: "?tab=numbers&view=highlights" },
@@ -21,14 +23,49 @@ export const SECTIONS = {
   dcf: { words: ["dcf", "descontado", "discounted", "expectativas", "expectations", "implied", "implicito"], path: "?tab=numbers&view=dcf" },
   compare: { words: ["comparar", "compare", "versus", "vs"], path: "?tab=numbers&view=compare" },
   watch: { words: ["vigilancia", "watch", "alertas", "alerts", "senales", "flags"], path: "?tab=filings&view=watch" },
-  filings: { words: ["filings", "informes", "presentaciones", "sec", "noticias", "news", "8-k", "8k", "comunicados", "releases"], path: "?tab=filings&view=filings" },
+  filings: { words: ["filings", "informes", "presentaciones", "sec", "noticias", "news", "comunicados", "releases"], path: "?tab=filings&view=filings" },
   insiders: { words: ["insiders", "directivos", "form4"], path: "?tab=filings&view=insiders" },
   institutions: { words: ["institutions", "institucionales", "instituciones", "13f", "holders", "tenedores", "inversores"], path: "?tab=filings&view=institutions" },
   research: { words: ["analisis", "research", "tesis", "thesis", "notas", "notes"], path: "?tab=research" },
-  report: { words: ["10-k", "10k", "informe", "report", "lector", "reader", "leer", "read"], path: "/report" },
   size: { words: SIZE_WORDS, path: "?tab=research#size" },
 } as const;
 export type SectionId = keyof typeof SECTIONS;
+
+/** Reports by the names people give them; the newest of each opens in the reader. */
+export const DOCS: Record<DocKind, readonly string[]> = {
+  "10-K": ["10-k", "informe", "report", "lector", "reader", "leer", "read", "annual", "anual"],
+  "10-Q": ["10-q", "quarterly", "trimestral"],
+  release: ["press-release", "prensa", "press"],
+  "8-K": ["8-k"],
+  proxy: ["proxy", "junta"],
+};
+/** Names of several words, or with a space where the form has a dash, as one word of `DOCS`. */
+const DOC_PHRASES: [RegExp, string][] = [
+  [/\b(10|8)[ ]?([kq])\b/g, "$1-$2"],
+  [/\b(press|earnings|results) release\b|\b(nota|comunicado) de (prensa|resultados)\b/g, "press-release"],
+  [/\b(annual report|informe anual)\b/g, "10-k"],
+  [/\b(quarterly report|informe trimestral)\b/g, "10-q"],
+  [/\bdef[ -]?14a\b|\bproxy statement\b|\b(convocatoria|junta) de (junta|accionistas)\b|\b14a\b/g, "proxy"],
+];
+
+/** Lines of the statements people ask for by name; each opens on its latest figure. */
+export const FIGURES = {
+  revenue: ["revenue", "revenues", "sales", "ingresos", "ventas", "facturacion"],
+  grossProfit: ["gross profit", "beneficio bruto"],
+  operatingIncome: ["operating income", "operating profit", "ebit", "beneficio operativo", "resultado operativo"],
+  netIncome: ["net income", "net profit", "beneficio neto", "ganancia neta"],
+  epsDiluted: ["eps", "bpa", "earnings per share", "beneficio por accion"],
+  researchDevelopment: ["r&d", "research and development", "i+d", "investigacion y desarrollo"],
+  operatingCashFlow: ["operating cash flow", "flujo de caja operativo", "flujo operativo"],
+  capex: ["capex", "capital expenditures"],
+  freeCashFlow: ["free cash flow", "fcf", "flujo de caja libre", "flujo libre"],
+  dividendsPaid: ["dividends", "dividendos"],
+  inventory: ["inventory", "inventories", "inventario", "inventarios"],
+  longTermDebt: ["debt", "long term debt", "long-term debt", "deuda"],
+  totalAssets: ["total assets", "activos totales"],
+  dilutedShares: ["diluted shares", "acciones diluidas"],
+} as const satisfies Partial<Record<LineKey, readonly string[]>>;
+export type FigureLine = keyof typeof FIGURES;
 
 export const PAGES = {
   home: { words: ["inicio", "home", "portada", "posiciones", "positions", "holdings", "lista", "watchlist", "list", "favoritos", "empresas", "companies"], href: "/" },
@@ -61,6 +98,10 @@ type ActionId = keyof typeof ACTIONS;
 export type Command =
   /** `keep`: no view was named, so the company opens in the one on screen. */
   | { type: "stock"; symbol: string; name?: string; section: SectionId; keep?: boolean }
+  /** The newest report of a kind, in the reader beside the company. */
+  | { type: "doc"; symbol: string; name?: string; doc: DocKind }
+  /** A line of the statements, with its latest figure's filing. */
+  | { type: "figure"; symbol: string; name?: string; line: FigureLine; quarterly?: true }
   | { type: "follow"; symbol: string; name?: string; on: boolean }
   | { type: "page"; page: PageId }
   | { type: "setting"; setting: SettingId }
@@ -81,8 +122,19 @@ export const normalize = (s: string) =>
 const matches = (token: string, word: string) => token === word || (token.length >= 3 && word.startsWith(token));
 const anyWord = (token: string, words: readonly string[]) => words.some((w) => matches(token, w));
 
-/** The href a stock command opens, from the page on screen (`path` and `search` are its address). */
-export function hrefFor(c: Extract<Command, { type: "stock" }>, path = "", search = ""): string {
+export type CompanyCommand = Extract<Command, { type: "stock" | "doc" | "figure" }>;
+
+/** The address a company's command opens, from the page on screen (`path` and `search` are its address). */
+export function hrefFor(c: CompanyCommand, path = "", search = ""): string {
+  if (c.type === "doc") {
+    // The same company's page stays as it is and the report opens beside it; another opens on its filings.
+    const here = symbolOf(path) === c.symbol && !path.endsWith("/report");
+    const p = new URLSearchParams(here ? search : "tab=filings&view=filings");
+    for (const k of ["s", "at"]) p.delete(k);
+    p.set("doc", c.doc);
+    return `/stock/${encodeURIComponent(c.symbol)}?${p.toString()}`;
+  }
+  if (c.type === "figure") return `/stock/${encodeURIComponent(c.symbol)}?tab=numbers&view=${statementOf(c.line)}${c.quarterly ? "&per=quarterly" : ""}&line=${c.line}`;
   if (c.keep) return switchHref(c.symbol, path, search);
   const s = encodeURIComponent(c.symbol);
   return `/stock/${s}${SECTIONS[c.section].path}`;
@@ -91,6 +143,8 @@ export function hrefFor(c: Extract<Command, { type: "stock" }>, path = "", searc
 export interface Parsed {
   section: SectionId | null;
   action: ActionId | null;
+  doc: DocKind | null;
+  figure: FigureLine | null;
   /** The words left: a ticker or a company name. */
   rest: string;
   /** A lone word read as a section by its start ("dis" → DCF) that could also be a ticker (DIS). */
@@ -102,15 +156,18 @@ const exactly = (tok: string, words: readonly string[]) => words.includes(tok);
 const FILLER = new Set(["de", "del", "la", "el", "los", "las", "al", "of", "the", "to", "ir", "ver", "see", "open", "abrir"]);
 
 /**
- * Splits a line into a section or action keyword and the company part. Whole keywords win over
- * abbreviations, so "dis dcf" is Disney's DCF; one keyword of each kind at most.
+ * Splits a line into a section, report, figure or action keyword and the company part. Whole
+ * keywords win over abbreviations, so "dis dcf" is Disney's DCF; one keyword of each kind at most.
  */
 export function parse(q: string): Parsed {
-  const tokens = normalize(q).split(" ").filter(Boolean);
+  const { figure, rest: line } = figureIn(DOC_PHRASES.reduce((s, [from, to]) => s.replace(from, to), normalize(q)));
+  const tokens = line.split(" ").filter(Boolean);
   // Alone, a little word may be a ticker (DE is Deere): it's filler only beside other words.
   const used = tokens.map((t) => FILLER.has(t) && tokens.some((o) => !FILLER.has(o)));
   let section: SectionId | null = null;
   let action: ActionId | null = null;
+  let doc: DocKind | null = null;
+  const docIds = Object.keys(DOCS) as DocKind[];
   const sectionIds = Object.keys(SECTIONS) as SectionId[];
   const actionIds = Object.keys(ACTIONS) as ActionId[];
   for (const exact of [true, false]) {
@@ -127,7 +184,15 @@ export function parse(q: string): Parsed {
     // "follow dis" follows Disney rather than opening a DCF.
     if (!exact && action) continue;
     tokens.forEach((tok, i) => {
-      if (used[i] || section) return;
+      if (used[i] || doc) return;
+      const d = docIds.find((k) => hit(tok, DOCS[k]));
+      // Abbreviated, a word is a report only when no section starts the same way.
+      if (!d || (!exact && sectionIds.some((k) => hit(tok, SECTIONS[k].words)))) return;
+      doc = d;
+      used[i] = true;
+    });
+    tokens.forEach((tok, i) => {
+      if (used[i] || section || doc || figure) return;
       const s = sectionIds.find((k) => hit(tok, SECTIONS[k].words));
       if (s) {
         section = s;
@@ -136,9 +201,17 @@ export function parse(q: string): Parsed {
     });
   }
   const rest = tokens.filter((_, i) => !used[i]).join(" ");
-  const lone = tokens.length === 1 ? tokens[0] : null;
-  const alt = !rest && lone && TICKER.test(lone.toUpperCase()) && lone.length <= 5 && !sectionIds.some((k) => exactly(lone, SECTIONS[k].words)) && !actionIds.some((k) => exactly(lone, ACTIONS[k])) ? lone : undefined;
-  return { section, action, rest, alt };
+  const lone = tokens.length === 1 && !figure ? tokens[0] : null;
+  const alt = !rest && lone && TICKER.test(lone.toUpperCase()) && lone.length <= 5 && !sectionIds.some((k) => exactly(lone, SECTIONS[k].words)) && !docIds.some((k) => exactly(lone, DOCS[k])) && !actionIds.some((k) => exactly(lone, ACTIONS[k])) ? lone : undefined;
+  return { section, action, doc, figure, rest, alt };
+}
+
+/** The figure a line names ("msft net income"), its longest name first, and the words without it. */
+function figureIn(line: string): { figure: FigureLine | null; rest: string } {
+  const padded = ` ${line} `;
+  const names = (Object.keys(FIGURES) as FigureLine[]).flatMap((k) => FIGURES[k].map((name) => ({ k, name }))).sort((a, b) => b.name.length - a.name.length);
+  for (const { k, name } of names) if (padded.includes(` ${name} `)) return { figure: k, rest: padded.replace(` ${name} `, " ").trim() };
+  return { figure: null, rest: line };
 }
 
 export interface Context {
@@ -156,7 +229,7 @@ export function commandsFor(q: string, ctx: Context): Command[] {
   const out: Command[] = [];
   const seen = new Set<string>();
   const push = (c: Command) => {
-    const k = JSON.stringify(c.type === "stock" || c.type === "follow" ? { ...c, name: undefined } : c);
+    const k = JSON.stringify("symbol" in c ? { ...c, name: undefined } : c);
     if (!seen.has(k) && out.length < MAX_ITEMS) {
       seen.add(k);
       out.push(c);
@@ -172,7 +245,10 @@ export function commandsFor(q: string, ctx: Context): Command[] {
     return out;
   }
 
-  const { section, action, rest, alt } = parse(q);
+  const { section, action, doc, figure, rest, alt } = parse(q);
+  /** What the line asks of a company: a figure, a report or a view, or just the company. */
+  const asked = (symbol: string, name?: string): Command | null =>
+    figure ? { type: "figure", symbol, name, line: figure, ...(doc === "10-Q" ? { quarterly: true as const } : {}) } : doc ? { type: "doc", symbol, name, doc } : section ? { type: "stock", symbol, name, section } : null;
   const tokens = norm.split(" ");
 
   // Pages and settings whose words cover everything typed. Typed in full ("dark", "lista"), they
@@ -205,12 +281,12 @@ export function commandsFor(q: string, ctx: Context): Command[] {
     symbols.sort((a, b) => (a.symbol === typed ? -1 : b.symbol === typed ? 1 : 0) || +known.includes(b.symbol) - +known.includes(a.symbol));
     for (const s of symbols) {
       if (action) push({ type: "follow", symbol: s.symbol, name: s.name, on: action === "follow" });
-      else push(section ? { type: "stock", symbol: s.symbol, name: s.name, section } : { type: "stock", symbol: s.symbol, name: s.name, section: "chart", keep: true });
+      else push(asked(s.symbol, s.name) ?? { type: "stock", symbol: s.symbol, name: s.name, section: "chart", keep: true });
     }
-  } else if (ctx.symbol && (section || action)) {
+  } else if (ctx.symbol && (action || asked(ctx.symbol))) {
     // Nothing but a section or an action: the stock on screen.
     if (action) push({ type: "follow", symbol: ctx.symbol, on: action === "follow" });
-    else if (section) push({ type: "stock", symbol: ctx.symbol, section });
+    else push(asked(ctx.symbol)!);
   }
   openOther();
 

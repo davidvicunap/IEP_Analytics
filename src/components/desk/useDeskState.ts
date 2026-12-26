@@ -2,9 +2,9 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
-import { LATEST_10K, modernSearch, readDesk, type DeskState, type NumberView, type FilingView, type Per, type Tab, type Years } from "@/lib/desk";
+import { modernSearch, readDesk, type DeskState, type NumberView, type FilingView, type Per, type Tab, type Years } from "@/lib/desk";
 import type { Mode } from "@/lib/financialsView";
-import type { SectionKey } from "@/lib/filingReader";
+import { docName, placeText, type Place } from "@/lib/filingDoc";
 import type { LineKey } from "@/lib/secFinancials";
 import { track } from "@/lib/track";
 import { useDesk } from "./DeskContext";
@@ -15,9 +15,10 @@ export interface DeskActions {
   /** How the statements read. */
   read: (r: Partial<{ per: Per; years: Years; mode: Mode }>) => void;
   figure: (line: LineKey, back: number | "ttm") => void;
-  /** Opens a 10-K in the filing panel (the latest one by default). */
-  doc: (accn?: string, section?: SectionKey) => void;
-  section: (s: SectionKey) => void;
+  /** Opens a report in the filing panel (`docName`), at a section or an exact place. */
+  doc: (name: string, where?: { section?: string; at?: Place }) => void;
+  /** Moves around in the open report. */
+  section: (s: string) => void;
   /** From a report back to the figure it was opened from, or to the list of filings. */
   up: () => void;
   close: () => void;
@@ -27,9 +28,10 @@ export interface DeskActions {
 }
 
 /**
- * What the desk shows, read from the address, and the ways to change it. A tab, a view and the
- * first thing opened in the filing panel are history entries (Back undoes them); how a table
- * reads and what the panel shows next replace the entry, so Back never replays every click.
+ * What the desk shows, read from the address, and the ways to change it. A tab, a view, opening
+ * the filing panel and each report opened in it are history entries (Back undoes them); how a
+ * table reads, another figure and where you are in a report replace the entry, so Back never
+ * replays every click.
  */
 export function useDeskState(): { state: DeskState; go: DeskActions } {
   const search = useSearchParams().toString();
@@ -49,9 +51,12 @@ export function useDeskState(): { state: DeskState; go: DeskActions } {
 
   // The panel was opened from here and nothing has happened since: closing it is going back.
   const opened = useRef(false);
+  /** The report was opened from its figure and nothing has happened since: returning to the figure is going back. */
+  const fromFigure = useRef(false);
   useEffect(() => {
     const onPop = () => {
       opened.current = false;
+      fromFigure.current = false;
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -116,35 +121,52 @@ export function useDeskState(): { state: DeskState; go: DeskActions } {
           p.set("line", line);
           if (back === 0) p.delete("back");
           else p.set("back", String(back));
-          p.delete("doc");
-          p.delete("s");
+          ["doc", "s", "at"].forEach((k) => p.delete(k));
         });
       },
-      doc: (accn = LATEST_10K, section) => {
-        track("filing_read");
-        inPanel((p) => {
-          p.set("doc", accn);
-          if (section) p.set("s", section);
-        });
+      doc: (name, where) => {
+        track(where?.at ? "figure_in_filing" : "filing_read");
+        const s = now();
+        const change = (p: URLSearchParams) => {
+          p.set("doc", name);
+          if (where?.section) p.set("s", where.section);
+          else p.delete("s");
+          if (where?.at) p.set("at", placeText(where.at));
+          else p.delete("at");
+        };
+        const other = s.doc ? docName(s.doc) !== name : s.line !== null;
+        if (!other) return inPanel(change);
+        opened.current = false;
+        fromFigure.current = !s.doc;
+        write(change, true);
       },
-      section: (s) => write((p) => p.set("s", s), false),
-      up: () =>
+      section: (s) =>
+        write((p) => {
+          p.set("s", s);
+          p.delete("at");
+        }, false),
+      up: () => {
+        if (fromFigure.current && now().doc) {
+          fromFigure.current = false;
+          window.history.back();
+          return;
+        }
         write((p) => {
           if (p.has("doc")) {
-            p.delete("doc");
-            p.delete("s");
+            ["doc", "s", "at"].forEach((k) => p.delete(k));
           } else {
             p.delete("line");
             p.delete("back");
           }
-        }, false),
+        }, false);
+      },
       close: () => {
         if (opened.current) {
           opened.current = false;
           window.history.back();
           return;
         }
-        write((p) => ["line", "back", "doc", "s"].forEach((k) => p.delete(k)), false);
+        write((p) => ["line", "back", "doc", "s", "at"].forEach((k) => p.delete(k)), false);
       },
       other: (symbol) =>
         write((p) => {

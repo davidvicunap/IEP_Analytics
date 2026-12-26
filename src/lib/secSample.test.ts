@@ -7,7 +7,8 @@ vi.mock("@/db/client", () => ({ getDb: () => null }));
 
 import { getFilings } from "./filings";
 import { getFinancials } from "./financials";
-import { getReport } from "./filingReaderData";
+import { getDoc, getRisks } from "./filingDocData";
+import { buildWatch } from "./filingWatchData";
 import en from "./i18n/en";
 import es from "./i18n/es";
 import { getInsiders } from "./insiders";
@@ -111,8 +112,40 @@ describe("loaders on the sample", () => {
     expect(u.data.rows.map((r) => r.symbol)).toEqual(expect.arrayContaining(["MSFT", "NVDA", "KO", "ORCL"]));
   });
 
-  it("insiders and report text weren't recorded: they say so", async () => {
+  it("insiders weren't recorded: they say so", async () => {
     expect(await getInsiders("MSFT")).toEqual({ ok: false, error: "not_in_sample" });
-    expect(await getReport("MSFT", null, "business")).toEqual({ ok: false, error: "not_in_sample" });
   });
+
+  it("opens each company's newest reports, with what was filed beside them", async () => {
+    for (const symbol of m.symbols)
+      for (const kind of ["10-K", "10-Q", "release", "proxy"] as const) {
+        const r = await getDoc(symbol, { kind, accn: null });
+        if (!r.ok) throw new Error(`${symbol} ${kind}: ${r.error}`);
+        expect(r.data.kind).toBe(kind);
+        expect(r.data.doc.outline.length, `${symbol} ${kind}`).toBeGreaterThan(3);
+        expect(r.fetchedAt).toBe(m.recordedAt);
+      }
+    const q = await getDoc("MSFT", { kind: "10-Q", accn: null });
+    if (!q.ok) throw new Error(q.error);
+    expect(q.data.event.map((f) => f.form)).toEqual(["8-K", "10-Q"]);
+    expect(q.data.versions[0].accn).toBe(q.data.filing.accn);
+    // One the sample didn't record says so.
+    expect(await getDoc("MSFT", { kind: null, accn: q.data.versions[4].accn })).toEqual({ ok: false, error: "not_in_sample" });
+    expect(await getDoc("HIMS", { kind: "10-K", accn: null })).toEqual({ ok: false, error: "not_in_sample" });
+  });
+
+  it("compares a 10-K's risks and its text with the year before", async () => {
+    const k = await getDoc("KO", { kind: "10-K", accn: null });
+    if (!k.ok) throw new Error(k.error);
+    const risks = await getRisks("KO", k.data.filing.accn);
+    if (!risks.ok || !("diff" in risks.data)) throw new Error("no comparison");
+    expect(risks.data.diff.total).toBeGreaterThan(20);
+    const watch = await buildWatch("KO", { now: new Date(m.recordedAt) });
+    if (!watch.ok) throw new Error(watch.error);
+    const card = watch.data.cards.find((c) => c.accn === k.data.filing.accn)!;
+    expect(card.text.status).toBe("checked");
+    expect(card.text.result!.risks!.added).toBe(risks.data.diff.added.length);
+    expect(card.doc).toBe(`10-K_${k.data.filing.accn}`);
+    expect(watch.data.cards.find((c) => c.kind === "annual" && c.accn !== k.data.filing.accn)!.text.status).toBe("not_in_sample");
+  }, 20_000);
 });

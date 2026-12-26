@@ -2,7 +2,7 @@
 
 // The company in one line: name, price, the four views. Everything it used to say above the
 // first figure (size, range, next results, your fair value) is in the Chart view, under the chart.
-import { TABS, type DeskState, type Tab } from "@/lib/desk";
+import { listsFilings, TABS, type DeskState, type Tab } from "@/lib/desk";
 import { fmtAsOf, fmtDate, fmtPrice } from "@/lib/format";
 import { useI18n, fill } from "@/lib/i18n";
 import { TAB_EVENT } from "@/lib/shortcuts";
@@ -37,7 +37,9 @@ export default function DeskBar({
   const { panel, setPanel } = useDesk();
   // A figure or a report open shows the panel even when the list is hidden; hiding it closes both.
   const something = state.line !== null || state.doc !== null;
-  const shown = panel || something;
+  // The full list of filings is already the page: nothing to show beside it until one is opened.
+  const listed = listsFilings(state) && !something;
+  const shown = something || (panel && !listed);
   const togglePanel = () => {
     if (something) go.close();
     setPanel(!shown);
@@ -106,7 +108,7 @@ export default function DeskBar({
             ))}
           </nav>
           {/* Wide screens: the panel beside the page. Below that, the same button opens it as a sheet. */}
-          <span className="flex items-center">
+          <span className={`flex items-center ${listed ? "invisible" : ""}`}>
             <button type="button" aria-expanded={shown} aria-label={shown ? D.panel.hide : D.panel.show} title={shown ? D.panel.hide : D.panel.show} onClick={togglePanel} className={`${toggle} hidden xl:grid`}>
               <PanelIcon size={18} />
             </button>

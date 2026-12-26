@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanProps, funnel, isEventName, type EventRow } from "./funnel";
+import { cleanProps, DESK_TASKS, funnel, isEventName, type EventRow } from "./funnel";
 
 const now = new Date("2026-11-21T12:00:00Z");
 const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
@@ -7,7 +7,7 @@ const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOStr
 describe("what is recorded", () => {
   it("only known event names and small, non-identifying properties", () => {
     expect(isEventName("visit")).toBe(true);
-    for (const n of ["company_switched", "figure_opened", "filing_read"]) expect(isEventName(n), n).toBe(true);
+    for (const n of ["company_switched", "figure_opened", "figure_in_filing", "filing_read", "filing_found", "filing_searched"]) expect(isEventName(n), n).toBe(true);
     expect(isEventName("bought_ORCL")).toBe(false);
     expect(cleanProps({ by: "keys", symbol: "ORCL" })).toEqual({ by: "keys" });
     expect(cleanProps({ channel: "telegram", n: 3, ok: true, symbol: "ORCL", note: "free text here", "bad key": 1 })).toEqual({ channel: "telegram", n: 3, ok: true });
@@ -38,7 +38,7 @@ describe("the funnel", () => {
       active30: 2,
       steps: { visit: 3, position: 2, exit: 1, alertsOn: 1, alertSent: 1, alertOpened: 1 },
       path: { followed: 0, fairValue: 0, plan: 0 },
-      desk: { company_switched: { people: 0, times: 0 }, figure_opened: { people: 0, times: 0 }, filing_read: { people: 0, times: 0 } },
+      desk: Object.fromEntries(DESK_TASKS.map((k) => [k, { people: 0, times: 0 }])),
       week2: { eligible: 2, returned: 1 },
     });
   });
@@ -64,6 +64,6 @@ describe("the funnel", () => {
       { owner: "ana", name: "figure_opened", at: daysAgo(3) },
       { owner: "luis", name: "company_switched", at: daysAgo(1) },
     ];
-    expect(funnel(rows, now).desk).toEqual({ company_switched: { people: 2, times: 3 }, figure_opened: { people: 1, times: 1 }, filing_read: { people: 0, times: 0 } });
+    expect(funnel(rows, now).desk).toMatchObject({ company_switched: { people: 2, times: 3 }, figure_opened: { people: 1, times: 1 }, filing_read: { people: 0, times: 0 } });
   });
 });
