@@ -26,7 +26,7 @@ describe("units and formatting", () => {
     expect(cagr(-10, 200, 5)).toBeNull();
     expect(cagr(100, 200, 0)).toBeNull();
     expect(change(100, 90)).toBeCloseTo(-0.1);
-    expect(change(-100, -50)).toBeCloseTo(0.5);
+    expect(change(-100, -50)).toBeNull(); // from a loss a percentage means nothing
     expect(change(0, 5)).toBeNull();
   });
 
@@ -87,6 +87,8 @@ describe("findings from the statements", () => {
     const debtor = set({ revenue: [100, 120], freeCashFlow: [10, 10], cash: [5, 5], longTermDebt: [50, 45] }, 2);
     expect(findings(debtor).find((x) => x.kind === "netDebt")).toMatchObject({ amount: 40, fcfYears: 4 });
     expect(findings(set({ revenue: [100] }, 1))).toEqual([]);
+    // A bank's cash is its depositors': no net cash, margins or cash conversion are stated for one.
+    expect(findings(debtor, 5, "bank").some((x) => ["netCash", "netDebt", "margin", "cashConversion", "payout", "stockComp"].includes(x.kind))).toBe(false);
     // Short-term investments reported last year but not this one: no cash figure at all.
     const gap = set({ revenue: [100, 120], cash: [5, 5], shortTermInvestments: [40, null], longTermDebt: [8, 8] }, 2);
     expect(findings(gap).some((x) => x.kind === "netCash" || x.kind === "netDebt")).toBe(false);

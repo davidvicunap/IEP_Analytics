@@ -1,7 +1,7 @@
 "use client";
 
-// The filing beside the page: the figure you picked (where it is printed and every other year of
-// it), a report to read, or, with nothing picked, the latest reports. Beside the page from 1280 px,
+// The filing beside the page: the figure you picked (where it is printed, how it is worked out or the
+// sentence that gives it, and every other period of it), a report to read, or, with nothing picked, the latest reports. Beside the page from 1280 px,
 // a sheet from the right below that, and from the bottom on phones. What it shows is in the
 // address (`line=`, `back=`, `doc=`, `s=`, `at=`), so a link opens it and the next company keeps it.
 //
@@ -12,6 +12,7 @@ import { Suspense, useEffect, useMemo } from "react";
 import { listsFilings, statementOf, type DeskState } from "@/lib/desk";
 import type { DocName } from "@/lib/filingDoc";
 import { filingEvents } from "@/lib/filingEvents";
+import { isStatementLine } from "@/lib/metricSeries";
 import { useMedia } from "@/lib/useMedia";
 import dynamic from "next/dynamic";
 import EventRow from "../filings/EventRow";
@@ -26,6 +27,7 @@ import type { DeskActions } from "./useDeskState";
 const wait = () => <Skeleton className="h-64 w-full" />;
 const DocReader = dynamic(() => import("../reader/DocReader"), { loading: wait });
 const FigureCard = dynamic(() => import("./FigureCard"), { loading: wait });
+const LineCard = dynamic(() => import("./LineCard"), { loading: wait });
 
 /** Wide enough for the panel to sit beside the page. */
 export const PANEL_BESIDE = "(min-width: 1280px)";
@@ -131,7 +133,11 @@ function PanelBody({ symbol, state, go, onHide }: Props & { onHide?: () => void 
             </DeepI18n>
           ) : mode === "figure" ? (
             <DeepI18n>
-              <FigureCard symbol={symbol} line={state.line!} back={state.back} per={state.per} statement={statementOf(state.line!)} go={go} />
+              {isStatementLine(state.line!) ? (
+                <FigureCard symbol={symbol} line={state.line} back={state.back} per={state.per} statement={statementOf(state.line)} go={go} />
+              ) : (
+                <LineCard symbol={symbol} line={state.line!} back={state.back} per={state.per} go={go} />
+              )}
             </DeepI18n>
           ) : (
             <RecentFilings symbol={symbol} go={go} />

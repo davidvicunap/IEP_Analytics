@@ -16,7 +16,6 @@ import { axisTicks, managementSummary, RETURN_SPAN, type ManagementSummary } fro
 import { MIN_YEARS, USES, type CapitalYear, type CashUses, type Use } from "@/lib/quant/capital";
 import { useFinancials } from "../financialsHooks";
 import Promises from "./Promises";
-import Segments from "./Segments";
 import { IssueNote, Skeleton, SourceNote } from "../ui";
 import { ChartFrame } from "../ui/chart";
 import { Stat, StatList } from "../ui/stat";
@@ -34,11 +33,17 @@ const COLOR: Record<Use, string> = {
 const money = (v: number) => (v < 0 ? `−$${fmtBig(-v)}` : `$${fmtBig(v)}`);
 const pct = (v: number, lang: Lang, digits = 0, sign = false) => `${fmtFixed(v * 100, lang, digits, sign)}%`;
 
-export default function ManagementCard({ symbol }: { symbol: string }) {
+export default function ManagementCard({ symbol, onSegments }: { symbol: string; onSegments: () => void }) {
+  const { t } = useI18n();
   return (
     <div className="space-y-12">
       <CashAndEfficiency symbol={symbol} />
-      <Segments symbol={symbol} />
+      <p className="max-w-[68ch] text-ui text-muted-foreground">
+        {t.management.segMoved}{" "}
+        <button type="button" onClick={onSegments} className="link inline-flex min-h-11 items-center sm:min-h-0">
+          {t.management.segOpen}
+        </button>
+      </p>
       <Promises symbol={symbol} />
     </div>
   );

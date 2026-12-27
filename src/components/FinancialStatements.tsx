@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { statementOf, type DeskState, type Per, type Years } from "@/lib/desk";
+import { statementOf, type DeskState, type Per } from "@/lib/desk";
 import { fill, useI18n } from "@/lib/i18n";
 import { fmtAsOf, fmtBig, fmtDate, fmtNum } from "@/lib/format";
 import type { Cell, LineKey, Split, StatementKey } from "@/lib/secFinancials";
@@ -10,21 +10,24 @@ import { STATEMENT_ROWS, cagr, commonBase, fmtPct, fmtPerShare, fmtScaled, notRe
 import { backOf, marginOf, pickFigure, shownColumns, statementColumns, type Columns, type DisplayColumn } from "@/lib/statementColumns";
 import type { DeskActions } from "./desk/useDeskState";
 import { useFinancials } from "./financialsHooks";
-import { ChevronDownIcon } from "./icons";
-import { IssueNote, Segmented, Skeleton, buttonClass } from "./ui";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { isStatementLine, type LineId } from "@/lib/metricSeries";
+import ChartAbove from "./metrics/ChartAbove";
+import Controls from "./metrics/Controls";
+import LineName from "./metrics/LineName";
+import { useMetricOptions } from "./metrics/options";
+import { IssueNote, Skeleton } from "./ui";
 import { DataTable, RowHeader, Td, Th, Tr } from "./ui/table";
 
 type Lang = "es" | "en";
-const YEARS: Years[] = ["5", "10", "all"];
-const MODES: Mode[] = ["values", "common", "growth"];
+const MARGIN = { gross: "grossMargin", operating: "operatingMargin", net: "netMargin" } as const;
 
 /**
  * One SEC statement as a printed annual report reads: one unit for the table, subtotals in
  * bold, negatives in parentheses, the latest year on the right next to its 5-year growth and
- * trend. Three readings: values, share of revenue (or assets), change on the year before. Any
- * figure opens beside the table with the filing it came from. How it reads and what's picked
- * live in the address, so the next company opens the same way.
+ * trend. By year, by quarter or over the last 12 months, and three readings: values, share of
+ * revenue (or assets), change on the year before. A line's name charts it above the table; any
+ * figure opens beside it with the filing it came from. How it reads and what's picked live in the
+ * address, so the next company opens the same way.
  */
 export default function FinancialStatements({ symbol, statement, title, state: desk, go }: { symbol: string; statement: StatementKey; title: React.ReactNode; state: DeskState; go: DeskActions }) {
   const { t, lang } = useI18n();
@@ -32,6 +35,7 @@ export default function FinancialStatements({ symbol, statement, title, state: d
   const { state, retry } = useFinancials(symbol);
   const columns = useMemo(() => (state.status === "ok" ? statementColumns(state.data, per) : null), [state, per]);
   const base = commonBase(statement) as "revenue" | "totalAssets";
+  const options = useMetricOptions(state.status === "ok" ? state.data : null, desk);
 
   return (
     <div>
@@ -39,6 +43,7 @@ export default function FinancialStatements({ symbol, statement, title, state: d
         {title}
         <Controls per={per} years={years} mode={mode} base={base} go={go} />
       </div>
+      {desk.chart && <ChartAbove symbol={symbol} ask={desk.chart} reading={desk} options={options} go={go} />}
       {state.status === "loading" ? (
         <div className="mt-3" aria-busy="true">
           <p role="status" className="sr-only">
@@ -63,11 +68,13 @@ export default function FinancialStatements({ symbol, statement, title, state: d
             all={columns!}
             columns={shownColumns(columns!, per, years)}
             mode={mode}
-            annual={per === "annual"}
+            per={per}
             splits={state.data.shares.splits}
             lang={lang}
-            picked={desk.line && !desk.doc && statementOf(desk.line) === statement ? { line: desk.line, back: desk.back } : null}
+            picked={desk.line && !desk.doc && isStatementLine(desk.line) && statementOf(desk.line) === statement ? { line: desk.line, back: desk.back } : null}
             onPick={go.figure}
+            charted={desk.chart?.line ?? null}
+            onChart={go.chart}
           />
           <div className="mt-4 max-w-[80ch] space-y-1 text-2xs leading-relaxed text-muted-foreground">
             <p>{mode === "common" ? t.fin.commonLine[base] : mode === "growth" ? t.fin.growthLine[per] : t.fin.pickNote}</p>
@@ -86,70 +93,33 @@ export default function FinancialStatements({ symbol, statement, title, state: d
   );
 }
 
-/** Annual or quarterly, how many years, and how to read them: three groups in a row, or one menu where they don't fit. */
-function Controls({ per, years, mode, base, go }: { per: Per; years: Years; mode: Mode; base: "revenue" | "totalAssets"; go: DeskActions }) {
-  const { t } = useI18n();
-  const pers = [
-    { value: "annual" as Per, label: t.fin.annual },
-    { value: "quarterly" as Per, label: t.fin.quarterly },
-  ];
-  const ranges = YEARS.map((r) => ({ value: r, label: t.fin.ranges[r] }));
-  const modes = MODES.map((m) => ({ value: m, label: m === "common" ? t.fin.modes.common[base] : t.fin.modes[m] }));
-  const menu = <T extends string>(label: string, value: T, options: { value: T; label: string }[], set: (v: T) => void) => (
-    <DropdownMenuRadioGroup value={value} onValueChange={(v) => set(v as T)} aria-label={label} className="border-t border-border pt-1.5 not-first:mt-1.5 first:border-0 first:pt-0">
-      <DropdownMenuLabel className="px-2">{label}</DropdownMenuLabel>
-      {options.map((o) => (
-        <DropdownMenuRadioItem key={o.value} value={o.value} className="min-h-11 px-2 text-ui sm:min-h-8">
-          {o.label}
-        </DropdownMenuRadioItem>
-      ))}
-    </DropdownMenuRadioGroup>
-  );
-  return (
-    <>
-      <div className="hidden shrink-0 items-center gap-2 @min-[52rem]:flex" data-testid="statement-controls">
-        <Segmented label={t.fin.periodLabel} value={per} onChange={(v) => go.read({ per: v })} options={pers} />
-        <Segmented label={t.fin.rangeLabel} value={years} onChange={(v) => go.read({ years: v })} options={ranges} />
-        <Segmented label={t.fin.modeLabel} value={mode} onChange={(v) => go.read({ mode: v })} options={modes} />
-      </div>
-      <div className="shrink-0 @min-[52rem]:hidden">
-        <DropdownMenu>
-          <DropdownMenuTrigger className={buttonClass("secondary", true)} data-testid="statement-menu">
-            {[pers.find((x) => x.value === per)!.label, mode === "values" ? ranges.find((x) => x.value === years)!.label : modes.find((x) => x.value === mode)!.label].join(", ")}
-            <ChevronDownIcon size={14} className="text-muted-foreground" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52 p-1.5">
-            {menu(t.fin.periodLabel, per, pers, (v) => go.read({ per: v }))}
-            {menu(t.fin.rangeLabel, years, ranges, (v) => go.read({ years: v }))}
-            {menu(t.fin.modeLabel, mode, modes, (v) => go.read({ mode: v }))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </>
-  );
-}
-
 function StatementTable({
   statement,
   all,
   columns,
   mode,
-  annual,
+  per,
   splits,
   lang,
   picked,
   onPick,
+  charted,
+  onChart,
 }: {
   statement: StatementKey;
   all: Columns;
   columns: DisplayColumn[];
   mode: Mode;
-  annual: boolean;
+  per: Per;
   splits: Split[];
   lang: Lang;
   picked: { line: LineKey; back: number | "ttm" } | null;
   onPick: (line: LineKey, back: number | "ttm") => void;
+  /** The line in the chart above. */
+  charted: LineId | null;
+  onChart: (line: LineId | null) => void;
 }) {
+  const annual = per === "annual";
   const { actual } = all;
   const summary = mode === "values";
   const { t } = useI18n();
@@ -179,7 +149,7 @@ function StatementTable({
   const fmtValue = (r: Row, v: number | null) =>
     mode !== "values" ? fmtPct(v, lang) : r.kind === "perShare" ? fmtPerShare(v, lang) : fmtScaled(v, r.kind === "shares" ? sharesScale : scale, lang);
 
-  const shownActual = columns.filter((c) => c.kind === "actual");
+  const shownActual = per === "ttm" ? columns : columns.filter((c) => c.kind === "actual");
   const lastIdx = actual.length - 1;
   const fiveYear = (key: LineKey) => (annual && lastIdx >= 5 ? cagr(actual[lastIdx - 5].cells[key]?.value, actual[lastIdx].cells[key]?.value, 5) : null);
   const firstShown = shownActual[0]?.period.end ?? "";
@@ -195,8 +165,8 @@ function StatementTable({
   const on = picked ? pickFigure(all, picked.line, picked.back, statement) : null;
   // One stop for Tab per row: the newest period's figure. The rest are a click away, and in the panel's list.
   const newest = shownActual.at(-1);
-  const tone = (k: DisplayColumn["kind"]) => (k === "ttm" ? "bg-muted" : "");
-  const caption = `${t.fin.statements[statement]} · ${annual ? t.fin.annual : t.fin.quarterly}`;
+  const tone = (k: DisplayColumn["kind"]) => (k === "ttm" && per !== "ttm" ? "bg-muted" : "");
+  const caption = `${t.fin.statements[statement]} · ${per === "ttm" ? t.fin.ttmPer : t.fin[per]}`;
 
   return (
     <div className="mt-1">
@@ -231,7 +201,7 @@ function StatementTable({
               <Tr key={r.key} rule={r.total ? "strong" : undefined}>
                 <RowHeader pin className={`pr-3 ${r.total ? "font-semibold" : ""}`}>
                   <span className="block w-36 whitespace-normal leading-snug sm:w-52">
-                    {t.fin.lines[r.key]}
+                    <LineName id={r.key} name={t.fin.lines[r.key]} charted={charted} onChart={onChart} />
                     {unit && <span className="block text-2xs font-normal text-muted-foreground">{unit}</span>}
                     {since && (
                       <span className="block text-2xs font-normal text-muted-foreground" title={t.fin.notReportedTitle}>
@@ -293,7 +263,7 @@ function StatementTable({
             (["gross", "operating", "net"] as const).map((m, k) => (
               <Tr key={m} rule={k === 0 ? "strong" : undefined}>
                 <RowHeader pin className="pr-3 font-normal text-muted-foreground">
-                  {t.fin.margins[m]}*
+                  <LineName id={MARGIN[m]} name={`${t.fin.margins[m]}*`} charted={charted} onChart={onChart} />
                 </RowHeader>
                 {columns.map((col, i) => (
                   <Td key={i} num className={`pl-4 text-muted-foreground ${tone(col.kind)}`}>

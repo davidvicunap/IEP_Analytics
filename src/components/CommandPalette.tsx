@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fill, useI18n } from "@/lib/i18n";
-import { PAGES, commandsFor, hrefFor, parse, type Command } from "@/lib/commands";
+import { PAGES, commandsFor, hrefFor, lineAsked, parse, type Command } from "@/lib/commands";
 import { symbolOf } from "@/lib/desk";
 import { shortcutFor } from "@/lib/shortcuts";
 import { track } from "@/lib/track";
@@ -71,17 +71,25 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
   }, []);
 
   const { rest, alt } = parse(q);
-  const company = normalizeTerm(rest || alt || "");
+  const whole = normalizeTerm(rest || alt || "");
+  // "msft azure growth": when no company has that name, the first word is looked up alone.
+  const line = lineAsked(q);
+  const [nobody, setNobody] = useState<string | null>(null);
+  const first = !!line && nobody === whole;
+  const company = first ? normalizeTerm(line.company) : whole;
   useEffect(() => controller().setQuery(company), [company]);
+  useEffect(() => {
+    if (search.status === "empty" && search.term === whole) setNobody(whole);
+  }, [search, whole]);
 
   const results = search.term === company && search.status === "success" ? search.results.slice(0, 5) : [];
   const searching = !!company && (search.term !== company || search.status === "loading");
   // Recomputed when the companies found change, not on every new (equal) results array.
   const resultsKey = results.map((r) => r.symbol).join(",");
   const items = useMemo(
-    () => commandsFor(q, { symbol, recent: recent.list, following: watch.list, results: results.map((r) => ({ symbol: r.symbol, name: r.name })) }),
+    () => commandsFor(q, { symbol, recent: recent.list, following: watch.list, results: results.map((r) => ({ symbol: r.symbol, name: r.name })), first }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [q, symbol, recent.list, watch.list, resultsKey],
+    [q, symbol, recent.list, watch.list, resultsKey, first],
   );
   useEffect(() => setActive((a) => Math.min(a, Math.max(0, items.length - 1))), [items.length]);
   useEffect(() => {
@@ -90,7 +98,7 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
 
   const run = (c: Command) => {
     onClose();
-    if (c.type === "stock" || c.type === "doc" || c.type === "figure") {
+    if (c.type === "stock" || c.type === "doc" || c.type === "figure" || c.type === "line") {
       if (c.type === "doc") track("filing_found");
       router.push(hrefFor(c, path, window.location.search));
     }
@@ -119,9 +127,10 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
   }, [entered, searching, items]);
 
   const label = (c: Command): { main: string; sub?: string } => {
-    if (c.type === "stock") return { main: c.keep ? c.symbol : `${c.symbol} · ${P.sections[c.section]}`, sub: c.name };
+    if (c.type === "stock") return { main: c.keep ? c.symbol : c.vs ? [c.symbol, ...c.vs].join(", ") + ` · ${P.sections[c.section]}` : `${c.symbol} · ${P.sections[c.section]}`, sub: c.name };
     if (c.type === "doc") return { main: `${c.symbol} · ${t.filings.kindsLong[c.doc]}`, sub: c.name };
-    if (c.type === "figure") return { main: `${c.symbol} · ${P.figures[c.line]}`, sub: c.name };
+    if (c.type === "figure") return { main: `${[c.symbol, ...(c.vs ?? [])].join(", ")} · ${P.figures[c.line]}`, sub: c.name };
+    if (c.type === "line") return { main: `${c.symbol} · “${c.find}”`, sub: P.findLine };
     if (c.type === "follow") return { main: fill(c.on ? P.follow : P.unfollow, { s: c.symbol }), sub: c.name };
     if (c.type === "page") return { main: P.pages[c.page] };
     if (c.type === "shortcuts") return { main: P.shortcuts };

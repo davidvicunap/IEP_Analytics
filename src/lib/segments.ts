@@ -9,13 +9,23 @@
 
 export type AxisKind = "segments" | "regions" | "products";
 export const AXIS_KINDS: AxisKind[] = ["segments", "regions", "products"];
-export const AXES: Record<AxisKind, string> = {
-  segments: "us-gaap:StatementBusinessSegmentsAxis",
-  regions: "srt:StatementGeographicalAxis",
-  products: "srt:ProductOrServiceAxis",
+/** The axis of each breakdown by its local name: the taxonomy moved some of them from us-gaap to srt in 2018. */
+const AXIS_NAMES: Record<string, AxisKind | "consolidation" | "part" | "partSales"> = {
+  StatementBusinessSegmentsAxis: "segments",
+  // The parts a company reports inside a segment (Nike's regions inside the Nike brand).
+  SubsegmentsAxis: "part",
+  SubsegmentsConsolidationItemsAxis: "partSales",
+  StatementGeographicalAxis: "regions",
+  ProductOrServiceAxis: "products",
+  ProductsAndServicesAxis: "products",
+  ConsolidationItemsAxis: "consolidation",
 };
-const CONSOLIDATION = "srt:ConsolidationItemsAxis";
-const OPERATING_SEGMENTS = "us-gaap:OperatingSegmentsMember";
+const axisOf = (axis: string) => (/^(us-gaap|srt):/.test(axis) ? AXIS_NAMES[local(axis)] : undefined);
+const OPERATING_SEGMENTS = "OperatingSegmentsMember";
+/** Sales to customers, without what one segment sells to another (Caterpillar gives both). */
+const OUTSIDE_SALES = "ReportableSubsegmentsMember";
+/** "us-gaap:NorthAmericaMember" and "srt:NorthAmericaMember" are the same member; a country keeps its prefix ("country:US"). */
+export const local = (name: string) => (name.startsWith("country:") ? name : name.slice(name.indexOf(":") + 1));
 
 /** Revenue as companies tag it, the commonest first. */
 export const REVENUE_CONCEPTS = [
@@ -24,6 +34,10 @@ export const REVENUE_CONCEPTS = [
   "us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax",
   "us-gaap:SalesRevenueNet",
   "us-gaap:RevenuesNetOfInterestExpense",
+  // Before the 2018 revenue standard: goods, services and advertising each had a line of their own.
+  "us-gaap:SalesRevenueGoodsNet",
+  "us-gaap:SalesRevenueServicesNet",
+  "us-gaap:AdvertisingRevenue",
 ];
 export const PROFIT_CONCEPT = "us-gaap:OperatingIncomeLoss";
 export const CONCEPTS = new Set([...REVENUE_CONCEPTS, PROFIT_CONCEPT]);
@@ -116,7 +130,8 @@ export function parseLabels(xml: string): Map<string, string> {
   }
   const out = new Map<string, string>();
   for (const [el, s] of found) {
-    const text = (s.terse || s.label || "").replace(/\s*\[Member\]$/i, "").trim();
+    // Without the footnote mark some tables leave on a name ("Taiwan (3)").
+    const text = (s.terse || s.label || "").replace(/\s*\[Member\]$/i, "").replace(/(\s*\(\d{1,2}\))+$/, "").trim();
     if (text) out.set(el, text);
   }
   return out;
@@ -178,22 +193,90 @@ export interface SegmentReport extends FilingRef {
   breakdowns: AxisBreakdown[];
 }
 
-const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
-const annual = (c: XbrlContext) => c.start !== null && days(c.start, c.end) >= YEAR_DAYS[0] && days(c.start, c.end) <= YEAR_DAYS[1];
-
-/** The member a context gives on `axis`, when that's its only breakdown (operating segments aside). */
-function memberOn(c: XbrlContext, axis: string): string | null {
-  const m = c.dims[axis];
-  if (!m || c.typed) return null;
-  for (const [a, v] of Object.entries(c.dims)) if (a !== axis && !(a === CONSOLIDATION && v === OPERATING_SEGMENTS)) return null;
-  return m;
+/** What a figure belongs to: a member of a breakdown, an item between the segments and the total, or the total. */
+export type RowOf = AxisKind | "item" | "total";
+export interface SegmentRow {
+  of: RowOf;
+  /** The member's local name ("IntelligentCloudMember"); empty for the total. */
+  m: string;
+  /** The concept: an index in CONCEPT_LIST. */
+  c: number;
+  s: string;
+  e: string;
+  v: number;
 }
 
-/** A reconciling item: a context on the consolidation axis alone, other than the operating segments. */
-function reconcilingOn(c: XbrlContext): string | null {
-  const keys = Object.keys(c.dims);
-  if (c.typed || keys.length !== 1 || keys[0] !== CONSOLIDATION || c.dims[CONSOLIDATION] === OPERATING_SEGMENTS) return null;
-  return c.dims[CONSOLIDATION];
+/** Raised when what's kept of a filing changes shape: older rows are read again. */
+export const FACTS_VERSION = 2;
+export const CONCEPT_LIST = [...REVENUE_CONCEPTS, PROFIT_CONCEPT];
+const PROFIT = CONCEPT_LIST.length - 1;
+
+/** Every revenue and operating-income figure a 10-K or 10-Q breaks down, for any period it gives. */
+export interface SegmentFacts extends FilingRef {
+  v: typeof FACTS_VERSION;
+  rows: SegmentRow[];
+  /** The company's names for its members, by local name (only those the filing's labels were read for). */
+  names: Record<string, string>;
+}
+
+const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
+const annual = (r: SegmentRow) => days(r.s, r.e) >= YEAR_DAYS[0] && days(r.s, r.e) <= YEAR_DAYS[1];
+
+/** What a context breaks down, when it's one thing: a member (operating segments aside), an item, or the total. */
+function rowOf(c: XbrlContext): { of: RowOf; m: string; within?: string } | null {
+  if (c.typed) return null;
+  let member: { of: AxisKind; m: string } | null = null;
+  let second: { of: AxisKind; m: string } | null = null;
+  let item: string | null = null;
+  const part = Object.entries(c.dims).find(([axis]) => axisOf(axis) === "part")?.[1];
+  for (const [axis, v] of Object.entries(c.dims)) {
+    const kind = axisOf(axis);
+    if (!kind) return null;
+    if (kind === "partSales") {
+      if (local(v) !== OUTSIDE_SALES) return null;
+    } else if (kind === "consolidation") {
+      if (local(v) !== OPERATING_SEGMENTS) item = local(v);
+    } else if (kind === "part" || (kind === "segments" && part)) {
+      if (kind === "part") member = member ? null : { of: "segments", m: local(v) };
+      if (kind === "part" && !member) return null;
+    } else if (!member) member = { of: kind, m: local(v) };
+    else if (!second) second = { of: kind, m: local(v) };
+    else return null;
+  }
+  if (item) return member ? null : { of: "item", m: item };
+  if (!member) return Object.keys(c.dims).length ? null : { of: "total", m: "" };
+  if (!second) return member;
+  // A product line given inside its segment (Alphabet's ads inside Google Services).
+  const [p, g] = member.of === "products" ? [member, second] : [second, member];
+  return p.of === "products" && g.of === "segments" ? { ...p, within: g.m } : null;
+}
+
+/** The figures worth keeping from a filing's instance, with the names its labels give their members. */
+export function segmentFacts(instance: string, labelXml: string | null, filing: FilingRef): SegmentFacts {
+  const contexts = parseContexts(instance);
+  const rows: (SegmentRow & { within?: string })[] = [];
+  const seen = new Set<string>();
+  for (const f of parseFacts(instance, CONCEPTS)) {
+    const c = contexts.get(f.context);
+    if (!c?.start || c.end > filing.reportDate) continue;
+    const of = rowOf(c);
+    if (!of) continue;
+    const row = { ...of, c: CONCEPT_LIST.indexOf(f.concept), s: c.start, e: c.end, v: f.value };
+    const key = `${row.of}|${row.m}|${row.within ?? ""}|${row.c}|${row.s}|${row.e}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push(row);
+  }
+  // A product inside a segment counts when that's the only way the filing gives it, and in one segment only.
+  const alone = new Set(rows.filter((r) => r.of === "products" && !r.within).map((r) => r.m));
+  const homes = new Map<string, Set<string>>();
+  for (const r of rows) if (r.within) homes.set(r.m, (homes.get(r.m) ?? new Set()).add(r.within));
+  const kept = rows.filter((r) => !r.within || (!alone.has(r.m) && homes.get(r.m)!.size === 1)).map(({ within: _within, ...r }) => r);
+  const labels = labelXml ? parseLabels(labelXml) : new Map<string, string>();
+  const byLocal = new Map([...labels].map(([k, v]) => [local(k), v]));
+  const names: Record<string, string> = {};
+  for (const r of kept) if (r.m && byLocal.has(r.m)) names[r.m] = byLocal.get(r.m)!;
+  return { v: FACTS_VERSION, ...filing, rows: kept, names };
 }
 
 type Vec = (number | null)[];
@@ -246,89 +329,124 @@ export function addingUp(rows: { key: string; v: Vec }[], total: Vec): string[] 
   return best && best.map((i) => rows[i].key);
 }
 
-function breakdown(kind: AxisKind, contexts: Map<string, XbrlContext>, facts: XbrlFact[], labels: Map<string, string>, reportDate: string): AxisBreakdown | null {
-  const axis = AXES[kind];
-  // Revenue facts by concept, member and year end; totals and reconciling items the same way.
-  const by = new Map<string, Map<string, Map<string, number>>>();
-  const totals = new Map<string, Map<string, number>>();
-  const recon = new Map<string, Map<string, Map<string, number>>>();
-  const profit = new Map<string, Map<string, number>>();
-  const put = (into: Map<string, Map<string, Map<string, number>>>, concept: string, member: string, end: string, v: number) => {
-    const c = into.get(concept) ?? into.set(concept, new Map()).get(concept)!;
-    c.set(member, (c.get(member) ?? new Map()).set(end, v));
-  };
-  for (const f of facts) {
-    const c = contexts.get(f.context);
-    if (!c || !annual(c) || c.end > reportDate) continue;
-    if (Object.keys(c.dims).length === 0 && !c.typed) {
-      if (f.concept !== PROFIT_CONCEPT) totals.set(f.concept, (totals.get(f.concept) ?? new Map()).set(c.end, f.value));
-      continue;
-    }
-    const item = kind === "segments" && f.concept !== PROFIT_CONCEPT ? reconcilingOn(c) : null;
-    if (item) {
-      put(recon, f.concept, item, c.end, f.value);
-      continue;
-    }
-    const member = memberOn(c, axis);
-    if (!member) continue;
-    if (f.concept === PROFIT_CONCEPT) profit.set(member, (profit.get(member) ?? new Map()).set(c.end, f.value));
-    else put(by, f.concept, member, c.end, f.value);
-  }
-  // The concept: the company's main revenue line (the one its own totals use most), then the most members.
-  const candidates = [...by.entries()].filter(([, members]) => members.size >= 2);
-  if (!candidates.length) return null;
-  candidates.sort(([a, ma], [b, mb]) => (totals.get(b)?.size ?? 0) - (totals.get(a)?.size ?? 0) || mb.size - ma.size);
-  const [concept, members] = candidates[0];
-  const ends = [...new Set([...members.values()].flatMap((m) => [...m.keys()]))].sort().slice(-3);
-  const total: Vec = ends.map((e) => totals.get(concept)?.get(e) ?? null);
-  const vec = (m: Map<string, number>): Vec => ends.map((e) => m.get(e) ?? null);
-  const name = (m: string) => labels.get(m) ?? memberName(m);
+type Line = { key: string; v: Vec };
 
-  // Subtotals out (a line that is the sum of others), then reconciling items that only restate the members' sum.
-  const lines = [...members].map(([key, m]) => ({ key, v: vec(m) }));
+export interface Selection {
+  /** The revenue concept the lines and the total are in: an index in CONCEPT_LIST. */
+  concept: number;
+  ends: string[];
+  members: Line[];
+  items: Line[];
+  total: Vec;
+  dropped: string[];
+  overlap: boolean;
+}
+
+/** A breakdown that names less than this share of the revenue isn't one. */
+const MIN_COVER = 0.5;
+const sumAt = (lines: Line[], i: number) => lines.reduce((a, l) => a + (l.v[i] ?? 0), 0);
+
+/** The lines that belong together among `lines`: no subtotals, and only the items that lead to the total. */
+function together(lines: Line[], recon: Line[], total: Vec): { members: Line[]; items: Line[]; overlap: boolean; closes: boolean } {
+  const latest = total.length - 1;
+  const closes = (all: Line[]) => total[latest] !== null && Math.abs(sumAt(all, latest) - total[latest]!) <= ADDS_UP * Math.abs(total[latest]!);
   const sub = subtotals(lines);
-  let kept = lines.filter((l) => !sub.has(l.key));
-  const memberSum: Vec = ends.map((_, i) => (kept.every((l) => l.v[i] !== null) ? kept.reduce((a, l) => a + l.v[i]!, 0) : null));
-  const items = [...(recon.get(concept) ?? new Map<string, Map<string, number>>())].map(([key, m]) => ({ key, v: vec(m) })).filter((r) => !addsUp([r.v], memberSum) && !addsUp([r.v], total));
-  let all = [...kept, ...items];
-  // Still more than the total: keep the most lines that add up to it, or say they overlap.
-  const latest = ends.length - 1;
-  const sumNow = all.reduce((a, l) => a + (l.v[latest] ?? 0), 0);
+  let members = lines.filter((l) => !sub.has(l.key));
+  // An item that only restates the members' sum or the total says nothing.
+  const memberSum: Vec = total.map((_, i) => (members.every((l) => l.v[i] !== null) ? sumAt(members, i) : null));
+  let items = recon.filter((r) => !addsUp([r.v], memberSum) && !addsUp([r.v], total));
   let overlap = false;
-  if (total[latest] !== null && sumNow > total[latest]! * (1 + ADDS_UP)) {
-    const fit = addingUp(all, total);
-    if (fit) all = all.filter((l) => fit.includes(l.key));
-    else overlap = true;
+  if (!closes([...members, ...items]) && items.length > 0 && items.length <= MAX_SEARCH) {
+    // Some items sum others up: keep the ones that take the segments to the total.
+    for (const idx of [[], ...subsets(items.length, 1)]) {
+      const some = idx.map((i) => items[i]);
+      if (closes([...members, ...some]) && addsUp([...members, ...some].map((l) => l.v), total)) {
+        items = some;
+        break;
+      }
+    }
   }
-  kept = all.filter((l) => members.has(l.key));
-  const keptItems = all.filter((l) => !members.has(l.key));
-  if (kept.length < 2) return null;
+  const all = [...members, ...items];
+  if (total[latest] !== null && sumAt(all, latest) > total[latest]! * (1 + ADDS_UP)) {
+    // More than the total: keep the most lines that add up to it, or say they overlap.
+    const fit = addingUp(all, total);
+    if (fit) {
+      members = members.filter((l) => fit.includes(l.key));
+      items = items.filter((l) => fit.includes(l.key));
+    } else overlap = true;
+  }
+  return { members, items, overlap, closes: closes([...members, ...items]) };
+}
+
+/**
+ * The lines of one breakdown that belong together, over the given period ends (oldest first; its
+ * last three by default): in the revenue concept whose lines add up to the company's revenue,
+ * without subtotals or a second way of cutting the same revenue. Null when there's no breakdown.
+ */
+export function selectLines(kind: AxisKind, rows: readonly SegmentRow[], ends?: string[]): Selection | null {
+  const by = new Map<number, Map<string, Map<string, number>>>();
+  const totals = new Map<number, Map<string, number>>();
+  const recon = new Map<number, Map<string, Map<string, number>>>();
+  const put = (into: Map<number, Map<string, Map<string, number>>>, r: SegmentRow) => {
+    const c = into.get(r.c) ?? into.set(r.c, new Map()).get(r.c)!;
+    c.set(r.m, (c.get(r.m) ?? new Map()).set(r.e, r.v));
+  };
+  for (const r of rows) {
+    if (r.c === PROFIT) continue;
+    if (r.of === "total") totals.set(r.c, (totals.get(r.c) ?? new Map()).set(r.e, r.v));
+    else if (r.of === "item") {
+      if (kind === "segments") put(recon, r);
+    } else if (r.of === kind) put(by, r);
+  }
+  const options: (Selection & { closes: boolean; known: number })[] = [];
+  for (const [concept, members] of by) {
+    if (members.size < 2) continue;
+    const at = ends ?? [...new Set([...members.values()].flatMap((m) => [...m.keys()]))].sort().slice(-3);
+    const vec = (m: Map<string, number>): Vec => at.map((e) => m.get(e) ?? null);
+    const lines = [...members].map(([key, m]) => ({ key, v: vec(m) }));
+    const items = [...(recon.get(concept) ?? new Map<string, Map<string, number>>())].map(([key, m]) => ({ key, v: vec(m) }));
+    const total: Vec = at.map((e) => totals.get(concept)?.get(e) ?? null);
+    // Some filings put their revenue by country on the segments axis too: the segments come first.
+    const own = kind === "segments" ? lines.filter((l) => !l.key.startsWith("country:")) : lines;
+    const alone = own.length > 1 && own.length < lines.length ? together(own, items, total) : null;
+    const pick = alone?.closes ? alone : together(lines, items, total);
+    const now = total.at(-1);
+    if (pick.members.length < 2 || (now != null && sumAt(pick.members, at.length - 1) < MIN_COVER * now)) continue;
+    options.push({ concept, ends: at, total, ...pick, dropped: [...members.keys()].filter((m) => !pick.members.some((l) => l.key === m)), known: totals.get(concept)?.size ?? 0 });
+  }
+  // The concept that adds up to the revenue; then the one the company's own totals use most, then the most lines.
+  options.sort((a, b) => Number(b.closes) - Number(a.closes) || (a.closes ? b.members.length - a.members.length : 0) || b.known - a.known || b.members.length - a.members.length);
+  return options[0] ?? null;
+}
+
+function breakdown(kind: AxisKind, facts: SegmentFacts): AxisBreakdown | null {
+  const years = facts.rows.filter(annual);
+  const pick = selectLines(kind, years);
+  if (!pick) return null;
+  const { ends, total, overlap } = pick;
+  const name = (m: string) => facts.names[m] ?? memberName(m);
+  const profit = (m: string): Vec => ends.map((e) => (kind === "segments" ? (years.find((r) => r.of === kind && r.m === m && r.c === PROFIT && r.e === e)?.v ?? null) : null));
   const rows: AxisRow[] = [
-    ...kept
-      .map((l) => ({ member: l.key, label: name(l.key), revenue: l.v, profit: kind === "segments" ? vec(profit.get(l.key) ?? new Map()) : ends.map(() => null), reconciling: false }))
+    ...pick.members
+      .map((l) => ({ member: l.key, label: name(l.key), revenue: l.v, profit: profit(l.key), reconciling: false }))
       .sort((a, b) => (b.revenue.at(-1) ?? -Infinity) - (a.revenue.at(-1) ?? -Infinity)),
-    ...keptItems.map((l) => ({ member: l.key, label: name(l.key), revenue: l.v, profit: ends.map(() => null), reconciling: true })),
+    ...pick.items.map((l) => ({ member: l.key, label: name(l.key), revenue: l.v, profit: ends.map(() => null), reconciling: true })),
   ];
   return {
     kind,
-    concept,
+    concept: CONCEPT_LIST[pick.concept],
     years: ends.map((e) => `FY${e.slice(0, 4)}`),
     ends,
     total,
     rows,
     rest: ends.map((_, i) => (total[i] === null || overlap ? null : total[i]! - rows.reduce((a, r) => a + (r.revenue[i] ?? 0), 0))),
-    dropped: [...members.keys()].filter((m) => !kept.some((l) => l.key === m)).map(name),
+    dropped: pick.dropped.map(name),
     overlap,
   };
 }
 
-/** Every breakdown a 10-K's instance gives (segments, regions, product lines) for its last three years. */
-export function segmentReport(instance: string, labelXml: string, filing: FilingRef): SegmentReport {
-  const contexts = parseContexts(instance);
-  const facts = parseFacts(instance, CONCEPTS);
-  const labels = parseLabels(labelXml);
-  return {
-    ...filing,
-    breakdowns: AXIS_KINDS.map((k) => breakdown(k, contexts, facts, labels, filing.reportDate)).filter((b): b is AxisBreakdown => b !== null),
-  };
+/** Every breakdown a 10-K gives (segments, regions, product lines) for its last three years. */
+export function segmentReport(facts: SegmentFacts): SegmentReport {
+  const { accn, form, filed, reportDate } = facts;
+  return { accn, form, filed, reportDate, breakdowns: AXIS_KINDS.map((k) => breakdown(k, facts)).filter((b): b is AxisBreakdown => b !== null) };
 }

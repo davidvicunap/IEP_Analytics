@@ -5,8 +5,9 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db/client";
-import { backfillSic, companyNewestYear, ensureSic, fiscalYear, latestMetricsYear, metricsComplete, newerYearDue, newestYears, peerInputs, rankPeers, refreshCompanyMetrics, type ListedPeer } from "./peers";
-import { assembleRatios, sectorComparison } from "./ratiosData";
+import { backfillSic, companyNewestYear, ensureSic, fiscalYear, latestMetricsYear, metricsComplete, newerYearDue, newestYears, rankPeers, refreshCompanyMetrics, sicGroup, type ListedPeer } from "./peers";
+import { loadConditionUniverse } from "./conditionData";
+import { assembleRatios } from "./ratiosData";
 import type { StatementSet } from "./secFinancials";
 
 let db: Db;
@@ -86,7 +87,7 @@ describe("yearly peer inputs", () => {
       if (url.endsWith("NetIncomeLoss/USD/CY2024.json")) return flow(2024, [[1, 80], [2, 18], [3, 4], [99, 1]]);
       if (url.endsWith("AssetsCurrent/USD/CY2024Q4I.json")) return at("2024-12-31", [[1, 40], [3, 10]]);
       if (url.endsWith("Assets/USD/CY2023Q4I.json")) return at("2023-12-31", [[1, 280]]);
-      if (url.endsWith("ShareBasedCompensation/USD/CY2024.json")) return flow(2024, [[1, 6]]);
+      if (url.endsWith("MarketableSecuritiesCurrent/USD/CY2024Q4I.json")) return at("2024-12-31", [[1, 6]]);
       throw notFound();
     };
     expect(await refreshCompanyMetrics(db, new Date("2026-11-07"), prior, 2024)).toEqual({ year: 2024, companies: 3 });
@@ -105,8 +106,8 @@ describe("yearly peer inputs", () => {
   });
 
   it("returns peers in the same 2-digit SIC group, excluding the company", async () => {
-    const peers = await peerInputs(db, 3571, 2025, 1);
-    expect(peers).toEqual([{ cik: 3, sic: 3572, inputs: { revenue: 50, netIncome: 5, equity: 25 } }]);
+    const peers = await sicGroup(db, 3571, 2025, 1);
+    expect(peers).toMatchObject([{ cik: 3, sic: 3572, inputs: { revenue: 50, netIncome: 5, equity: 25 } }]);
   });
 
   describe("once a company has reported the year after the reference year", () => {
@@ -127,7 +128,7 @@ describe("yearly peer inputs", () => {
       expect(fiscalYear(years.get(3)!)).toBe(2026);
       // Company 1 has a profit but no balance sheet for it: its report isn't fully in.
       expect(years.get(1)).toMatchObject({ year: 2025, end: "2025-12-31", prior: { netIncome: 80 } });
-      expect((await peerInputs(db, 3571, 2025, 1))[0].inputs.netIncome).toBe(7);
+      expect((await sicGroup(db, 3571, 2025, 1))[0].inputs.netIncome).toBe(7);
       expect((await companyNewestYear(db, 2, 2025))?.year).toBe(2025);
       expect(await companyNewestYear(db, 77, 2025)).toBeNull();
     });
@@ -155,36 +156,15 @@ describe("assembleRatios", () => {
   };
 
   it("adds own-history percentiles and leaves sector empty with too few peers", async () => {
-    const r = await assembleRatios(db, { symbol: "BIG", cik: 1, annual });
-    expect(r).toMatchObject({ businessType: "general", sic: 3571, period: { label: "FY2025" }, peersYear: 2025 });
+    const r = await assembleRatios(db, { symbol: "BIG", cik: 1, annual }, loadConditionUniverse);
+    expect(r).toMatchObject({ businessType: "general", sic: 3571, period: { label: "FY2025" }, peersYear: null, group: null });
     const net = r.ratios.find((x) => x.key === "netMargin")!;
     expect(net.value).toBeCloseTo(20 / 150);
     expect(net.history).toHaveLength(6);
     expect(net.own).toMatchObject({ n: 6, percentile: 92 }); // highest of six: (5 + 0.5) / 6
-    expect(net.sector).toBeNull(); // 1 peer < 10
+    expect(net.sector).toBeNull(); // one other company in its industry
     const gross = r.ratios.find((x) => x.key === "grossMargin")!;
     expect(gross.value).toBeNull();
-  });
-});
-
-describe("sectorComparison", () => {
-  const peer = (cik: number, sic: number, netIncome: number, amb = false) => ({
-    cik, sic, inputs: { revenue: 100, netIncome, ...(amb ? { revenueAmbiguous: 1 } : {}) },
-  });
-
-  it("uses the 3-digit group with ≥ 15 peers, else the 2-digit group with ≥ 10", () => {
-    const same = Array.from({ length: 15 }, (_, k) => peer(100 + k, 3571, k));
-    expect(sectorComparison("netMargin", 0.2, 3571, same)).toMatchObject({ sicPrefix: "357", n: 15, percentile: 100 });
-    const mixed = Array.from({ length: 12 }, (_, k) => peer(200 + k, k < 5 ? 3572 : 3661, k));
-    expect(sectorComparison("netMargin", 0.2, 3571, mixed)).toMatchObject({ sicPrefix: "35", n: 12 });
-    expect(sectorComparison("netMargin", 0.2, 3571, mixed.slice(0, 9))).toBeNull();
-  });
-
-  it("leaves peers with ambiguous revenue out of revenue-based ratios only", () => {
-    const peers = Array.from({ length: 12 }, (_, k) => peer(300 + k, 3600, k, k < 3));
-    expect(sectorComparison("netMargin", 0.05, 3571, peers)).toBeNull(); // 9 usable < 10
-    const roe = peers.map((p) => ({ ...p, inputs: { ...p.inputs, equity: 50 } }));
-    expect(sectorComparison("roe", 0.1, 3571, roe)).toMatchObject({ n: 12 });
   });
 });
 
@@ -202,7 +182,7 @@ describe("assembleRatios with ambiguous revenue", () => {
         equity: years.map(() => ({ value: 100 })),
       },
     };
-    const r = await assembleRatios(db, { symbol: "BIG", cik: 1, annual });
+    const r = await assembleRatios(db, { symbol: "BIG", cik: 1, annual }, loadConditionUniverse);
     const net = r.ratios.find((x) => x.key === "netMargin")!;
     expect(net.note).toBe("revenueAmbiguous");
     expect(net.sector).toBeNull();

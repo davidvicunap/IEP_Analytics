@@ -2,12 +2,15 @@
 // panel beside it read the same period from the same address (`line=` and `back=`).
 import type { FinancialsPayload } from "./financials";
 import { change, commonBase, type Mode } from "./financialsView";
+import { metricValue, type Figures } from "./metrics";
 import type { Cell, LineKey, Period, StatementKey } from "./secFinancials";
-import { checkColumn, ttmColumn, type Column } from "./statements";
-import type { Per, Years } from "./desk";
+import type { Per } from "./metricSeries";
+import { checkColumn, ttmAt, ttmColumn, type Column } from "./statements";
+import type { Years } from "./desk";
 
 export interface DisplayColumn {
   period: Period;
+  /** A period a filing reports, or the twelve months to a quarter's end. */
   kind: "actual" | "ttm";
   cells: Column;
   /** What the growth reading compares with: the year before, or the same quarter a year earlier. */
@@ -16,9 +19,9 @@ export interface DisplayColumn {
 }
 
 export interface Columns {
-  /** Every reported period, oldest first. */
+  /** Every period of the view, oldest first: years, quarters, or the twelve months to each quarter. */
   actual: DisplayColumn[];
-  /** The last 12 months, when they end after the last fiscal year (annual view only). */
+  /** The last 12 months, when they end after the last fiscal year (beside the years only). */
   ttm: DisplayColumn | null;
 }
 
@@ -37,6 +40,16 @@ const columnOf = (lines: Partial<Record<LineKey, Cell[]>>, i: number): Column =>
 
 /** Every period (growth needs the one before the first shown), then the last 12 months. */
 export function statementColumns(fin: Pick<FinancialsPayload, "annual" | "quarterly">, per: Per): Columns {
+  if (per === "ttm") {
+    const q = fin.quarterly;
+    const at = q.periods.map((_, i) => ttmAt(q, i));
+    const actual = at.flatMap((c, i): DisplayColumn[] => {
+      if (!c) return [];
+      const back = at[i - 4];
+      return [{ period: c.period, kind: "ttm", cells: c.cells, prev: back && yearApart(back.period.end, c.period.end) ? back.cells : null, checks: checkColumn(c.cells) }];
+    });
+    return { actual, ttm: null };
+  }
   const set = per === "annual" ? fin.annual : fin.quarterly;
   const actual = set.periods.map((p, i): DisplayColumn => {
     const cells = columnOf(set.lines, i);
@@ -55,7 +68,7 @@ export function shownColumns(c: Columns, per: Per, years: Years): DisplayColumn[
 }
 
 /** How the address names a column: periods back from the newest, or "ttm". */
-export const backOf = (c: Columns, col: DisplayColumn): number | "ttm" => (col.kind === "ttm" ? "ttm" : c.actual.length - 1 - c.actual.indexOf(col));
+export const backOf = (c: Columns, col: DisplayColumn): number | "ttm" => (col === c.ttm ? "ttm" : c.actual.length - 1 - c.actual.indexOf(col));
 
 export interface Figure {
   line: LineKey;
@@ -108,19 +121,16 @@ export function lineHistory(c: Columns, line: LineKey, statement: StatementKey, 
     .slice(0, max);
 }
 
+/** A column as the catalogue reads a period (lib/metrics.ts): its lines, and those of the year before. */
+export function columnFigures(c: Column, prev: Column | null = null): Figures {
+  const read = (x: Column) => (k: LineKey) => x[k]?.value ?? null;
+  return { at: read(c), before: prev && read(prev) };
+}
+
 type Margin = "gross" | "operating" | "net";
+const MARGIN_KEY = { gross: "grossMargin", operating: "operatingMargin", net: "netMargin" } as const;
 
 /** Margin = line ÷ revenue; gross profit falls back to revenue − cost of revenue. */
-export function marginOf(c: Column, margin: Margin): number | null {
-  const r = c.revenue?.value;
-  if (!r) return null;
-  const v =
-    margin === "gross"
-      ? (c.grossProfit?.value ?? (c.costOfRevenue?.value != null ? r - c.costOfRevenue.value : null))
-      : margin === "operating"
-        ? (c.operatingIncome?.value ?? null)
-        : (c.netIncome?.value ?? null);
-  return v == null ? null : v / r;
-}
+export const marginOf = (c: Column, margin: Margin): number | null => metricValue(MARGIN_KEY[margin], columnFigures(c));
 
 export type { Mode };

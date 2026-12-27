@@ -268,9 +268,12 @@ export async function newerYearDue(db: Db, ref: number, now: Date): Promise<bool
   return !row?.at || now.getTime() - row.at.getTime() > NEWER_STALE_MS;
 }
 
-/** The newest past year (before the year before `latest`) that isn't stored yet, or null. */
+/** A row stored since every figure the scores read is kept (the last one added: short-term investments). */
+const COMPLETE = and(sql`${companyMetrics.inputs} ->> 'shortTermInvestments' is not null`, sql`${companyMetrics.sources} is not null`, isNotNull(companyMetrics.periodEnd));
+
+/** The newest past year (before the year before `latest`) that isn't stored yet with every figure, or null. */
 export async function missingPastYear(db: Db, latest: number): Promise<number | null> {
-  const years = new Set((await db.selectDistinct({ year: companyMetrics.year }).from(companyMetrics).where(isNotNull(companyMetrics.periodEnd))).map((r) => r.year));
+  const years = new Set((await db.selectDistinct({ year: companyMetrics.year }).from(companyMetrics).where(COMPLETE)).map((r) => r.year));
   for (let y = latest - 2; y >= latest - 1 - PAST_YEARS; y--) if (!years.has(y)) return y;
   return null;
 }
@@ -283,7 +286,7 @@ export async function metricsComplete(db: Db, year: number): Promise<boolean> {
   const [row] = await db
     .select({ cik: companyMetrics.cik })
     .from(companyMetrics)
-    .where(and(eq(companyMetrics.year, year), sql`${companyMetrics.inputs} ->> 'stockComp' is not null`, sql`${companyMetrics.sources} is not null`, isNotNull(companyMetrics.periodEnd)))
+    .where(and(eq(companyMetrics.year, year), COMPLETE))
     .limit(1);
   return !!row;
 }
@@ -296,13 +299,8 @@ export interface PeerRow {
   inputs: RatioInputs;
 }
 
-/** Peers in the same 2-digit SIC major group, each with its newest fiscal year, excluding the company itself. */
-export async function peerInputs(db: Db, sic: number, ref: number, excludeCik: number): Promise<PeerRow[]> {
-  return (await sicGroup(db, sic, ref, excludeCik)).map(({ cik, sic, inputs }) => ({ cik, sic, inputs })).sort((a, b) => a.cik - b.cik);
-}
-
 /** The listed companies of a 2-digit SIC group with yearly figures, one per company (its most valuable share class), largest first. */
-async function sicGroup(db: Db, sic: number, ref: number, excludeCik: number): Promise<ListedPeer[]> {
+export async function sicGroup(db: Db, sic: number, ref: number, excludeCik: number): Promise<ListedPeer[]> {
   const lo = Math.floor(sic / 100) * 100;
   const rows = await db
     .select({ cik: securities.cik, symbol: securities.symbol, rank: securities.rank, sic: securities.sic })

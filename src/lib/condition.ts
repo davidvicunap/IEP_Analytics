@@ -8,8 +8,8 @@
 // the data is read in conditionData.ts.
 import { frameScores } from "./forensic";
 import { MIN_GROUP, MIN_VALUES, peerGroup, type PeerGroup } from "./factors";
-import { applies, businessType, computeRatios, REVENUE_BASED, type BusinessType, type RatioInputs, type RatioKey } from "./ratios";
-import { fcfGrowth } from "./screener";
+import { freeCashFlow, type DerivedKey } from "./metrics";
+import { businessType, figuresOf, frameMetric, type BusinessType, type RatioInputs } from "./ratios";
 import { yearBefore } from "./secFrames";
 
 export const PARTS = ["profitability", "growth", "strength", "quality", "shareholders", "direction"] as const;
@@ -135,21 +135,22 @@ export function directionMeasures(quarters: ReadonlyMap<string, QuarterFigures> 
   return out;
 }
 
+/** A catalogue metric (lib/metrics.ts) for one row: null when it doesn't apply or the frames can't give it. */
+export function rowMetric(k: DerivedKey, i: Pick<ConditionInput, "sic" | "cur" | "prior">): number | null {
+  const v = frameMetric(k, businessType(i.sic), i.cur, i.prior);
+  // The frames don't restate share counts for a split: such a jump isn't dilution.
+  return k === "shareChange" && v !== null && looksLikeSplit(v + 1) ? null : v;
+}
+
 /** Every measure for one company; null where a figure is missing or the measure doesn't apply. */
 export function conditionMeasures(i: ConditionInput, recentQuarters: readonly string[] = []): Record<ConditionMeasure, number | null> {
   const type = businessType(i.sic);
   const c = i.cur;
   const p = i.prior;
-  const r = computeRatios(c);
-  const usable = (k: RatioKey) => {
-    if (!applies(k, type) || (REVENUE_BASED.has(k) && c.revenueAmbiguous)) return null;
-    if ((k === "roe" || k === "roic" || k === "debtToEquity") && !(num(c.equity) && c.equity > 0)) return null;
-    return r[k];
-  };
+  // The catalogue's own metrics (lib/metrics.ts): the same formula as on every other screen.
+  const usable = (k: DerivedKey) => rowMetric(k, i);
   const { piotroski, altmanZ } = frameScores(c, p, type);
-  const fcf = num(c.ocf) && num(c.capex) ? c.ocf - c.capex : null;
-  const ebitda = num(c.operatingIncome) && num(c.depreciation) ? c.operatingIncome + c.depreciation : null;
-  const netDebt = num(c.longTermDebt) && num(c.cash) ? c.longTermDebt + (c.currentDebt ?? 0) - c.cash : null;
+  const fcf = freeCashFlow(figuresOf(c).at);
   const rev2 = p?.revenuePrev;
   const shareRatio = num(c.dilutedShares) && num(p?.dilutedShares) && p!.dilutedShares! > 0 ? c.dilutedShares / p!.dilutedShares! : null;
   const payouts = (c.dividendsPaid ?? 0) + (c.buybacks ?? 0);
@@ -168,19 +169,19 @@ export function conditionMeasures(i: ConditionInput, recentQuarters: readonly st
     revenueGrowth: usable("revenueGrowth"),
     revenueCagr2: !fin && !c.revenueAmbiguous && num(c.revenue) && num(rev2) && rev2 > 0 && c.revenue >= 0 ? Math.sqrt(c.revenue / rev2) - 1 : null,
     epsGrowth: usable("epsGrowth"),
-    fcfGrowth: fin ? null : fcfGrowth(c, p),
+    fcfGrowth: usable("fcfGrowth"),
     bookGrowth: fin && bNow !== null && bBefore !== null && !looksLikeSplit(shareRatio ?? 1) ? bNow / bBefore - 1 : null,
     debtToEquity: usable("debtToEquity"),
-    netDebtToEbitda: !fin && netDebt !== null && ebitda !== null && ebitda > 0 ? netDebt / ebitda : null,
-    interestCover: !fin && num(c.operatingIncome) && num(c.interestExpense) && c.interestExpense > 0 ? c.operatingIncome / c.interestExpense : null,
-    currentRatio: type === "general" && num(c.currentAssets) && num(c.currentLiabilities) && c.currentLiabilities > 0 ? c.currentAssets / c.currentLiabilities : null,
+    netDebtToEbitda: usable("netDebtToEbitda"),
+    interestCover: usable("interestCover"),
+    currentRatio: usable("currentRatio"),
     altmanZ: type === "general" ? altmanZ : null,
     equityToAssets: usable("equityToAssets"),
-    cashConversion: !fin && num(c.ocf) && num(c.netIncome) && c.netIncome > 0 ? c.ocf / c.netIncome : null,
+    cashConversion: usable("cashConversion"),
     accruals: !fin && num(c.netIncome) && num(c.ocf) && num(c.assets) && num(c.assetsPrev) && c.assets + c.assetsPrev > 0 ? (c.netIncome - c.ocf) / ((c.assets + c.assetsPrev) / 2) : null,
     piotroski: type === "general" ? piotroski : null,
-    dilution: shareRatio !== null && !looksLikeSplit(shareRatio) ? shareRatio - 1 : null,
-    stockPay: !fin && num(c.stockComp) && num(c.revenue) && c.revenue > 0 && !c.revenueAmbiguous ? c.stockComp / c.revenue : null,
+    dilution: usable("shareChange"),
+    stockPay: usable("stockPay"),
     payoutCover: payouts > 0 ? (fin ? (num(c.netIncome) ? c.netIncome / payouts : null) : fcf !== null ? fcf / payouts : null) : null,
     revenueTrend: fin ? null : dir.revenueTrend,
     marginTrend: fin ? null : dir.marginTrend,
@@ -411,7 +412,7 @@ export interface Snapshot {
  * 2 (Dec 2026): each company's newest fiscal year, with balances from its own year end; before, one
  * calendar year for everyone, with balances at December 31.
  */
-export const METHOD = 2;
+export const METHOD = 3;
 
 /** What a stored snapshot keeps of a result: each part's decile and its measures' deciles. */
 export function snapshotParts(r: ConditionResult): Snapshot["parts"] {
@@ -594,7 +595,7 @@ export const MEASURE_INPUTS: Record<ConditionMeasure, InputRef[]> = {
   fcfGrowth: [...cur("ocf", "capex"), ...pri("ocf", "capex")],
   bookGrowth: [...cur("equity", "dilutedShares"), ...pri("equity", "dilutedShares")],
   debtToEquity: cur("longTermDebt", "equity"),
-  netDebtToEbitda: cur("longTermDebt", "currentDebt", "cash", "operatingIncome", "depreciation"),
+  netDebtToEbitda: cur("longTermDebt", "currentDebt", "cash", "shortTermInvestments", "operatingIncome", "depreciation"),
   interestCover: cur("operatingIncome", "interestExpense"),
   currentRatio: cur("currentAssets", "currentLiabilities"),
   altmanZ: cur("currentAssets", "currentLiabilities", "retainedEarnings", "operatingIncome", "equity", "totalLiabilities", "assets"),

@@ -55,7 +55,7 @@ export function useResource<T>(url: string | null, opts: ResourceOptions<T> = {}
 
     const read = (background: boolean) => {
       passes++;
-      const p = shared && !background ? sharedLoader.load<T>(url) : fetchViewResult<T>(url, ctrl.signal);
+      const p = !shared ? fetchViewResult<T>(url, ctrl.signal) : background ? sharedLoader.refresh<T>(url) : sharedLoader.load<T>(url);
       p.then((result) => {
         if (ctrl.signal.aborted) return;
         if (background && !result.ok) return; // keep what's on screen

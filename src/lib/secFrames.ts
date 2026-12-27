@@ -51,6 +51,7 @@ export const FRAME_SPECS: FrameSpec[] = [
   // For comps: enterprise value (debt − cash) and EBITDA (operating income + D&A).
   { input: "currentDebt", concepts: chain("currentDebt"), uom: "USD", period: "yearEnd" },
   { input: "cash", concepts: chain("cash"), uom: "USD", period: "yearEnd" },
+  { input: "shortTermInvestments", concepts: chain("shortTermInvestments"), uom: "USD", period: "yearEnd" },
   { input: "depreciation", concepts: chain("depreciation"), uom: "USD", period: "year" },
   // For the screener's Piotroski F and Altman Z″ (lib/factors.ts), with the year before's row.
   { input: "currentAssets", concepts: chain("currentAssets"), uom: "USD", period: "yearEnd" },

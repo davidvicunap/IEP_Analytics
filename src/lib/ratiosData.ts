@@ -1,19 +1,21 @@
-// Server-side: ratios with context (own 10-year history and sector percentiles) for a ticker.
+// Server-side: ratios with context for a ticker: its own 10-year history, and its industry, which is
+// the condition score's own comparison (the same companies, each on its newest fiscal year), so a
+// median reads the same in the ratios and in the score.
 import { unstable_cache } from "next/cache";
 import type { Db } from "@/db/client";
+import { conditionUniverse, industryFigures, type IndustryFigure } from "./conditionData";
 import { getFinancials, type FinancialsPayload } from "./financials";
+import { DERIVED_KEYS, type DerivedKey } from "./metrics";
+import { ensureSic } from "./peers";
 import { liveCached, secDb } from "./secSample";
-import { ensureSic, latestMetricsYear, peerInputs, type PeerRow } from "./peers";
 import {
-  RATIOS, REVENUE_BASED, applies, businessType, computeRatios, inputsFromStatements, median, percentileRank, ratioNote,
+  RATIOS, applies, businessType, computeRatios, inputsFromStatements, median, percentileRank, ratioNote,
   type BusinessType, type RatioGroup, type RatioKey, type RatioNote,
 } from "./ratios";
 import type { DataIssue, Result } from "./types";
 
 export const HISTORY_YEARS = 10;
 export const MIN_OWN_YEARS = 5;
-const MIN_PEERS_INDUSTRY = 15; // 3-digit SIC
-const MIN_PEERS_MAJOR = 10; // 2-digit SIC
 
 export interface Comparison {
   percentile: number; // 0–100, where the latest value sits
@@ -42,31 +44,17 @@ export interface RatiosPayload {
   period: { label: string; end: string } | null;
   peersYear: number | null;
   ratios: RatioRow[];
+  /** The companies it is compared with, and where each metric of the catalogue stands among them. */
+  group: { sic: string; level: 4 | 3 | 2; size: number } | null;
+  industry: Partial<Record<DerivedKey, IndustryFigure>>;
+  /** What to know before reading a metric (negative equity, two revenue totals). */
+  notes: Partial<Record<RatioKey, RatioNote>>;
 }
 
 function compare(values: number[], x: number): Comparison | null {
   const p = percentileRank(values, x);
   const m = median(values);
   return p === null || m === null ? null : { percentile: p, median: m, n: values.length };
-}
-
-/** Narrowest SIC group with enough peers that report the ratio. */
-export function sectorComparison(key: RatioKey, x: number, sic: number, peers: PeerRow[]): RatioRow["sector"] {
-  // Peers whose revenue is ambiguous in SEC data stay out of revenue-based comparisons.
-  const usable = REVENUE_BASED.has(key) ? peers.filter((p) => !p.inputs.revenueAmbiguous) : peers;
-  const values = (rows: PeerRow[]) =>
-    rows.map((p) => computeRatios(p.inputs)[key]).filter((v): v is number => v !== null);
-  const industry = values(usable.filter((p) => Math.floor(p.sic / 10) === Math.floor(sic / 10)));
-  if (industry.length >= MIN_PEERS_INDUSTRY) {
-    const c = compare(industry, x);
-    return c && { ...c, sicPrefix: String(Math.floor(sic / 10)) };
-  }
-  const major = values(usable);
-  if (major.length >= MIN_PEERS_MAJOR) {
-    const c = compare(major, x);
-    return c && { ...c, sicPrefix: String(Math.floor(sic / 100)) };
-  }
-  return null;
 }
 
 export async function buildRatios(db: Db, symbol: string): Promise<Result<RatiosPayload>> {
@@ -76,7 +64,7 @@ export async function buildRatios(db: Db, symbol: string): Promise<Result<Ratios
 }
 
 /** Ratios for a company whose statements are already loaded. */
-export async function assembleRatios(db: Db, fin: Pick<FinancialsPayload, "symbol" | "cik" | "annual">): Promise<RatiosPayload> {
+export async function assembleRatios(db: Db, fin: Pick<FinancialsPayload, "symbol" | "cik" | "annual">, load: typeof conditionUniverse = conditionUniverse): Promise<RatiosPayload> {
   const { cik, annual, symbol } = fin;
 
   let sicInfo: { sic: number | null; sicDescription: string | null } = { sic: null, sicDescription: null };
@@ -87,15 +75,14 @@ export async function assembleRatios(db: Db, fin: Pick<FinancialsPayload, "symbo
   }
   const type = businessType(sicInfo.sic);
 
-  let peers: PeerRow[] = [];
-  let peersYear: number | null = null;
-  if (sicInfo.sic) {
-    const latest = await latestMetricsYear(db);
-    if (latest) {
-      peersYear = latest.year;
-      peers = await peerInputs(db, sicInfo.sic, latest.year, cik);
-    }
-  }
+  // Without the yearly figures of other companies the ratios stand on their own.
+  const lu = sicInfo.sic
+    ? await load(db).catch((e: unknown) => {
+        console.error(JSON.stringify({ event: "ratios_industry_error", symbol, message: e instanceof Error ? e.message : String(e) }));
+        return null;
+      })
+    : null;
+  const { group, figures } = lu ? industryFigures(lu, cik, DERIVED_KEYS) : { group: null, figures: {} };
 
   const inputs = inputsFromStatements(annual).slice(-HISTORY_YEARS);
   const periods = annual.periods.slice(-HISTORY_YEARS);
@@ -123,7 +110,7 @@ export async function assembleRatios(db: Db, fin: Pick<FinancialsPayload, "symbo
       note,
       history,
       own: applicable && value !== null && own.length >= MIN_OWN_YEARS ? compare(own, value) : null,
-      sector: comparable && sicInfo.sic ? sectorComparison(r.key, value!, sicInfo.sic, peers) : null,
+      sector: comparable && group && figures[r.key] ? { ...figures[r.key]!, sicPrefix: String(group.code) } : null,
     };
   });
 
@@ -134,8 +121,11 @@ export async function assembleRatios(db: Db, fin: Pick<FinancialsPayload, "symbo
     businessType: type,
     ...sicInfo,
     period: p ? { label: p.label, end: p.end } : null,
-    peersYear: peers.length ? peersYear : null,
+    peersYear: group ? lu!.year : null,
     ratios,
+    group: group && { sic: String(group.code), level: group.level, size: group.size },
+    industry: figures,
+    notes: Object.fromEntries(ratios.flatMap((r) => (r.note ? [[r.key, r.note]] : []))),
   };
 }
 
@@ -155,7 +145,7 @@ async function loadRatios(symbol: string): Promise<{ data: RatiosPayload; fetche
   return { data: r.data, fetchedAt: r.fetchedAt };
 }
 
-const cachedRatios = liveCached(loadRatios, unstable_cache(loadRatios, ["sec-ratios-v2"], { revalidate: 21_600, tags: ["sec"] }));
+const cachedRatios = liveCached(loadRatios, unstable_cache(loadRatios, ["sec-ratios-v3"], { revalidate: 21_600, tags: ["sec"] }));
 
 export async function getRatios(symbol: string): Promise<Result<RatiosPayload>> {
   try {

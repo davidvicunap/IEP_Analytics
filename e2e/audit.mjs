@@ -21,9 +21,20 @@ const quick = process.argv.includes("--quick");
 mkdirSync(outDir, { recursive: true });
 
 const WATCHLIST = ["ORCL", "MSFT", "NVDA", "BRK.B", "GOOGL", "JPM"];
+// A board as it is saved: three companies on one line, a segment that breaks, a figure from the text.
+const reading = { per: "annual", years: "10", mode: "values", seen: "2020-12-31" };
+const BOARDS = [{ name: "Cloud", charts: [
+  { symbol: "MSFT", line: "revenue", vs: "NVDA,KO", label: "Revenue", ...reading },
+  { symbol: "MSFT", line: "segments:IntelligentCloudMember", vs: "", label: "Intelligent Cloud", ...reading },
+  { symbol: "MSFT", line: "kpi:azure-revenue", vs: "", label: "Azure revenue, growth", ...reading },
+] }];
 const PAGES = [
   { name: "home", path: "/" },
   { name: "stock", path: "/stock/ORCL" },
+  { name: "metric-chart", path: "/stock/MSFT?tab=numbers&view=income&m=revenue&vs=NVDA,KO" },
+  { name: "ratios", path: "/stock/KO?tab=numbers&view=ratios&line=roic" },
+  { name: "segments", path: "/stock/MSFT?tab=numbers&view=segments&m=segments:IntelligentCloudMember" },
+  { name: "boards", path: "/boards", boards: true },
   { name: "highlights", path: "/stock/ORCL?tab=numbers&view=highlights" },
   { name: "statements", path: "/stock/MSFT?tab=numbers" }, // the widest table
   { name: "figure", path: "/stock/MSFT?tab=numbers&line=netIncome&back=1" }, // the filing beside it (a sheet below 1280 px)
@@ -65,13 +76,14 @@ async function open(browser, page, width, lang, theme) {
   });
   await ctx.addCookies([{ name: "lang", value: lang, url: base }]);
   await ctx.addInitScript(
-    ([theme, list]) => {
+    ([theme, list, boards]) => {
       try {
         localStorage.setItem("iep.theme", theme);
+        if (boards) localStorage.setItem("iep.boards.v1", JSON.stringify(boards));
         localStorage.setItem("iep.watchlist", JSON.stringify(list));
       } catch {}
     },
-    [theme, page.empty ? [] : WATCHLIST],
+    [theme, page.empty ? [] : WATCHLIST, page.boards ? BOARDS : null],
   );
   // No stubs for SEC sections: the demo answers them from its recorded SEC sample (MSFT, NVDA,
   // KO, JPM, ORCL), so the audit sees the real tables. Valuation answers demo_prices by itself.

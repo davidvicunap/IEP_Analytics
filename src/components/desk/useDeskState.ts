@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { modernSearch, readDesk, type DeskState, type NumberView, type FilingView, type Per, type Tab, type Years } from "@/lib/desk";
 import type { Mode } from "@/lib/financialsView";
 import { docName, placeText, type Place } from "@/lib/filingDoc";
-import type { LineKey } from "@/lib/secFinancials";
+import { linesOfChart, writeVs, type ChartAsk, type LineId } from "@/lib/metricSeries";
+import type { AxisKind } from "@/lib/segments";
 import { track } from "@/lib/track";
 import { useDesk } from "./DeskContext";
 
@@ -14,7 +15,15 @@ export interface DeskActions {
   view: (v: NumberView | FilingView) => void;
   /** How the statements read. */
   read: (r: Partial<{ per: Per; years: Years; mode: Mode }>) => void;
-  figure: (line: LineKey, back: number | "ttm") => void;
+  /** How the segments view breaks revenue down. */
+  by: (kind: AxisKind) => void;
+  /** Charts a line above its table, or closes the chart. The companies beside it stay. */
+  chart: (line: LineId | null) => void;
+  /** The words from the command box named this line (or none): charts it in their place. */
+  found: (line: LineId | null, asChange: boolean) => void;
+  /** The lines beside the charted one. */
+  vs: (vs: ChartAsk["vs"]) => void;
+  figure: (line: LineId, back: number | "ttm") => void;
   /** Opens a report in the filing panel (`docName`), at a section or an exact place. */
   doc: (name: string, where?: { section?: string; at?: Place }) => void;
   /** Moves around in the open report. */
@@ -113,6 +122,39 @@ export function useDeskState(): { state: DeskState; go: DeskActions } {
             if (r.mode === "values") p.delete("as");
             else p.set("as", r.mode);
           }
+        }, false);
+      },
+      by: (kind) => {
+        opened.current = false;
+        write((p) => p.set("by", kind), false);
+      },
+      chart: (line) => {
+        opened.current = false;
+        const { chart } = now();
+        if (line) track("line_charted");
+        write((p) => {
+          if (!line) return ["m", "vs"].forEach((k) => p.delete(k));
+          p.set("m", line);
+        }, !chart && line !== null);
+      },
+      found: (line, asChange) =>
+        write((p) => {
+          p.delete("find");
+          if (!line) return;
+          track("line_charted");
+          p.set("m", line);
+          p.delete("vs");
+          if (asChange) p.set("as", "growth");
+          else if (p.get("as") === "growth") p.delete("as");
+        }, false),
+      vs: (vs) => {
+        opened.current = false;
+        const s = now();
+        if (s.chart && linesOfChart("", { ...s.chart, vs }).length > linesOfChart("", s.chart).length) track("line_compared");
+        write((p) => {
+          const text = writeVs(vs);
+          if (text) p.set("vs", text);
+          else p.delete("vs");
         }, false);
       },
       figure: (line, back) => {

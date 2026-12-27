@@ -32,7 +32,7 @@ const netIncomes = async (_db: Db, _budget: number, since: number | null = null)
   return (since === null ? read.past : read.newest) ? { fresh: true as const } : { companies: 1, left: 0 };
 };
 const run = (now = BEFORE_AUGUST, budget = 0) => runSectorJobs(db, budget, refresh, quarters, snapshot, now, netIncomes);
-const complete = { netIncome: 1, currentAssets: 2, stockComp: 1 };
+const complete = { netIncome: 1, currentAssets: 2, stockComp: 1, shortTermInvestments: 1 };
 const sources = { netIncome: { c: "NetIncomeLoss", a: "0000000001-26-000001", e: "2025-12-31" } };
 const store = (year: number, inputs: Record<string, number>, updatedAt = BEFORE_AUGUST, withSources = true, periodEnd: string | null = `${year}-12-31`) =>
   db.insert(schema.companyMetrics).values({ cik: 1, year, inputs, sources: withSources ? sources : null, periodEnd, updatedAt });
@@ -55,11 +55,11 @@ describe("the weekly SEC figures", () => {
     expect(calls).toEqual([undefined]);
   });
 
-  it("are refreshed when a week old, or missing stock pay, the filing sources or the year end", async () => {
+  it("are refreshed when a week old, or missing the last figure added (short-term investments), the filing sources or the year end", async () => {
     await store(2025, complete, new Date(BEFORE_AUGUST.getTime() - 8 * 86_400_000));
     await run();
     await db.delete(schema.companyMetrics);
-    await store(2025, { netIncome: 1, currentAssets: 2 });
+    await store(2025, { netIncome: 1, currentAssets: 2, stockComp: 1 });
     await run();
     await db.delete(schema.companyMetrics);
     await store(2025, complete, BEFORE_AUGUST, false);

@@ -2,6 +2,7 @@
 // one unit per table (stated once, like a printed annual report), the three ways to read a row
 // (values, share of revenue or assets, change on the year before), five-year growth, and the
 // findings the summary states in words. Pure and tested; the views live in components/financials.
+import { appliesTo, growth, metricValue, netDebt, over, type BusinessType, type DerivedKey, type MetricKey, type Read } from "./metrics";
 import type { Cell, LineKey, Period, StatementKey, StatementSet } from "./secFinancials";
 import type { Column } from "./statements";
 
@@ -98,11 +99,8 @@ export function cagr(first: number | null | undefined, last: number | null | und
   return (last / first) ** (1 / years) - 1;
 }
 
-/** Change on the previous value; null when either is missing or the base is zero. */
-export function change(prev: number | null | undefined, cur: number | null | undefined): number | null {
-  if (prev == null || cur == null || prev === 0) return null;
-  return (cur - prev) / Math.abs(prev);
-}
+/** Change on the previous value: the catalogue's growth, null unless the base is above zero. */
+export const change = growth;
 
 /** The base a row is shared against: revenue for flows, total assets for the balance sheet. */
 export function commonBase(statement: StatementKey): LineKey {
@@ -132,6 +130,9 @@ export function notReportedSince(cells: Cell[], periods: Period[], recent = 2): 
 }
 
 const val = (set: StatementSet, key: LineKey, i: number) => set.lines[key]?.[i]?.value ?? null;
+const at = (set: StatementSet, i: number): Read => (key) => val(set, key, i);
+/** A metric for the set's period `i` (lib/metrics.ts). */
+const metricAt = (set: StatementSet, key: MetricKey, i: number) => metricValue(key, { at: at(set, i), before: i > 0 ? at(set, i - 1) : null });
 const sum = (xs: (number | null)[]) => (xs.some((x) => x === null) ? null : xs.reduce<number>((a, b) => a + (b as number), 0));
 
 /** Findings stated in words on the summary: each with the figures and fiscal years it rests on. */
@@ -146,8 +147,15 @@ export type Finding =
   | { kind: "stockComp"; ofRevenue: number; ofFcf: number | null; label: string }
   | { kind: "rnd"; ofRevenue: number; label: string };
 
+/** The metric each finding is about: one that says nothing about a kind of business isn't stated for it (a bank's "net cash" is its depositors'). */
+const ABOUT: Partial<Record<Finding["kind"], DerivedKey>> = { margin: "operatingMargin", cashConversion: "cashConversion", payout: "fcfMargin", netCash: "netDebt", netDebt: "netDebt", stockComp: "stockPay" };
+
 /** Up to five fiscal years back (fewer when the history is shorter). */
-export function findings(annual: StatementSet, span = 5): Finding[] {
+export function findings(annual: StatementSet, span = 5, type: BusinessType = "general"): Finding[] {
+  return allFindings(annual, span).filter((f) => !ABOUT[f.kind] || appliesTo(ABOUT[f.kind]!, type));
+}
+
+function allFindings(annual: StatementSet, span: number): Finding[] {
   const n = annual.periods.length;
   if (n < 2) return [];
   const last = n - 1;
@@ -159,13 +167,8 @@ export function findings(annual: StatementSet, span = 5): Finding[] {
   const g = cagr(val(annual, "revenue", first), val(annual, "revenue", last), years);
   if (g !== null) out.push({ kind: "growth", cagr: g, from: val(annual, "revenue", first)!, to: val(annual, "revenue", last)!, fromLabel: label(first), toLabel: label(last), years });
 
-  const margin = (i: number) => {
-    const r = val(annual, "revenue", i);
-    const o = val(annual, "operatingIncome", i);
-    return r && o !== null ? o / r : null;
-  };
-  const m0 = margin(first);
-  const m1 = margin(last);
+  const m0 = metricAt(annual, "operatingMargin", first);
+  const m1 = metricAt(annual, "operatingMargin", last);
   if (m0 !== null && m1 !== null) out.push({ kind: "margin", from: m0, to: m1, fromLabel: label(first), toLabel: label(last) });
 
   // Over the same window (not the first year itself: flows of `years` full years).
@@ -184,12 +187,9 @@ export function findings(annual: StatementSet, span = 5): Finding[] {
   // A part the company reported until recently and not now (a tagging change, usually) would
   // make the figure wrong, not just smaller: say nothing instead.
   const dropped = (key: LineKey) => val(annual, key, last) === null && [1, 2, 3].some((k) => last - k >= 0 && val(annual, key, last - k) !== null);
-  const debt = (val(annual, "currentDebt", last) ?? 0) + (val(annual, "longTermDebt", last) ?? 0);
-  const cash = val(annual, "cash", last);
   const parts: LineKey[] = ["shortTermInvestments", "currentDebt", "longTermDebt"];
-  if (cash !== null && !parts.some(dropped)) {
-    const liquid = cash + (val(annual, "shortTermInvestments", last) ?? 0);
-    const net = debt - liquid;
+  const net = netDebt(at(annual, last), true);
+  if (net !== null && !parts.some(dropped)) {
     const lastFcf = val(annual, "freeCashFlow", last);
     if (net <= 0) out.push({ kind: "netCash", amount: -net, label: label(last) });
     else out.push({ kind: "netDebt", amount: net, fcfYears: lastFcf && lastFcf > 0 ? net / lastFcf : null, label: label(last) });
@@ -198,9 +198,9 @@ export function findings(annual: StatementSet, span = 5): Finding[] {
   const rev = val(annual, "revenue", last);
   const sbc = val(annual, "stockComp", last);
   const lastFcf = val(annual, "freeCashFlow", last);
-  if (rev && sbc !== null && sbc > 0) out.push({ kind: "stockComp", ofRevenue: sbc / rev, ofFcf: lastFcf && lastFcf > 0 ? sbc / lastFcf : null, label: label(last) });
+  if (rev && sbc !== null && sbc > 0) out.push({ kind: "stockComp", ofRevenue: over(sbc, rev)!, ofFcf: lastFcf && lastFcf > 0 ? sbc / lastFcf : null, label: label(last) });
   const rnd = val(annual, "researchDevelopment", last);
-  if (rev && rnd !== null && rnd > 0) out.push({ kind: "rnd", ofRevenue: rnd / rev, label: label(last) });
+  if (rev && rnd !== null && rnd > 0) out.push({ kind: "rnd", ofRevenue: over(rnd, rev)!, label: label(last) });
   return out;
 }
 
@@ -209,12 +209,5 @@ export const KEY_METRICS = ["revenue", "operatingMargin", "netIncome", "freeCash
 export type KeyMetric = (typeof KEY_METRICS)[number];
 
 export function metricSeries(annual: StatementSet, metric: KeyMetric): (number | null)[] {
-  return annual.periods.map((_, i) => {
-    if (metric === "operatingMargin") {
-      const r = val(annual, "revenue", i);
-      const o = val(annual, "operatingIncome", i);
-      return r && o !== null ? o / r : null;
-    }
-    return val(annual, metric, i);
-  });
+  return annual.periods.map((_, i) => metricAt(annual, metric, i));
 }

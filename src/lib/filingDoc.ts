@@ -5,7 +5,7 @@ import { isRelease } from "./filingEvents";
 import type { Filing } from "./filingsShared";
 
 /** The parser's version: a stored report made by an older one is read again. */
-export const DOC_VERSION = 1;
+export const DOC_VERSION = 2;
 
 /** A table cell: its text, the column it starts in, and how many it covers (one unless said). */
 export type DocCell = [text: string, col: number] | [text: string, col: number, span: number];

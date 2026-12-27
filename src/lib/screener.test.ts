@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_SCREEN, PRESETS, divisionOf, fcfGrowth, parseScreen, passes, runScreen, scoreRows, screenRow, writeScreen, type Screen, type ScreenRow } from "./screener";
+import { EMPTY_SCREEN, PRESETS, divisionOf, parseScreen, passes, runScreen, scoreRows, screenRow, writeScreen, type Screen, type ScreenRow } from "./screener";
+import { frameMetric } from "./ratios";
 
 const company = (symbol: string, rank: number, sic: number | null, industry: string) => ({ symbol, name: `${symbol} Inc.`, cik: rank, rank, sic, industry });
 
@@ -110,9 +111,9 @@ describe("factor scores", () => {
   const at = (i: number) => soft[i];
 
   it("read FCF growth on last year's, never from a negative base", () => {
-    expect(fcfGrowth({ ocf: 15, capex: 5 }, { ocf: 10, capex: 2 })).toBeCloseTo(0.25, 12);
-    expect(fcfGrowth({ ocf: 15, capex: 5 }, { ocf: 1, capex: 2 })).toBeNull();
-    expect(fcfGrowth({ ocf: 15, capex: 5 }, null)).toBeNull();
+    expect(frameMetric("fcfGrowth", "general", { ocf: 15, capex: 5 }, { ocf: 10, capex: 2 })).toBeCloseTo(0.25, 12);
+    expect(frameMetric("fcfGrowth", "general", { ocf: 15, capex: 5 }, { ocf: 1, capex: 2 })).toBeNull();
+    expect(frameMetric("fcfGrowth", "general", { ocf: 15, capex: 5 }, null)).toBeNull();
   });
 
   it("rank every company in its industry: the best of twelve is near the top on all three", () => {

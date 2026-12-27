@@ -17,33 +17,38 @@ const ADDITIVE_FLOWS = new Set<LineKey>([
 const INSTANTS = new Set<LineKey>(LINES.filter((l) => l.kind === "instant").map((l) => l.key));
 
 /**
- * TTM column: flows are the sum of the last four consecutive quarters, balances are the last
- * quarter's, EPS is TTM net income ÷ the last quarter's diluted shares. Returned only when the
- * last quarter ends after the last fiscal year (otherwise TTM would just repeat that year).
+ * The twelve months to quarter `i`: flows are the sum of its four consecutive quarters, balances
+ * are the last quarter's, EPS is the twelve months' net income ÷ the last quarter's diluted shares.
+ * Null when one of the four quarters is missing.
  */
-export function ttmColumn(q: StatementSet, lastFiscalEnd: string | null): { period: Period; cells: Column } | null {
-  const n = q.periods.length;
-  if (n < 4) return null;
-  const idx = [n - 4, n - 3, n - 2, n - 1];
+export function ttmAt(q: StatementSet, i: number): { period: Period; cells: Column } | null {
+  if (i < 3 || i >= q.periods.length) return null;
+  const idx = [i - 3, i - 2, i - 1, i];
   if (!idx.slice(1).every((j, k) => quarterApart(q.periods[idx[k]].end, q.periods[j].end))) return null;
-  const last = q.periods[n - 1];
-  if (lastFiscalEnd && last.end <= lastFiscalEnd) return null;
+  const last = q.periods[i];
   const cells: Column = {};
   for (const [key, list] of Object.entries(q.lines) as [LineKey, Cell[]][]) {
     if (ADDITIVE_FLOWS.has(key)) {
-      const vals = idx.map((i) => list[i]?.value ?? null);
-      cells[key] = vals.every((v) => v !== null)
-        ? { value: vals.reduce((a, b) => a + b!, 0), derived: "ttm", ...(idx.some((i) => list[i]?.alt) ? { alt: list[idx.find((i) => list[i]?.alt)!].alt } : {}) }
-        : { value: null };
+      const vals = idx.map((j) => list[j]?.value ?? null);
+      const alt = idx.map((j) => list[j]?.alt).find((x) => x);
+      cells[key] = vals.every((v) => v !== null) ? { value: vals.reduce((a, b) => a + b!, 0), derived: "ttm", ...(alt ? { alt } : {}) } : { value: null };
     } else if (INSTANTS.has(key)) {
-      cells[key] = list[n - 1] ?? { value: null };
+      cells[key] = list[i] ?? { value: null };
     }
   }
-  const shares = q.lines.dilutedShares?.[n - 1]?.value ?? null;
+  const shares = q.lines.dilutedShares?.[i]?.value ?? null;
   const ni = cells.netIncome?.value ?? null;
-  cells.dilutedShares = shares !== null ? { ...q.lines.dilutedShares![n - 1] } : { value: null };
+  cells.dilutedShares = shares !== null ? { ...q.lines.dilutedShares![i] } : { value: null };
   cells.epsDiluted = ni !== null && shares ? { value: ni / shares, derived: "ttm" } : { value: null };
-  return { period: { end: last.end, label: "TTM", accn: last.accn, form: last.form, filed: last.filed }, cells };
+  return { period: { end: last.end, label: last.label, accn: last.accn, form: last.form, filed: last.filed }, cells };
+}
+
+/** The newest twelve months, when they end after the last fiscal year (otherwise they repeat that year). */
+export function ttmColumn(q: StatementSet, lastFiscalEnd: string | null): { period: Period; cells: Column } | null {
+  const last = q.periods.at(-1);
+  if (!last || (lastFiscalEnd && last.end <= lastFiscalEnd)) return null;
+  const c = ttmAt(q, q.periods.length - 1);
+  return c && { period: { ...c.period, label: "TTM" }, cells: c.cells };
 }
 
 // ---- Checks ---------------------------------------------------------------------------------

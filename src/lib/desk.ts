@@ -2,7 +2,9 @@
 // company comes next, and when a run of key presses has stopped. Pure (the address goes in as a
 // string), so the page, the search, the command palette and the browser checks agree.
 import { STATEMENT_ROWS, type Mode } from "./financialsView";
+import { isMetric, isStatementLine, readLineId, readVs, writeVs, type ChartAsk, type LineId, type Per } from "./metricSeries";
 import type { LineKey, StatementKey } from "./secFinancials";
+import { AXIS_KINDS, type AxisKind } from "./segments";
 import { docName, readDocName, readPlace, sharedSection, type DocName, type Place } from "./filingDoc";
 
 export const TABS = ["chart", "numbers", "filings", "research"] as const;
@@ -11,8 +13,8 @@ export type Tab = (typeof TABS)[number];
 export const STATEMENTS = ["income", "balance", "cashflow"] as const satisfies readonly StatementKey[];
 /** Every view of Numbers, grouped as its menu lists them. */
 export const NUMBER_GROUPS = [
-  { key: "statements", views: STATEMENTS },
-  { key: "business", views: ["highlights", "management"] },
+  { key: "statements", views: [...STATEMENTS, "ratios"] },
+  { key: "business", views: ["segments", "highlights", "management"] },
   { key: "valuation", views: ["comps", "history", "dcf"] },
   { key: "sideBySide", views: ["compare"] },
 ] as const;
@@ -21,19 +23,23 @@ export const NUMBER_VIEWS: readonly NumberView[] = NUMBER_GROUPS.flatMap((g) => 
 export const FILING_VIEWS = ["watch", "filings", "insiders", "institutions"] as const;
 export type FilingView = (typeof FILING_VIEWS)[number];
 
-export type Per = "annual" | "quarterly";
+export type { Per };
 export type Years = "5" | "10" | "all";
 
 export interface DeskState {
   tab: Tab;
   numbers: NumberView;
   filings: FilingView;
-  /** How the statements read: kept in the address, so the next company opens the same way. */
+  /** How the tables and their chart read: kept in the address, so the next company opens the same way. */
   per: Per;
   years: Years;
   mode: Mode;
-  /** The figure whose filing is beside it: a statement line, and how many periods back from the newest ("ttm": the last 12 months). */
-  line: LineKey | null;
+  /** How the segments view breaks revenue down; null opens the first breakdown the company gives. */
+  by: AxisKind | null;
+  /** The line charted above the table, with the lines beside it. */
+  chart: ChartAsk | null;
+  /** The figure whose filing is beside it: a line, and how many periods back from the newest ("ttm": the last 12 months). */
+  line: LineId | null;
   back: number | "ttm";
   /** The report open in the filing panel: one filing, or the newest of its kind. */
   doc: DocName | null;
@@ -42,15 +48,42 @@ export interface DeskState {
   at: Place | null;
   /** The company beside this one in Compare. */
   other: string | null;
+  /** Words from the command box for a line of the segments view ("azure growth"), until it is found. */
+  find: string | null;
 }
 
 const TICKER = /^[A-Z][A-Z.\-]{0,9}$/;
-const LINE_KEYS = new Set<string>(Object.values(STATEMENT_ROWS).flatMap((rows) => rows.map((r) => r.key)));
 /** The page itself is the full list of filings. */
 export const listsFilings = (s: Pick<DeskState, "tab" | "filings">): boolean => s.tab === "filings" && s.filings === "filings";
 
 /** The statement a line belongs to. */
 export const statementOf = (line: LineKey): StatementKey => STATEMENTS.find((s) => STATEMENT_ROWS[s].some((r) => r.key === line)) ?? "income";
+/** The view whose table has a line. */
+export const viewOf = (line: LineId): NumberView => (isStatementLine(line) ? statementOf(line) : isMetric(line) ? "ratios" : "segments");
+
+/** How a table and its chart read. */
+export type Reading = Pick<DeskState, "per" | "years" | "mode">;
+const readingParams = (r: Partial<Reading>): [string, string][] => [
+  ...(r.per && r.per !== "annual" ? [["per", r.per] as [string, string]] : []),
+  ...(r.years && r.years !== "10" ? [["yrs", r.years] as [string, string]] : []),
+  ...(r.mode && r.mode !== "values" ? [["as", r.mode] as [string, string]] : []),
+];
+
+/** A company's page with a line's table open, its chart above it and, if asked, one figure's filing beside it. */
+export function numbersHref(symbol: string, at: { chart?: ChartAsk | null; line?: LineId; back?: number } & Partial<Reading>): string {
+  const line = at.chart?.line ?? at.line;
+  const p = new URLSearchParams([["tab", "numbers"], ["view", line ? viewOf(line) : "income"], ...readingParams(at)]);
+  if (at.chart) {
+    p.set("m", at.chart.line);
+    const vs = writeVs(at.chart.vs);
+    if (vs) p.set("vs", vs);
+  }
+  if (at.line) {
+    p.set("line", at.line);
+    if (at.back) p.set("back", String(at.back));
+  }
+  return `/stock/${encodeURIComponent(symbol)}?${p.toString()}`;
+}
 
 const has = <T extends string>(list: readonly T[], v: string | null | undefined): v is T => v != null && (list as readonly string[]).includes(v);
 
@@ -93,7 +126,10 @@ export function readDesk(search: string): DeskState {
   const view = OLD_VIEWS[p.get("view") ?? ""] ?? p.get("view");
   const years = p.get("yrs");
   const mode = p.get("as");
-  const line = p.get("line");
+  const line = readLineId(p.get("line"));
+  const charted = readLineId(p.get("m"));
+  const per = p.get("per");
+  const by = p.get("by");
   const back = p.get("back");
   const doc = p.get("doc");
   const section = p.get("s");
@@ -102,31 +138,49 @@ export function readDesk(search: string): DeskState {
     tab: has(TABS, tab) ? tab : "chart",
     numbers: has(NUMBER_VIEWS, view) ? view : "income",
     filings: has(FILING_VIEWS, view) ? view : "watch",
-    per: p.get("per") === "quarterly" ? "quarterly" : "annual",
+    per: per === "quarterly" || per === "ttm" ? per : "annual",
     years: years === "5" || years === "all" ? years : "10",
     mode: mode === "common" || mode === "growth" ? mode : "values",
-    line: line && LINE_KEYS.has(line) ? (line as LineKey) : null,
+    by: has(AXIS_KINDS, by) ? by : null,
+    chart: charted && { line: charted, vs: readVs(p.get("vs")) },
+    line,
     back: back === "ttm" ? "ttm" : back && /^\d{1,3}$/.test(back) ? Number(back) : 0,
     doc: readDocName(doc),
     section: section && /^[\w.-]{1,40}$/.test(section) ? section : null,
     at: readPlace(p.get("at")),
     other: other && TICKER.test(other) ? other : null,
+    find: p.get("find")?.trim().slice(0, 80) || null,
   };
 }
 
-const KEPT = ["tab", "view", "per", "yrs", "as", "line", "back", "with"] as const;
+const KEPT = ["tab", "view", "per", "yrs", "as", "by", "with"] as const;
 
 /**
- * What stays when the company changes: the view, how it reads, the figure picked (the same line,
- * the same number of periods back). A report open in the panel becomes the next company's newest
- * of the same kind, at the same section; anything else that belongs to one company is dropped.
+ * What stays when the company changes: the view, how it reads, the line charted with the companies
+ * beside it, the figure picked (the same line, the same number of periods back). A segment or a
+ * figure of the company's own words has no counterpart in the next one. A report open in the panel
+ * becomes the next company's newest of the same kind, at the same section; anything else that
+ * belongs to one company is dropped.
  */
-export function carried(search: string): string {
+export function carried(search: string, next: string | null = null): string {
   const from = new URLSearchParams(modernSearch(search) ?? search);
   const to = new URLSearchParams();
   for (const k of KEPT) {
     const v = from.get(k);
     if (v) to.set(k, v);
+  }
+  const line = readLineId(from.get("line"));
+  if (line && isMetric(line)) {
+    to.set("line", line);
+    const back = from.get("back");
+    if (back) to.set("back", back);
+  }
+  const charted = readLineId(from.get("m"));
+  if (charted && isMetric(charted)) {
+    to.set("m", charted);
+    // The company now on the page isn't beside itself, nor are another company's own lines kept without it.
+    const vs = writeVs(readVs(from.get("vs")).map((v) => (v && v.symbol !== next && (!v.line || isMetric(v.line)) ? v : null)));
+    if (vs) to.set("vs", vs);
   }
   // An address without a kind is from when only 10-Ks opened here.
   const doc = readDocName(from.get("doc"));
@@ -147,7 +201,7 @@ export function symbolOf(path: string): string | null {
 /** Where `symbol` opens from here: in the same view when a company is already on screen. */
 export function switchHref(symbol: string, path = "", search = ""): string {
   const m = path.match(STOCK_PATH);
-  const qs = m ? carried(search) : "";
+  const qs = m ? carried(search, symbol) : "";
   return `/stock/${encodeURIComponent(symbol)}${m?.[2] ?? ""}${qs ? `?${qs}` : ""}`;
 }
 

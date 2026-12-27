@@ -89,6 +89,7 @@ export async function fetchViewResult<T>(url: string, signal?: AbortSignal, fetc
  */
 export function createSharedLoader(fetcher?: Fetcher) {
   const inflight = new Map<string, Promise<ViewResult<unknown>>>();
+  const refreshing = new Map<string, Promise<ViewResult<unknown>>>();
   return {
     load<T>(url: string): Promise<ViewResult<T>> {
       let p = inflight.get(url) as Promise<ViewResult<T>> | undefined;
@@ -98,6 +99,19 @@ export function createSharedLoader(fetcher?: Fetcher) {
         p.then((r) => {
           if (!r.ok && inflight.get(url) === (p as Promise<ViewResult<unknown>>)) inflight.delete(url);
         });
+      }
+      return p;
+    },
+    /** Asks again for an answer that wasn't complete: one request for every view waiting on it. A failure keeps the answer there was. */
+    refresh<T>(url: string): Promise<ViewResult<T>> {
+      let p = refreshing.get(url) as Promise<ViewResult<T>> | undefined;
+      if (!p) {
+        p = fetchViewResult<T>(url, undefined, fetcher).then((r) => {
+          refreshing.delete(url);
+          if (r.ok) inflight.set(url, Promise.resolve(r as ViewResult<unknown>));
+          return r;
+        });
+        refreshing.set(url, p as Promise<ViewResult<unknown>>);
       }
       return p;
     },

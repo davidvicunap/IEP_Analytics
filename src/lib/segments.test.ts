@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addsUp, memberName, parseContexts, parseFacts, parseLabels, segmentReport, subtotals } from "./segments";
+import { addsUp, memberName, parseContexts, parseFacts, parseLabels, segmentFacts, segmentReport as reportOf, subtotals } from "./segments";
 import { xbrlFiles } from "./segmentsData";
 
 // A small instance in the shape filings use: yearly contexts, a segment axis paired with
@@ -65,6 +65,8 @@ const LABELS = `<link:linkbase><link:labelLink>
 
 const ref = { accn: "0000000001-26-000001", form: "10-K", filed: "2026-07-30", reportDate: "2026-06-30" };
 
+const segmentReport = (xml: string, labels: string, filing: typeof ref) => reportOf(segmentFacts(xml, labels, filing));
+
 describe("segments from a 10-K's XBRL", () => {
   it("reads contexts, facts and the company's labels", () => {
     const c = parseContexts(instance());
@@ -98,10 +100,10 @@ describe("segments from a 10-K's XBRL", () => {
   it("leaves out a subtotal, and of two ways to cut revenue keeps the more detailed", () => {
     const r = segmentReport(instance(), LABELS, ref);
     const geo = r.breakdowns.find((b) => b.kind === "regions")!;
-    expect(geo.rows.map((x) => x.member)).toEqual(["country:US", "us-gaap:EMEAMember", "srt:AsiaPacificMember"]);
+    expect(geo.rows.map((x) => x.member)).toEqual(["country:US", "EMEAMember", "AsiaPacificMember"]);
     expect(geo.dropped).toEqual(["Total International"]);
     const prod = r.breakdowns.find((b) => b.kind === "products")!;
-    expect(prod.rows.map((x) => x.member)).toEqual(["x:LineAMember", "x:LineBMember", "x:LineCMember"]);
+    expect(prod.rows.map((x) => x.member)).toEqual(["LineAMember", "LineBMember", "LineCMember"]);
     expect(prod.dropped.sort()).toEqual(["Product", "Service"]);
     expect(prod.rest).toEqual([0, 0, 0]);
   });

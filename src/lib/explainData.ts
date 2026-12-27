@@ -88,7 +88,7 @@ async function loadFacts(symbol: string, lang: Lang): Promise<Result<{ facts: Fa
   const db = await secDb().catch(() => null);
   const [verdict, fin, security] = await Promise.all([getVerdict(symbol), getFinancials(symbol), db ? getSecurity(db, symbol).catch(() => null) : null]);
   if (!verdict.ok && !fin.ok) return { ok: false, error: fin.error };
-  const quarter = fin.ok ? quarterReview(fin.data.quarterly, fin.data.shares.splits) : null;
+  const quarter = fin.ok ? quarterReview(fin.data.quarterly) : null;
   const name = security?.name ?? null;
   const facts = buildFacts(
     {

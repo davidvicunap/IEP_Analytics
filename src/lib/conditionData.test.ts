@@ -5,7 +5,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import * as schema from "@/db/schema";
 import type { Db } from "@/db/client";
-import { evidence, loadConditionUniverse, loadPastUniverses, pairYears, snapshotConditions } from "./conditionData";
+import { evidence, industryFigures, loadConditionUniverse, loadPastUniverses, pairYears, snapshotConditions } from "./conditionData";
 import { industry, RECENT } from "./__fixtures__/condition";
 import { METHOD, scoreUniverse } from "./condition";
 import { TO_READ } from "./secFrames";
@@ -70,6 +70,17 @@ describe("the stored universe", () => {
     expect(lu.inputs[i]).toMatchObject({ cur: rows[11].cur, prior: r.cur });
     expect(lu.years[lu.bySymbol.get("CO1")!].year).toBe(2025);
     expect(lu.u.results[i].parts.profitability.score).toBeGreaterThan(5);
+  });
+
+  it("places a company's metrics among the companies its score compares it with, itself included", async () => {
+    const lu = (await loadConditionUniverse(db))!;
+    const { group, figures } = industryFigures(lu, rows[11].cik, ["operatingMargin", "roe", "netDebt", "equityToAssets"]);
+    expect(group).toMatchObject({ level: 4, code: 2080, size: 12 });
+    const values = lu.inputs.map((r) => r.cur.operatingIncome! / r.cur.revenue!).sort((a, b) => a - b);
+    expect(figures.operatingMargin).toEqual({ percentile: 96, median: (values[5] + values[6]) / 2, n: 12 }); // (11 + 0.5) / 12
+    expect(figures.netDebt).toBeUndefined(); // an amount: more isn't better or worse
+    expect(figures.equityToAssets).toBeUndefined(); // for banks and insurers
+    expect(industryFigures(lu, 999_999, ["roe"])).toEqual({ group: null, figures: {} });
   });
 
   it("scores past years from their own figures, without direction", async () => {
